@@ -1,6 +1,7 @@
 """👻 Głos Ducha – jeden głos TTS z automatycznym zapasem.
 
-Najpierw Gemini TTS (polski głos + styl „na luzie”), a przy błędzie, limicie
+Najpierw własny głos z Fish Audio (jeśli jest), potem Gemini TTS (polski głos +
+styl „na luzie”), a przy błędzie, limicie
 albo zbyt długim czekaniu sam przechodzi na Marka z Nabu Casa. Po błędzie
 limitu (429) przez 10 minut od razu mówi Markiem, żeby nie czekać na próżno.
 """
@@ -20,6 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 _LOGGER = logging.getLogger(__name__)
 
+FISH = "tts.glos_ducha_fish"  # własny głos z Fish Audio (gdy jest)
 GLOWNY = "tts.google_ai_tts"
 ZAPAS = "tts.home_assistant_cloud"
 ZAPAS_GLOS = "MarekNeural"
@@ -40,9 +42,20 @@ def _stan(hass: HomeAssistant) -> dict:
 async def async_mow(
     hass: HomeAssistant, tekst: str, jezyk: str = "pl-PL", glos: str | None = None, styl: str | None = None
 ) -> tuple[str, bytes, str]:
-    """Zwraca (rozszerzenie, dźwięk, źródło). Źródło: 'gemini' albo 'marek'."""
+    """Zwraca (rozszerzenie, dźwięk, źródło): fish → gemini → marek. Podany głos = od razu Gemini."""
     st = _stan(hass)
     powod = ""
+    if not glos and hass.states.get(FISH) and time.monotonic() >= st.get("fish_przerwa_do", 0.0):
+        try:
+            mid = tts.generate_media_source_id(hass, tekst, FISH, "Any", {}, cache=True)
+            async with asyncio.timeout(CZEKAJ_S):
+                ext, dane = await tts.async_get_media_source_audio(hass, mid)
+            st["ostatnio"] = "fish"
+            return ext, dane, "fish"
+        except Exception as err:  # noqa: BLE001
+            if any(s in str(err).lower() for s in ("429", "402", "quota", "balance", "limit")):
+                st["fish_przerwa_do"] = time.monotonic() + PRZERWA_PO_LIMICIE_S
+            _LOGGER.warning("Głos Fish nie odpowiedział (%s) – próbuję Gemini", str(err)[:200])
     if time.monotonic() >= st["przerwa_do"] and hass.states.get(GLOWNY):
         opcje: dict[str, Any] = {"voice": glos or DOMYSLNY_GLOS}
         if styl is None:

@@ -8,7 +8,7 @@ import custom_components.domownik.tts as g
 def _hass():
     h = MagicMock()
     h.data = {}
-    h.states.get.return_value = object()
+    h.states.get.side_effect = lambda e: None if e == g.FISH else object()
     return h
 
 
@@ -35,3 +35,16 @@ def test_blad_marek_i_przerwa():
     h, (_, dane, zr) = _run("429 RESOURCE_EXHAUSTED")
     assert zr == "marek" and dane == g.ZAPAS.encode()
     assert h.data[g._KLUCZ]["przerwa_do"] > 0
+
+
+def test_fish_pierwszy():
+    async def audio(hass, mid):
+        return "mp3", mid[0].encode()
+
+    with patch.object(g.tts, "generate_media_source_id", side_effect=lambda h, t, e, l, o, cache: (e, o)), patch.object(
+        g.tts, "async_get_media_source_audio", side_effect=audio
+    ):
+        h = MagicMock()
+        h.data = {}
+        h.states.get.return_value = object()
+        assert asyncio.run(g.async_mow(h, "cześć"))[2] == "fish"
