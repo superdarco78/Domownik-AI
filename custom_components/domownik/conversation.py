@@ -335,6 +335,16 @@ class DomownikAgent(conversation.ConversationEntity):
             person = mem.setdefault("devices", {}).get(dev_key)
         text = user_input.text
         zapamietaj_wypowiedz(self.hass, text)
+        zgadniety = None
+        try:
+            from . import osoby  # noqa: PLC0415
+
+            if person:
+                osoby.ucz(self.hass, person, text)
+            elif zg := osoby.zgadnij(self.hass, text):
+                zgadniety = zg[0]
+        except Exception:  # noqa: BLE001
+            pass
         note = ""
         teraz = dt_util.now()
 
@@ -427,6 +437,11 @@ class DomownikAgent(conversation.ConversationEntity):
         if pod := _podpowiedz(text):
             dyn.append(pod)
         dyn.append(_SLUCH)
+        if zgadniety and not person:
+            dyn.append(
+                f"KTO MÓWI: po stylu mówienia to chyba {zgadniety} (pewności nie ma). Nie mów tego na głos; "
+                "jeśli coś ważnego zależy od osoby, zwróć się neutralnie."
+            )
         try:
             from . import sluch  # noqa: PLC0415
 
