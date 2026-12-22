@@ -63,3 +63,21 @@ async def test_rece_automatyzacja(hass, tmp_path):
     assert any("ALARM" in w for w in wiedz["wazne"])
     assert "wpisy" in await _call(api, "duch_logi", {})
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_logi_krotkie_nazwy():
+    """custom_components.x (2 człony) nie może wywalić czytania logów."""
+    from types import SimpleNamespace
+    from custom_components.domownik import rece
+
+    class R:
+        def to_list(self):
+            return [
+                {"name": "custom_components.smartthinq_sensors", "level": "WARNING", "timestamp": 1, "message": ["a"], "count": 1},
+                {"name": "asyncio", "level": "ERROR", "timestamp": 1, "message": ["b"], "count": 2},
+                {"name": "homeassistant.components.mqtt.entity", "level": "ERROR", "timestamp": 1, "message": ["c"], "count": 1},
+            ]
+
+    hass = SimpleNamespace(data={"system_log": SimpleNamespace(records=R())})
+    out = rece.bledy_z_logow(hass)
+    assert {o["integracja"] for o in out} == {"smartthinq_sensors", "asyncio", "mqtt"}

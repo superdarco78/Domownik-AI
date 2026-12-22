@@ -27,6 +27,11 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
 
+## Nowości w 0.5.0
+- 👁️ Oko na telewizor: „co dokładnie leci?” – Duch robi zrzut ekranu z przystawki Android (ADB) i czyta z niego tytuł, kanał, aplikację.
+- 👻 Własna ikona (duszek w domku) w folderze brand/.
+- 🛠️ Naprawione czytanie logów (nazwy typu custom_components.x).
+
 ## Nowości w 0.4.4
 - 🛠️ „Znajdź błędy” i diagnoza znów działają (wyniki narzędzi w nowym formacie HA, ToolResult).
 - 🧯 Błąd narzędzia nigdy nie wychodzi surowy – Duch mówi po ludzku, a szczegół idzie do logu.
