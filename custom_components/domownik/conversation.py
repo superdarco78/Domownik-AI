@@ -18,6 +18,7 @@ from .const import CONF_AGENT, DOMAIN, SIGNAL_UPDATED
 from .context import house_snapshot, person_for_user, speakers_list
 from .dusza.osobowosc import dla
 from .persona import build_prompt
+from .rece import zapamietaj_wypowiedz
 from .zegar import PYTANIE as _CZAS, slownie, zdanie
 from homeassistant.util import dt as dt_util
 
@@ -72,8 +73,7 @@ class DomownikAgent(conversation.ConversationEntity):
         if not person and dev_key:
             person = mem.setdefault("devices", {}).get(dev_key)
         text = user_input.text
-        engine.ostatni_tekst = text
-        engine.nr_wypowiedzi += 1
+        zapamietaj_wypowiedz(self.hass, text)
         note = ""
         teraz = dt_util.now()
 

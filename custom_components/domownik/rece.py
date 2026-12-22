@@ -82,12 +82,16 @@ def _save(hass: HomeAssistant) -> None:
 
 
 def _last_user_text(hass: HomeAssistant) -> str:
-    eng = _engine(hass)
-    return getattr(eng, "ostatni_tekst", "") or ""
+    """Ostatnie zdanie człowieka – wspólne dla wszystkich wariantów (Claude, Gemini, ChatGPT)."""
+    return hass.data.get(f"{DOMAIN}_ostatni", ("", 0))[0]
 
 
 def _nr_wypowiedzi(hass: HomeAssistant) -> int:
-    return getattr(_engine(hass), "nr_wypowiedzi", 0)
+    return hass.data.get(f"{DOMAIN}_ostatni", ("", 0))[1]
+
+
+def zapamietaj_wypowiedz(hass: HomeAssistant, text: str) -> None:
+    hass.data[f"{DOMAIN}_ostatni"] = (text, _nr_wypowiedzi(hass) + 1)
 
 
 def zgoda(hass: HomeAssistant, od_nr: int) -> bool:

@@ -37,14 +37,14 @@ async def test_rece_automatyzacja(hass, tmp_path):
 
     cfg = {"alias": "💡 Lampa o 18", "triggers": [{"trigger": "time", "at": "18:00:00"}],
            "actions": [{"action": "light.turn_on", "target": {"entity_id": "light.salon"}}]}
-    eng.ostatni_tekst = "zrób automatyzację, lampa w salonie o 18"
+    from custom_components.domownik.rece import zapamietaj_wypowiedz
+    zapamietaj_wypowiedz(hass, "zrób automatyzację, lampa w salonie o 18")
     plan = await _call(api, "duch_zapisz", {"rodzaj": "automatyzacja", "konfiguracja": cfg})
     assert "Dodam" in plan["plan"]
     # bez „tak” nic nie zapisze
     nie = await _call(api, "duch_zapisz", {"rodzaj": "automatyzacja", "konfiguracja": cfg, "id": plan["id"], "potwierdzone": True})
     assert "blad" in nie
-    eng.ostatni_tekst = "tak, rób"
-    eng.nr_wypowiedzi += 1
+    zapamietaj_wypowiedz(hass, "tak, rób")
     ok = await _call(api, "duch_zapisz", {"rodzaj": "automatyzacja", "konfiguracja": cfg, "id": plan["id"], "potwierdzone": True})
     assert ok["sukces"]
     await hass.async_block_till_done()

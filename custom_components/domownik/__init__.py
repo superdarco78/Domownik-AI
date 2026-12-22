@@ -65,8 +65,6 @@ class Engine:
         self._dzien = None
         self._poranek = None
         self.ostatnia_mowa: tuple[str, float] | None = None   # (rodzaj, kiedy) – do nauki z reakcji
-        self.ostatni_tekst = ""
-        self.nr_wypowiedzi = 0   # ostatnie zdanie człowieka – „ręce” zapisują dopiero po „tak”
         self._log_od = 0.0
         self._unsubs: list = []
 
