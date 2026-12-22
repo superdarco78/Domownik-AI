@@ -32,6 +32,8 @@ DOMYSLNY_STYL = (
     "w normalnym tempie, z lekkim uśmiechem w głosie. Czysta polszczyzna."
 )
 CZEKAJ_S = 15
+CZEKAJ_FISH_S = 4  # darmowy Fish bywa w kolejce – po 4 s od razu szybki Marek, nie czekamy
+PRZERWA_FISH_WOLNY_S = 120
 PRZERWA_PO_LIMICIE_S = 600
 _KLUCZ = "domownik_glos"
 
@@ -82,17 +84,25 @@ async def async_mow(
     st = _stan(hass)
     powod = ""
     if not glos and hass.states.get(FISH) and time.monotonic() >= st.get("fish_przerwa_do", 0.0):
+        t0 = time.monotonic()
         try:
             mid = tts.generate_media_source_id(hass, tekst, FISH, "Any", {}, cache=True)
-            async with asyncio.timeout(CZEKAJ_S):
+            async with asyncio.timeout(CZEKAJ_FISH_S):
                 ext, dane = await tts.async_get_media_source_audio(hass, mid)
             st["ostatnio"] = "fish"
+            st["fish_s"] = round(time.monotonic() - t0, 2)
+            _LOGGER.info("Głos Ducha: Fish %.2f s (%d znaków)", st["fish_s"], len(tekst))
             return ext, dane, "fish"
         except Exception as err:  # noqa: BLE001
-            if any(s in str(err).lower() for s in ("429", "402", "quota", "balance", "limit")):
+            blad = str(err).lower() or type(err).__name__
+            if any(s in blad for s in ("429", "402", "quota", "balance", "limit")):
                 st["fish_przerwa_do"] = time.monotonic() + PRZERWA_PO_LIMICIE_S
-            _LOGGER.warning("Głos Fish nie odpowiedział (%s) – próbuję Gemini", str(err)[:200])
-    if time.monotonic() >= st["przerwa_do"] and hass.states.get(GLOWNY):
+            else:  # za wolno / chwilowy błąd – 2 min przerwy, żeby nie czekać przy każdym zdaniu
+                st["fish_przerwa_do"] = time.monotonic() + PRZERWA_FISH_WOLNY_S
+            st["fish_bledy"] = st.get("fish_bledy", 0) + 1
+            _LOGGER.warning("Głos Fish nie zdążył w %ss (%s) – mówię Markiem", CZEKAJ_FISH_S, blad[:200])
+    # Gemini tylko gdy nie ma Fisha albo wybrano głos Gemini – przy kłopocie z Fishem od razu szybki Marek.
+    if (glos or not hass.states.get(FISH)) and time.monotonic() >= st["przerwa_do"] and hass.states.get(GLOWNY):
         opcje: dict[str, Any] = {"voice": glos or DOMYSLNY_GLOS}
         if styl is None:
             try:
@@ -175,4 +185,10 @@ class GlosDucha(TextToSpeechEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         st = _stan(self.hass)
-        return {"ostatnio_mowil": st.get("ostatnio"), "glowny": GLOWNY, "zapas": f"{ZAPAS} ({ZAPAS_GLOS})"}
+        return {
+            "ostatnio_mowil": st.get("ostatnio"),
+            "fish_ostatni_czas_s": st.get("fish_s"),
+            "fish_bledy": st.get("fish_bledy", 0),
+            "glowny": GLOWNY,
+            "zapas": f"{ZAPAS} ({ZAPAS_GLOS})",
+        }

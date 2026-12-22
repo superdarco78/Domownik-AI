@@ -48,3 +48,20 @@ def test_fish_pierwszy():
         h.data = {}
         h.states.get.return_value = object()
         assert asyncio.run(g.async_mow(h, "cześć"))[2] == "fish"
+
+
+def test_fish_wolny_od_razu_marek():
+    async def audio(hass, mid):
+        if mid[0] == g.FISH:
+            await asyncio.sleep(10)
+        return "mp3", mid[0].encode()
+
+    with patch.object(g, "CZEKAJ_FISH_S", 0.05), patch.object(
+        g.tts, "generate_media_source_id", side_effect=lambda h, t, e, l, o, cache: (e, o)
+    ), patch.object(g.tts, "async_get_media_source_audio", side_effect=audio):
+        h = MagicMock()
+        h.data = {}
+        h.states.get.return_value = object()
+        assert asyncio.run(g.async_mow(h, "cześć"))[2] == "marek"
+        # w przerwie Fisha też od razu Marek, bez wolnego Gemini
+        assert asyncio.run(g.async_mow(h, "drugie"))[2] == "marek"

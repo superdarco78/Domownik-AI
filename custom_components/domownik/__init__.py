@@ -497,7 +497,17 @@ def _register_services(hass: HomeAssistant) -> None:
         glos = call.data.get("glos")
         start = _t.monotonic()
         ext, dane, zrodlo = await async_mow(hass, call.data["tekst"], "pl-PL", glos, call.data.get("styl"))
-        czas = round(_t.monotonic() - start, 1)
+        czas_glosu = round(_t.monotonic() - start, 2)
+        try:  # jak w prawdziwej rozmowie: wyrównanie głośności
+            from .nastroj import ustawienia_glosu  # noqa: PLC0415
+            from .tts import wyrownaj  # noqa: PLC0415
+
+            u = ustawienia_glosu(hass)
+            if nowe := await wyrownaj(hass, dane, u.get("glosnosc"), u.get("tempo")):
+                ext, dane = "mp3", nowe
+        except Exception:  # noqa: BLE001
+            pass
+        czas = round(_t.monotonic() - start, 2)
         katalog = os.path.join(hass.config.media_dirs.get("local", hass.config.path("media")), "domowy_duch")
         nazwa = f"test_{re.sub(r'[^a-z0-9]+', '_', (glos or 'domyslny').lower())}.{ext}"
 
@@ -511,6 +521,7 @@ def _register_services(hass: HomeAssistant) -> None:
             "plik": f"media-source://media_source/local/domowy_duch/{nazwa}",
             "zrodlo": zrodlo,
             "czas_s": czas,
+            "czas_glosu_s": czas_glosu,
             "rozmiar_kb": len(dane) // 1024,
         }
 
