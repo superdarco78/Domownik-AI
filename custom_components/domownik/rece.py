@@ -597,7 +597,7 @@ def async_register(hass: HomeAssistant) -> None:
 
     from . import nauka  # noqa: PLC0415
 
-    for _n in nauka.NARZEDZIA:
+    for _n in (*nauka.NARZEDZIA, CoZrobilem):
         _oslon(_n)
 
     class Rece(llm.API):
@@ -614,17 +614,84 @@ def async_register(hass: HomeAssistant) -> None:
                 api_prompt="\n\n".join(czesci),
                 llm_context=llm_context,
                 tools=[Szukaj(), Czytaj(), Zapisz(), Cofnij(), Diagnoza(), Logi(), Napraw(), CoSieDzialo(),
-                       CoWiedziec(), EkranTv(), *(n() for n in nauka.NARZEDZIA)],
+                       CoWiedziec(), EkranTv(), CoZrobilem(), *(n() for n in nauka.NARZEDZIA)],
             )
 
+    _sluchaj_wlasnych_dzialan(hass)
     try:
         hass.data[f"{DOMAIN}_rece"] = llm.async_register_api(hass, Rece(hass=hass, id=API_ID, name=API_NAME))
     except Exception:  # noqa: BLE001 – np. już zarejestrowane
         _LOGGER.debug("Ręce Domowego Ducha już zarejestrowane", exc_info=True)
 
 
+_POMIJAJ_W_DZIENNIKU = {"conversation", "ai_task", "logger", "system_log"}
+
+
+def _sluchaj_wlasnych_dzialan(hass: HomeAssistant) -> None:
+    """Dziennik: każda usługa, którą Duch sam wywołał w trakcie rozmowy (Assist albo jego ręce)."""
+    from homeassistant.const import EVENT_CALL_SERVICE  # noqa: PLC0415
+
+    @callback
+    def _zdarzenie(event) -> None:
+        ids = hass.data.get(f"{DOMAIN}_konteksty") or set()
+        if not ids or (event.context.id not in ids and event.context.parent_id not in ids):
+            return
+        d = event.data
+        if d.get("domain") in _POMIJAJ_W_DZIENNIKU:
+            return
+        dane = dict(d.get("service_data") or {})
+        encje = dane.pop("entity_id", None) or dane.pop("media_player_entity_id", None) or ""
+        if isinstance(encje, (list, tuple)):
+            encje = ", ".join(map(str, encje))
+        krotko = {}
+        for k, v in dane.items():
+            if isinstance(v, (str, int, float, bool)) and len(krotko) < 6:
+                krotko[k] = str(v)[:100]
+            elif isinstance(v, dict) and len(krotko) < 6:  # np. skrypt z polami (variables)
+                for k2, v2 in v.items():
+                    if isinstance(v2, (str, int, float)) and len(krotko) < 6:
+                        krotko[f"{k}.{k2}"] = str(v2)[:100]
+        wpis = {
+            "kiedy": dt_util.now().strftime("%d.%m %H:%M:%S"),
+            "usluga": f"{d.get('domain')}.{d.get('service')}",
+            "encja": str(encje),
+            "dane": krotko,
+        }
+        dz = _store(hass).setdefault("dziennik", [])
+        dz.append(wpis)
+        del dz[:-40]
+        hass.data.setdefault(f"{DOMAIN}_tura_uslugi", []).append(wpis)
+
+    if not hass.data.get(f"{DOMAIN}_dziennik_unsub"):
+        hass.data[f"{DOMAIN}_dziennik_unsub"] = hass.bus.async_listen(EVENT_CALL_SERVICE, _zdarzenie)
+
+
+def dziennik_tekst(hass: HomeAssistant, ile: int = 6) -> str:
+    dz = (_store(hass).get("dziennik") or [])[-ile:]
+    return "\n".join(
+        f"- {w['kiedy']}: {w['usluga']} → {w['encja'] or '(bez encji)'}"
+        + (f" {w['dane']}" if w.get("dane") else "")
+        for w in dz
+    )
+
+
+class CoZrobilem(llm.Tool):
+    name = "duch_co_zrobilem"
+    description = (
+        "Twój własny dziennik: jakie usługi HA SAM wywołałeś (kiedy, jaka usługa, na jaką encję, z jaką treścią). "
+        "Użyj, gdy ktoś pyta „jak to zrobiłeś”, „przez co puściłeś”, „co przed chwilą zrobiłeś”."
+    )
+    parameters = vol.Schema({vol.Optional("ile", default=10): vol.All(vol.Coerce(int), vol.Range(1, 40))})
+
+    async def async_call(self, hass, tool_input, llm_context):
+        dz = (_store(hass).get("dziennik") or [])[-tool_input.tool_args.get("ile", 10):]
+        return {"moje_dzialania": dz or "jeszcze nic nie wywołałem"}
+
+
 @callback
 def async_unregister(hass: HomeAssistant) -> None:
+    if unsub := hass.data.pop(f"{DOMAIN}_dziennik_unsub", None):
+        unsub()
     if unreg := hass.data.pop(f"{DOMAIN}_rece", None):
         unreg()
 

@@ -27,6 +27,12 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
 
+## Nowości w 0.6.3
+- 📓 Dziennik własnych działań: Duch wie, jaką usługą, na którą encję i z jaką treścią coś zrobił („jak to puściłeś?”).
+- 🏃 Robi zamiast proponować: „mogę sprawdzić, jeśli chcesz”, „sprawdź ręcznie”, „nie odczytam” wymuszają samodzielną drugą próbę.
+- 🔁 „Zapal je z powrotem” – rozumie, o co chodzi, bez dopytywania.
+- 🧠 Zapamiętuje też drogi zrobione zwykłym Assist (np. ogłoszenie przez skrypt).
+
 ## Nowości w 0.6.2
 - 🗣️ Mówi tylko końcową odpowiedź – bez „myślenia na głos” i relacji z narzędzi.
 - 🔇 Filtr echa: gdy mikrofon złapie głos Ducha z głośnika, Duch to ignoruje zamiast odpowiadać sam sobie.

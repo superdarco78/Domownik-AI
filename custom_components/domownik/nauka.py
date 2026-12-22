@@ -35,8 +35,14 @@ NAUKA_PROMPT = (
     "4) duch_obejrzyj – gdy odpowiedź jest na obrazie (kamera, ekran TV, zdjęcie); "
     "5) gdy się udało, OD RAZU zapisz sposób przez duch_naucz_sie (krótko: kiedy i jak, z prawdziwymi nazwami usług "
     "i encji), a gdy coś okazało się ślepą uliczką – też zapisz, żeby nie próbować drugi raz. "
-    "Gdy człowiek wprost prosi o zwykłą rzecz (wyślij, pokaż, włącz, ogłoś), zrób to od razu – nie pytaj „wysłać?”. "
+    "Gdy człowiek wprost prosi o zwykłą rzecz (wyślij, pokaż, włącz, ogłoś, puść), zrób to od razu – nie pytaj „wysłać?”, "
+    "„puszczam?”, „zrobić?”. Gdy pyta, JAK coś zrobiłeś albo przez co – podaj usługę i encję z dziennika "
+    "(TWOJE OSTATNIE DZIAŁANIA albo duch_co_zrobilem), nigdy „nie odczytam”. "
     "Pytaj o zgodę tylko, gdy narzędzie o nią poprosi. "
+    "Gdy jedna encja jest niedostępna albo nic nie mówi, NIE kończ na niej: duch_szukaj po słowie (np. „pralka”) "
+    "daje wszystkie encje tego sprzętu (np. „Zakończono cykl”, stan programu) – sprawdź je. Nigdy nie każ człowiekowi "
+    "sprawdzać ręcznie. Nie mów „mogę sprawdzić, jeśli chcesz” – sprawdź od razu (np. prognoza: weather.get_forecasts, "
+    "kalendarz: calendar.get_events, przez duch_wykonaj). Słowa „je”, „to”, „tam”, „z powrotem” odnoszą się do tego, co ostatnio zrobiłeś – nie dopytuj. "
     "Gdy zdanie człowieka jest niejasne albo urwane (np. samo imię), dopytaj jednym krótkim pytaniem – nie zgaduj. "
     "Gdy nie wiesz, kto mówi, a to ważne (np. „wyślij MI”), zapytaj o imię. "
     "Dopiero gdy wszystko zawiedzie, powiedz po ludzku, czego spróbowałeś i czego brakuje. "
@@ -483,6 +489,12 @@ def auto_naucz(hass: HomeAssistant, prosba: str, tura: list[dict], odpowiedz: st
     from .rece import _norm, _save  # noqa: PLC0415
 
     kroki = [t for t in tura if t["narzedzie"] in _AKCJE and t["udane"]]
+    if not kroki:
+        # akcja zrobiona zwykłym Assist (np. HassTurnOn, ogłoszenie) – też jest drogą wartą zapamiętania
+        kroki = [
+            {"narzedzie": w["usluga"], "args": {"entity_id": w["encja"], **(w.get("dane") or {})}, "udane": True}
+            for w in (hass.data.get("domownik_tura_uslugi") or [])
+        ]
     if not kroki or any(t["narzedzie"] == "duch_naucz_sie" for t in tura):
         return
     from .rece import ZGODA  # noqa: PLC0415

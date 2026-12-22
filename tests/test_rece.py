@@ -132,3 +132,28 @@ def test_tylko_koniec_bez_myslenia_na_glos():
          "Poszło, Darek. Soundbar w salonie dostał ogłoszenie o 20:35.")
     assert _tylko_koniec(t) == "Poszło, Darek. Soundbar w salonie dostał ogłoszenie o 20:35."
     assert _tylko_koniec("Jest dwudziesta. W salonie 21 stopni.") == "Jest dwudziesta. W salonie 21 stopni."
+
+
+def test_dziennik_wlasnych_dzialan():
+    import asyncio
+    from types import SimpleNamespace
+    from custom_components.domownik import rece
+
+    class Bus:
+        def async_listen(self, ev, cb):
+            self.cb = cb
+            return lambda: None
+
+    eng = SimpleNamespace(memory=SimpleNamespace(data={}, save=lambda: None))
+    hass = SimpleNamespace(data={"domownik_konteksty": {"ctx1"}}, bus=Bus())
+    rece._engine = lambda h: eng  # noqa: SLF001
+    rece._sluchaj_wlasnych_dzialan(hass)
+    ev = SimpleNamespace(context=SimpleNamespace(id="ctx1", parent_id=None),
+                         data={"domain": "tts", "service": "speak",
+                               "service_data": {"entity_id": "tts.marek", "media_player_entity_id": "media_player.soundbar",
+                                                "message": "Kuba, weź się za robotę"}})
+    hass.bus.cb(ev)
+    obcy = SimpleNamespace(context=SimpleNamespace(id="inny", parent_id=None), data={"domain": "light", "service": "turn_on"})
+    hass.bus.cb(obcy)
+    t = rece.dziennik_tekst(hass)
+    assert "tts.speak" in t and "Kuba" in t and "light" not in t

@@ -88,7 +88,10 @@ def _tylko_koniec(tekst: str) -> str:
 
 _PODDAJE = re.compile(
     r"(nie mam (jak|dost[eę]pu|uprawnie|narz[eę]dzi)|nie (da|dało) si[eę]|nie umiem|nie potrafi[eę]|"
-    r"nie mog[eę] (tego )?(zrobi|wys[lł]a|pokaza|sprawdzi)|poza moim zasi[eę]giem|nie jestem w stanie)",
+    r"nie mog[eę] (tego )?(zrobi|wys[lł]a|pokaza|sprawdzi)|poza moim zasi[eę]giem|nie jestem w stanie|"
+    r"sprawd[zź] (to |j[aą] |go )?r[eę]cznie|zerknij sam|nie (mog[eę] tego )?potwierdzi[cć]|stąd nie odczytam|"
+    r"nie (widz[eę]|wiem), czy|mog[eę] (je |j[aą] |to |go |tego )?(sprawdzi|zerkn|poszuka)\w*,? je[sś]li chcesz|"
+    r"nie mam [\w ]{0,25}pod r[eę]k[aą]|nie mam zapisu|nie prowadz[eę] (takiego )?dziennika)",
     re.I,
 )
 
@@ -239,12 +242,24 @@ class DomownikAgent(conversation.ConversationEntity):
             dyn.append("CO PAMIĘTASZ:\n" + memory_text)
         if history_text:
             dyn.append("WCZEŚNIEJSZE, INNE ROZMOWY (nie ta – o tej rozmowie mów tylko z jej własnej historii):\n" + history_text)
+        try:
+            from .rece import dziennik_tekst  # noqa: PLC0415
+
+            if dz := dziennik_tekst(self.hass):
+                dyn.append(
+                    "TWOJE OSTATNIE DZIAŁANIA (usługi, które SAM wywołałeś – gdy pytają „jak/przez co”, podaj stąd "
+                    "usługę i encję):\n" + dz
+                )
+        except Exception:  # noqa: BLE001
+            pass
         if note:
             dyn.append(note.strip())
         dyn.append("[KONIEC KONTEKSTU]\nDomownik słyszy: " + text)
         full_text = "\n".join(dyn)
 
         self.hass.data[f"{DOMAIN}_tura"] = []
+        self.hass.data[f"{DOMAIN}_tura_uslugi"] = []
+        self.hass.data[f"{DOMAIN}_konteksty"] = {user_input.context.id}
         brains = [b for b in (opts[CONF_AGENT], opts.get("agent_backup")) if b and b != self.entity_id]
         result = None
         for brain in brains:
@@ -308,5 +323,6 @@ class DomownikAgent(conversation.ConversationEntity):
                 auto_naucz(self.hass, text, self.hass.data.get(f"{DOMAIN}_tura", []), answer)
             except Exception:  # noqa: BLE001
                 pass
+        self.hass.data[f"{DOMAIN}_konteksty"] = set()
         engine.memory.add_episode(person, text, answer, result.conversation_id or user_input.conversation_id)
         return result
