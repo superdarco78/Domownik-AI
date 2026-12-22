@@ -45,3 +45,15 @@ zagadaj:
       selector:
         text:
           multiline: true
+test_glosu:
+  fields:
+    tekst:
+      required: true
+      selector:
+        text:
+    glos:
+      selector:
+        text:
+    styl:
+      selector:
+        text:

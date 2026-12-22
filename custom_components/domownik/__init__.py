@@ -43,7 +43,7 @@ from .dusza import Dusza
 from .proactive import anyone_home, find_events, find_more_events, in_quiet_hours, someone_busy
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR]
+PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.TTS]
 CONF_AI_TASK = "ai_task_entity"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -486,3 +486,44 @@ def _register_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, "zapomnij", forget, vol.Schema({vol.Required("fakt"): cv.string}))
     hass.services.async_register(DOMAIN, "podsumuj_dzien", reflect)
     hass.services.async_register(DOMAIN, "zagadaj", talk, vol.Schema({vol.Required("o_czym"): cv.string}))
+
+    async def test_glosu(call: ServiceCall) -> dict:
+        """Nagrywa zdanie Głosem Ducha do /media/domowy_duch/ (do odsłuchu i sprawdzenia)."""
+        import os  # noqa: PLC0415
+        import time as _t  # noqa: PLC0415
+
+        from .tts import async_mow  # noqa: PLC0415
+
+        glos = call.data.get("glos")
+        start = _t.monotonic()
+        ext, dane, zrodlo = await async_mow(hass, call.data["tekst"], "pl-PL", glos, call.data.get("styl"))
+        czas = round(_t.monotonic() - start, 1)
+        katalog = os.path.join(hass.config.media_dirs.get("local", hass.config.path("media")), "domowy_duch")
+        nazwa = f"test_{re.sub(r'[^a-z0-9]+', '_', (glos or 'domyslny').lower())}.{ext}"
+
+        def _zapisz() -> None:
+            os.makedirs(katalog, exist_ok=True)
+            with open(os.path.join(katalog, nazwa), "wb") as f:
+                f.write(dane)
+
+        await hass.async_add_executor_job(_zapisz)
+        return {
+            "plik": f"media-source://media_source/local/domowy_duch/{nazwa}",
+            "zrodlo": zrodlo,
+            "czas_s": czas,
+            "rozmiar_kb": len(dane) // 1024,
+        }
+
+    hass.services.async_register(
+        DOMAIN,
+        "test_glosu",
+        test_glosu,
+        vol.Schema(
+            {
+                vol.Required("tekst"): cv.string,
+                vol.Optional("glos"): cv.string,
+                vol.Optional("styl"): cv.string,
+            }
+        ),
+        supports_response=SupportsResponse.ONLY,
+    )

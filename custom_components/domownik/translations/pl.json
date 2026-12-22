@@ -170,6 +170,24 @@
           "description": "Fakty, o których ma powiedzieć."
         }
       }
+    },
+    "test_glosu": {
+      "name": "🎙️ Test głosu",
+      "description": "Nagrywa zdanie Głosem Ducha do /media/domowy_duch/.",
+      "fields": {
+        "tekst": {
+          "name": "Tekst",
+          "description": "Tekst"
+        },
+        "glos": {
+          "name": "Głos",
+          "description": "Głos"
+        },
+        "styl": {
+          "name": "Styl",
+          "description": "Styl"
+        }
+      }
     }
   }
 }

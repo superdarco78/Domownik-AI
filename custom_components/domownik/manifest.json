@@ -1,14 +1,25 @@
 {
   "domain": "domownik",
   "name": "Domowy Duch",
-  "codeowners": ["@superdarco78"],
+  "codeowners": [
+    "@superdarco78"
+  ],
   "config_flow": true,
-  "dependencies": ["conversation", "persistent_notification"],
-  "after_dependencies": ["recorder", "ai_task", "tts", "automation", "mobile_app"],
+  "dependencies": [
+    "conversation",
+    "persistent_notification"
+  ],
+  "after_dependencies": [
+    "recorder",
+    "ai_task",
+    "tts",
+    "automation",
+    "mobile_app"
+  ],
   "documentation": "https://github.com/superdarco78/domownik-ai",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/superdarco78/domownik-ai/issues",
   "requirements": [],
-  "version": "0.6.6"
+  "version": "0.6.7"
 }

@@ -170,6 +170,24 @@
           "description": "Facts to talk about."
         }
       }
+    },
+    "test_glosu": {
+      "name": "Voice test",
+      "description": "Records a sentence with the Ghost's voice into /media/domowy_duch/.",
+      "fields": {
+        "tekst": {
+          "name": "Text",
+          "description": "Text"
+        },
+        "glos": {
+          "name": "Voice",
+          "description": "Voice"
+        },
+        "styl": {
+          "name": "Style",
+          "description": "Style"
+        }
+      }
     }
   }
 }
