@@ -40,6 +40,41 @@ def _stan(hass: HomeAssistant) -> dict:
     return hass.data.setdefault(_KLUCZ, {"przerwa_do": 0.0, "ostatnio": None, "wpis": None})
 
 
+def filtr_audio(glosnosc: str | None, tempo: str | None) -> str:
+    """Zawsze równa, normalna głośność (loudnorm); „głośniej/ciszej/szybciej/wolniej” z autonauki."""
+    cel = {"głośniej": -11, "ciszej": -19}.get(glosnosc or "", -14)
+    f = f"loudnorm=I={cel}:TP=-1.0:LRA=11"
+    t = {"szybciej": 1.12, "wolniej": 0.9}.get(tempo or "")
+    if t:
+        f += f",atempo={t}"
+    return f
+
+
+async def wyrownaj(hass: HomeAssistant, dane: bytes, glosnosc: str | None = None, tempo: str | None = None) -> bytes | None:
+    """Przepuszcza nagranie przez ffmpeg: głośniej i równo, bez względu na to, który głos mówił."""
+    try:
+        from homeassistant.components.ffmpeg import get_ffmpeg_manager  # noqa: PLC0415
+
+        binarka = get_ffmpeg_manager(hass).binary
+    except Exception:  # noqa: BLE001
+        binarka = "ffmpeg"
+    proc = await asyncio.create_subprocess_exec(
+        binarka, "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+        "-af", filtr_audio(glosnosc, tempo), "-ar", "44100", "-ac", "1", "-b:a", "128k", "-f", "mp3", "pipe:1",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        async with asyncio.timeout(10):
+            wyjscie, blad = await proc.communicate(dane)
+    except TimeoutError:
+        proc.kill()
+        return None
+    if proc.returncode != 0 or len(wyjscie) < 1000:
+        _LOGGER.warning("ffmpeg nie wyrównał głosu: %s", (blad or b"")[:200])
+        return None
+    return wyjscie
+
+
 async def async_mow(
     hass: HomeAssistant, tekst: str, jezyk: str = "pl-PL", glos: str | None = None, styl: str | None = None
 ) -> tuple[str, bytes, str]:
@@ -126,6 +161,15 @@ class GlosDucha(TextToSpeechEntity):
 
     async def async_get_tts_audio(self, message: str, language: str, options: dict[str, Any]) -> TtsAudioType:
         ext, dane, _ = await async_mow(self.hass, message, language, options.get("voice"), options.get("style"))
+        try:
+            from .nastroj import ustawienia_glosu  # noqa: PLC0415
+
+            u = ustawienia_glosu(self.hass)
+            nowe = await wyrownaj(self.hass, dane, u.get("glosnosc"), u.get("tempo"))
+            if nowe:
+                return "mp3", nowe
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Wyrównanie głośności pominięte", exc_info=True)
         return ext, dane
 
     @property

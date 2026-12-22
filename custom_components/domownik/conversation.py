@@ -71,6 +71,10 @@ def _echo(hass, tekst: str) -> bool:
             continue
         if t in mowa or difflib.SequenceMatcher(None, t, mowa[: len(t) + 40]).ratio() > 0.6:
             return True
+        # echo bywa sklejone podwójnie („Załatwione, Załatwione, światło… światło…”)
+        slowa = t.split()
+        if len(mowa) >= 12 and (mowa in t or (slowa and sum(w in mowa.split() for w in slowa) / len(slowa) >= 0.85)):
+            return True
     return False
 
 

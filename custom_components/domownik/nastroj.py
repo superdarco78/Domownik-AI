@@ -14,15 +14,16 @@ import time
 from datetime import datetime
 
 KLUCZ_STYL = "domownik_styl_glosu"
+KLUCZ_GLOS = "domownik_ustawienia_glosu"
 WAZNY_STYL_S = 90
 
 _PORY = (
     (5, 9, "rano", "rześko i ciepło, krótko, jak ktoś, kto już wypił kawę", "Mów rześko i ciepło, poranna energia, ale bez krzyku."),
     (9, 13, "przedpołudnie", "konkretnie i z energią", "Mów żwawo i konkretnie, z uśmiechem w głosie."),
     (13, 18, "popołudnie", "swobodnie, na luzie", "Mów swobodnie i na luzie, jak kumpel w domu."),
-    (18, 22, "wieczór", "spokojniej, cieplej, wolniej", "Mów spokojnie, ciepło i trochę wolniej, wieczorny luz."),
-    (22, 24, "noc", "cicho, łagodnie, bardzo krótko", "Mów cicho, łagodnie i wolno, prawie szeptem, nocny spokój."),
-    (0, 5, "noc", "cicho, łagodnie, bardzo krótko", "Mów cicho, łagodnie i wolno, prawie szeptem, nocny spokój."),
+    (18, 22, "wieczór", "spokojniej i cieplej", "Mów spokojnie i ciepło, normalną głośnością, wyraźnie."),
+    (22, 24, "noc", "spokojnie i łagodnie, bardzo krótko", "Mów spokojnie i łagodnie, normalną głośnością, wyraźnie."),
+    (0, 5, "noc", "spokojnie i łagodnie, bardzo krótko", "Mów spokojnie i łagodnie, normalną głośnością, wyraźnie."),
 )
 
 # emocja domownika: (wzorzec, nazwa, jak odpowiedzieć, styl głosu)
@@ -32,7 +33,7 @@ _EMOCJE = (
     (r"kurw|cholera|szlag|wkurza|denerwuj|znowu nie|ile razy|nie dzia[łl]a|do dupy|beznadziej|idiot|głupi",
      "zdenerwowanie", "bez żartów, przyznaj krótko, napraw, nie tłumacz się", "Mów spokojnie i rzeczowo, łagodząco, bez wesołości."),
     (r"smutn|przykro|źle si[eę] czuj|chory|choruj|boli|płacz|samotn|tęskni", "smutek",
-     "ciepło i z troską, cicho, jedno zdanie wsparcia", "Mów ciepło, cicho i z troską, wolniej."),
+     "ciepło i z troską, jedno zdanie wsparcia", "Mów ciepło i z troską, wyraźnie."),
     (r"zm[eę]czon|padam|nie mam si[łl]|ci[eę][żz]ki dzie[nń]|wyko[nń]czon|śpiąc", "zmęczenie",
      "łagodnie, bardzo krótko, zaproponuj odpoczynek tylko jeśli pasuje", "Mów łagodnie, spokojnie i krótko."),
     (r"szybko|natychmiast|spiesz|już!|pr[eę]dko|na już", "pośpiech",
@@ -62,7 +63,7 @@ _SLOWNIK_PORY = {
     "przedpołudnie": ["konkretnie", "lecimy", "załatwione", "jedziemy dalej"],
     "popołudnie": ["luzik", "spoko", "się robi", "gotowe"],
     "wieczór": ["spokojnie", "na wieczór", "pomalutku", "niech będzie przytulnie"],
-    "noc": ["cichutko", "dobranoc", "śpij spokojnie", "już cisza"],
+    "noc": ["spokojnie", "dobranoc", "śpij spokojnie", "już cisza"],
 }
 
 # autonauka preferencji: (wzorzec, klucz, wartość, potwierdzenie)
@@ -71,8 +72,11 @@ _PREFERENCJE = (
     (r"(m[oó]w|odpowiadaj).{0,12}(d[łl]u[żz]ej|wi[eę]cej|dok[łl]adniej)|rozwijaj|wi[eę]cej szczeg", "dlugosc", "dłużej, z detalami"),
     (r"bez [żz]art[oó]w|nie [żz]artuj|przesta[nń] [żz]artowa|nie wyg[łl]upiaj", "humor", "bez żartów"),
     (r"(wi[eę]cej|cz[eę][śs]ciej) [żz]art|[żz]artuj wi[eę]cej|bądź zabawniejsz", "humor", "dużo humoru"),
-    (r"m[oó]w wolniej|za szybko m[oó]wisz", "tempo", "wolniej"),
-    (r"m[oó]w szybciej|za wolno m[oó]wisz", "tempo", "szybciej"),
+    (r"m[oó]w\b.{0,25}\bwolniej|za szybko m[oó]wisz|wolniej m[oó]w", "tempo", "wolniej"),
+    (r"m[oó]w\b.{0,25}\bszybciej|za wolno m[oó]wisz|szybciej m[oó]w", "tempo", "szybciej"),
+    (r"m[oó]w\b.{0,25}\bg[łl]o[śs]niej|za cicho|nie (m[oó]w )?cicho|g[łl]o[śs]niej m[oó]w|s[łl]abo ci[eę] s[łl]ycha", "glosnosc", "głośniej"),
+    (r"m[oó]w\b.{0,25}\bciszej|za g[łl]o[śs]no m[oó]wisz|ciszej m[oó]w", "glosnosc", "ciszej"),
+    (r"m[oó]w\b.{0,25}\bwyra[źz]niej|niewyra[źz]nie m[oó]wisz", "wyraznosc", "wyraźniej"),
     (r"nie m[oó]w (do mnie )?po imieniu|przesta[nń] m[oó]wi[ćc] (moje )?imi", "imie", "nigdy"),
     (r"m[oó]w (do mnie )?po imieniu", "imie", "czasem"),
     (r"bądź (bardziej )?powa[żz]n|na powa[żz]nie", "humor", "bez żartów"),
@@ -85,6 +89,8 @@ _OPIS_PREF = {
     "tempo": "tempo mowy: {}",
     "imie": "zwracanie się po imieniu: {}",
     "cieplo": "ton: {}",
+    "glosnosc": "głośność głosu: {} (ustawione w głosie, nie mów, że zmieniasz)",
+    "wyraznosc": "wymowa: {}",
 }
 
 
@@ -189,6 +195,12 @@ def ton_tury(hass, tekst: str, teraz: datetime, nastroj_ducha: str = "", osoba: 
             styl += " Mów trochę szybciej niż zwykle."
     except Exception:  # noqa: BLE001
         pass
+    try:
+        if p.get("wyraznosc"):
+            styl += " Wymawiaj bardzo wyraźnie."
+        hass.data[KLUCZ_GLOS] = {"glosnosc": p.get("glosnosc"), "tempo": p.get("tempo")}
+    except Exception:  # noqa: BLE001
+        pass
     hass.data[KLUCZ_STYL] = (styl, time.monotonic())
     return " ".join(czesci)
 
@@ -199,3 +211,17 @@ def styl_glosu_teraz(hass) -> str | None:
     if w and time.monotonic() - w[1] < WAZNY_STYL_S:
         return w[0]
     return None
+
+
+def ustawienia_glosu(hass) -> dict:
+    """Głośność i tempo wyuczone z próśb („mów głośniej/szybciej”) – działa dla każdego głosu (też Fish)."""
+    u = hass.data.get(KLUCZ_GLOS)
+    if u is None:
+        try:
+            from .rece import _store  # noqa: PLC0415
+
+            p = _store(hass).get("preferencje", {}).get("wszyscy", {})
+            u = {"glosnosc": p.get("glosnosc"), "tempo": p.get("tempo")}
+        except Exception:  # noqa: BLE001
+            u = {}
+    return u

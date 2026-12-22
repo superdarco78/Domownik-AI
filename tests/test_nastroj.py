@@ -22,7 +22,7 @@ def test_pora_i_styl():
     with a, b:
         linia = nastroj.ton_tury(h, "zgaś światło w salonie", datetime(2026, 12, 22, 23, 10))
     assert "noc" in linia and "usypianiu" in linia
-    assert "szeptem" in nastroj.styl_glosu_teraz(h)
+    assert "normalną głośnością" in nastroj.styl_glosu_teraz(h)
 
 
 def test_emocja_zlosc_wygrywa():
@@ -57,3 +57,23 @@ def test_autonauka_z_zachowania():
         nastroj.ucz_z_zachowania(h, None, "dobra dobra", dluga)
         nastroj.ucz_z_zachowania(h, None, "wiem wiem", dluga)
         assert "bardzo krótko" in nastroj.preferencje_tekst(h, None)
+
+
+def test_glosniej_szybciej_z_jednego_zdania():
+    h = _hass()
+    store = {}
+    a, b = _store_patch(store)
+    with a, b:
+        nastroj.ucz_preferencji(h, None, "Mów głośniej, szybciej, wyraźniej, normalnie, nie cicho. Jaka jest godzina?")
+        nastroj.ton_tury(h, "jaka godzina", datetime(2026, 12, 22, 23, 0))
+        u = nastroj.ustawienia_glosu(h)
+    assert u == {"glosnosc": "głośniej", "tempo": "szybciej"}
+
+
+def test_echo_podwojne():
+    import time
+    from custom_components.domownik import conversation as c
+    h = _hass()
+    h.data["domownik_mowione"] = [(time.monotonic(), c._n("Załatwione, światło w kuchni już świeci."))]
+    assert c._echo(h, "…Załatwione,Załatwione, światło w kuchni już świeci. światło w kuchni już świeci.")
+    assert not c._echo(h, "zapal światło w salonie i włącz radio")
