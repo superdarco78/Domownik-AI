@@ -27,6 +27,10 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
 
+## Nowości w 0.4.4
+- 🛠️ „Znajdź błędy” i diagnoza znów działają (wyniki narzędzi w nowym formacie HA, ToolResult).
+- 🧯 Błąd narzędzia nigdy nie wychodzi surowy – Duch mówi po ludzku, a szczegół idzie do logu.
+
 ## Nowości w 0.4.0 – „ręce” i strażnik
 - **Ręce**: na Twoje słowo tworzy i poprawia automatyzacje, skrypty i sceny (zapis tam, gdzie edytor w Ustawieniach HA). Zawsze najpierw mówi plan, a zapisuje dopiero po Twoim „tak” – pilnuje tego kod, nie tylko polecenie dla AI. „Cofnij” przywraca poprzednią wersję.
 - **Naprawy**: „znajdź błędy” – czyta dziennik HA, łączy objawy w sytuacje (np. padnięta integracja = wszystkie jej urządzenia niedostępne) i proponuje przeładowanie integracji (po „tak”).

@@ -491,6 +491,37 @@ class CoWiedziec(llm.Tool):
         return {"wazne": wazne[:20] or ["nic ważnego, w domu spokój"]}
 
 
+_TOOLS = (Szukaj, Czytaj, Zapisz, Cofnij, Diagnoza, Logi, Napraw, CoSieDzialo, CoWiedziec)
+
+
+def _oslon(cls: type[llm.Tool]) -> None:
+    """Każde narzędzie: błąd nigdy nie wychodzi surowy, wynik jako ToolResult (HA 2027.11+)."""
+    surowe = cls.async_call
+
+    async def async_call(self, hass, tool_input, llm_context):
+        try:
+            wynik = await surowe(self, hass, tool_input, llm_context)
+            blad = False
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Domowy Duch: narzędzie %s nie zadziałało", cls.name, exc_info=True)
+            wynik = {"blad": f"{type(err).__name__}: {err}",
+                     "wskazowka": "powiedz po ludzku, że tej jednej rzeczy teraz nie sprawdzisz; nie podawaj treści błędu"}
+            blad = True
+        tool_result = getattr(llm, "ToolResult", None)
+        if tool_result is not None and isinstance(wynik, dict):
+            try:
+                return tool_result(data=wynik, error=blad)
+            except TypeError:
+                return tool_result(data=wynik)
+        return wynik
+
+    cls.async_call = async_call
+
+
+for _cls in _TOOLS:
+    _oslon(_cls)
+
+
 @callback
 def async_register(hass: HomeAssistant) -> None:
     """Rejestruje „ręce” raz na cały HA."""
