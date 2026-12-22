@@ -29,3 +29,13 @@ def test_poprawka():
         s.zapisz_ostatnie(h, "co zrobisz na")
         s.poprawka(h, "Nie, chodziło mi o kolację na jutro")
         assert store["slownik_mowy"][0]["z"] == "kolację na jutro"
+
+
+def test_na_mowe():
+    import random
+
+    from custom_components.domownik.conversation import _na_mowe
+
+    random.seed(5)
+    t = _na_mowe("Proszę bardzo, Darek. W salonie jest 21,2, w kuchni 21,5 stopnia.", "temperatura")
+    assert "21,2" not in t and "21 i pół" in t and not t.startswith("Proszę")

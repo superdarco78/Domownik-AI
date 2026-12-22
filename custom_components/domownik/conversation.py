@@ -127,10 +127,43 @@ def _wyglada_na_przekrecone(tekst: str) -> bool:
     return bool(re.search(r"\b(na|w|do|o|z|ze|i|a|to|że)\s*[?.!]?$", t, re.I))
 
 
+_LICZBA = re.compile(r"(?<![\d.,:])(-?\d+)[,.](\d+)(?!\d|[.,]\d)")
+_IMIE_W_SRODKU = re.compile(r",\s*(Darek|Darku|Dariusz|Dariuszu)(?=\s*[.!?,…])")
+_IMIE_NA_POCZATKU = re.compile(r"^(Darek|Darku|Dariusz|Dariuszu)[,!.]\s*")
+_GRZECZNOSCI = re.compile(r"^(Prosz[eę] bardzo|Oczywi[sś]cie|Jasne)[,.!]\s*", re.I)
+
+
+def _na_mowe(tekst: str, wstep: str = "") -> str:
+    """Pod głos: liczby zaokrąglone do pół („21 i pół”), imię rzadko, bez grzecznościowych wstępów."""
+    import random  # noqa: PLC0415
+
+    def _zaokr(m: re.Match) -> str:
+        try:
+            v = float(f"{m.group(1)}.{m.group(2)}")
+        except ValueError:
+            return m.group(0)
+        cale = int(v) if v >= 0 else -int(-v)
+        reszta = abs(v - cale)
+        if reszta < 0.35:
+            return str(cale)
+        if reszta < 0.65:
+            return f"{cale} i pół"
+        return str(cale + (1 if v >= 0 else -1))
+
+    t = _LICZBA.sub(_zaokr, tekst or "")
+    if not re.search(r"dzi[eę]k|prosz[eę]", wstep or "", re.I):
+        t = _GRZECZNOSCI.sub("", t)
+    if random.random() > 0.15:
+        t = _IMIE_W_SRODKU.sub("", t)
+        t = _IMIE_NA_POCZATKU.sub("", t)
+    t = t.strip()
+    return t[:1].upper() + t[1:] if t else tekst
+
+
 _POWIEDZONKA = (
     "Się robi!", "Już się robi.", "Załatwione.", "Pyk i gotowe.", "No to lecimy.", "Jak w banku.",
     "Melduję wykonanie.", "Zrobione, szefie.", "Bułka z masłem.", "Moment… i jest.", "Dobra, ogarnięte.",
-    "Raz-dwa i po sprawie.", "Spokojna głowa.", "Już, już.", "Proszę bardzo.",
+    "Raz-dwa i po sprawie.", "Spokojna głowa.", "Już, już.",
 )
 
 
@@ -452,7 +485,7 @@ class DomownikAgent(conversation.ConversationEntity):
             sluch.zapisz_ostatnie(self.hass, text)
         except Exception:  # noqa: BLE001
             pass
-        czysta = _tylko_koniec(answer)
+        czysta = _na_mowe(_tylko_koniec(answer), text)
         if czysta != answer:
             result.response.async_set_speech(czysta)
             answer = czysta
