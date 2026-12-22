@@ -16,6 +16,15 @@ RAINY = {"rainy", "pouring", "lightning-rainy", "snowy-rainy", "hail"}
 OPENINGS = {"window", "door", "garage_door"}
 
 
+
+# Co powiedzieć w nagłym przypadku (krótko, konkretnie; numery alarmowe w Polsce).
+_CO_ROBIC = {
+    "smoke": "Dym: wyprowadź wszystkich na zewnątrz, nie otwieraj gorących drzwi, nie wracaj po rzeczy; zadzwoń 112 (straż 998).",
+    "gas": "Gaz: nie zapalaj światła ani niczego elektrycznego, otwórz okna, zakręć gaz, wyjdź z domu; zadzwoń 992 albo 112.",
+    "carbon_monoxide": "Czad: otwórz okna, wyprowadź wszystkich na świeże powietrze, wyłącz piec lub kominek; zadzwoń 112.",
+    "moisture": "Zalanie: zakręć główny zawór wody, wyłącz prąd w zalanym miejscu, nie dotykaj mokrych gniazdek.",
+}
+
 def _name(state) -> str:
     return state.attributes.get("friendly_name") or state.entity_id
 
@@ -136,7 +145,7 @@ def find_more_events(hass: HomeAssistant):
         if s.state != STATE_ON:
             continue
         if dc in ("smoke", "moisture", "gas", "carbon_monoxide"):
-            out.append((f"alarm:{s.entity_id}", Zdarzenie(g, "alarm_czujnik", {"czujnik": _name(s), "rodzaj": dc}), []))
+            out.append((f"alarm:{s.entity_id}", Zdarzenie(g, "alarm_czujnik", {"czujnik": _name(s), "rodzaj": dc, "co_robic": _CO_ROBIC[dc]}), []))
         elif (dc == "garage_door" or "garaż" in _name(s).lower() or "garaz" in s.entity_id) and mins(s) >= 15:
             out.append((f"garaz:{s.entity_id}", Zdarzenie(g, "garaz_otwarty", {"co": _name(s), "otwarte_od_min": mins(s), "mozna": "brama:zamknij"}), []))
 

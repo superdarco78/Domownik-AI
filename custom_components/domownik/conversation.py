@@ -99,6 +99,34 @@ _PODDAJE = re.compile(
 )
 
 
+_SLUCH = (
+    "SŁUCH: tekst pochodzi z rozpoznawania mowy z telefonu – bywa przekręcony, z literówkami, bez końcówek, "
+    "urwany w pół zdania, a polskie słowa potrafią wyjść jako angielskie („How ascent?” ≈ „Jaka temperatura?” / "
+    "„Jak jest?”). Rozumiej go jak dobry kumpel: weź najbardziej prawdopodobny sens z rozmowy, pory dnia i domu "
+    "i DZIAŁAJ. Nie dopytuj, nie wymieniaj opcji, nie mów, że się urwało albo że nie rozumiesz. Gdy pasują dwa "
+    "sensy, wybierz częstszy i bezpieczny, zrób go i krótko powiedz, co zrobiłeś. Gdy musiałeś zgadywać, zacznij "
+    "odpowiedź od [ZROZUMIAŁEM: pełne polskie zdanie, które miał na myśli] – nakładka to wytnie i zapamięta."
+)
+
+_DOPYTUJE = re.compile(
+    r"(urwa[lł]o ci si[eę]|nie (kumam|[lł]api[eę]|zrozumia[lł]em|dos[lł]ysza[lł]em|rozumiem)|co masz na my[sś]li|"
+    r"mo[zż]esz (to )?powt[oó]rzy|powt[oó]rz|doprecyzuj|o co (ci )?chodzi|co (dok[lł]adnie )?mam zrobi[cć]|"
+    r"po polsku albo|nie s[lł]ysza[lł]em)",
+    re.I,
+)
+
+_OBCE = re.compile(r"\b(the|how|what|is|are|you|ascent|and|of|to|it|on|off|my|please|can)\b", re.I)
+
+
+def _wyglada_na_przekrecone(tekst: str) -> bool:
+    t = (tekst or "").strip()
+    if not t:
+        return False
+    if len(_OBCE.findall(t)) >= 1 and not re.search(r"[ąćęłńóśźż]", t, re.I):
+        return True
+    return bool(re.search(r"\b(na|w|do|o|z|ze|i|a|to|że)\s*[?.!]?$", t, re.I))
+
+
 _POWIEDZONKA = (
     "Się robi!", "Już się robi.", "Załatwione.", "Pyk i gotowe.", "No to lecimy.", "Jak w banku.",
     "Melduję wykonanie.", "Zrobione, szefie.", "Bułka z masłem.", "Moment… i jest.", "Dobra, ogarnięte.",
@@ -119,6 +147,9 @@ _PODPOWIEDZI = (
      "TWOJE OSTATNIE DZIAŁANIA albo duch_co_zrobilem"),
     (r"leci|ogl[aą]da|na (tv|telewizor|ekran)|co (jest )?na ekranie",
      "duch_ekran_tv (zrzut i opis ekranu)"),
+    (r"pali si[eę]|po[zż]ar|dym|czuj[eę] gaz|gaz si[eę]|czad|zala[lł]o|leje si[eę]|zemdla|nie oddycha|krew|wypadek|ratunku|pomocy",
+     "NAGŁY PRZYPADEK: najpierw 1–3 konkretne kroki bezpieczeństwa i numer (112; straż 998, pogotowie 999, gaz 992), "
+     "potem sprawdź czujniki domu (duch_szukaj dym/gaz/zalanie) i zaproponuj, co zrobić w domu; bez pytań wstępnych"),
     (r"b[lł][eę]d|nie dzia[lł]a|awari|zepsu|pad[lł]",
      "duch_diagnoza i duch_logi"),
 )
@@ -304,6 +335,20 @@ class DomownikAgent(conversation.ConversationEntity):
             pass
         if pod := _podpowiedz(text):
             dyn.append(pod)
+        dyn.append(_SLUCH)
+        try:
+            from . import sluch  # noqa: PLC0415
+
+            sluch.poprawka(self.hass, text)
+            if pam := sluch.przypomnij(self.hass, text):
+                dyn.append(pam)
+        except Exception:  # noqa: BLE001
+            pass
+        if _wyglada_na_przekrecone(text):
+            dyn.append(
+                "UWAGA: ta wypowiedź wygląda na źle usłyszaną (obce słowa albo urwana). Zgadnij, jakie polskie "
+                "zdanie brzmi podobnie i pasuje do domu i rozmowy, i od razu na nie odpowiedz albo je wykonaj."
+            )
         try:
             dyn.append(_styl_tury(self.hass))
         except Exception:  # noqa: BLE001
@@ -342,6 +387,29 @@ class DomownikAgent(conversation.ConversationEntity):
                 response=response, conversation_id=user_input.conversation_id
             )
         answer = result.response.speech.get("plain", {}).get("speech", "")
+        if _DOPYTUJE.search(answer) and answer.rstrip().endswith("?"):
+            try:
+                zgad = await conversation.async_converse(
+                    self.hass,
+                    text=(
+                        "[NAKŁADKA – nie czytaj tego na głos] Nie dopytuj. Rozpoznawanie mowy przekręciło słowa: "
+                        f"„{text}”. Wybierz najbardziej prawdopodobne polskie zdanie, które brzmi podobnie i pasuje "
+                        "do rozmowy i domu, wykonaj je narzędziami albo odpowiedz, i powiedz krótko, co zrobiłeś. "
+                        "Zacznij od [ZROZUMIAŁEM: to zdanie]."
+                    ),
+                    conversation_id=result.conversation_id or user_input.conversation_id,
+                    context=user_input.context,
+                    language=user_input.language,
+                    agent_id=brain,
+                    device_id=user_input.device_id,
+                    satellite_id=user_input.satellite_id,
+                    extra_system_prompt=prompt,
+                )
+                if zgad and zgad.response.response_type != intent.IntentResponseType.ERROR:
+                    result = zgad
+                    answer = result.response.speech.get("plain", {}).get("speech", "")
+            except Exception:  # noqa: BLE001
+                pass
         if _PODDAJE.search(answer) and not _PODDAJE.search(text):
             # Autonauka: nie wolno poddać się bez szukania. Jedna druga próba w tej samej rozmowie.
             _wpadka(self.hass, text, answer)
@@ -374,6 +442,16 @@ class DomownikAgent(conversation.ConversationEntity):
                     answer = result.response.speech.get("plain", {}).get("speech", "")
             except Exception:  # noqa: BLE001
                 pass
+        try:
+            from . import sluch  # noqa: PLC0415
+
+            bez = sluch.wyciagnij(self.hass, text, answer)
+            if bez != answer:
+                result.response.async_set_speech(bez)
+                answer = bez
+            sluch.zapisz_ostatnie(self.hass, text)
+        except Exception:  # noqa: BLE001
+            pass
         czysta = _tylko_koniec(answer)
         if czysta != answer:
             result.response.async_set_speech(czysta)
