@@ -400,7 +400,7 @@ class DomownikAgent(conversation.ConversationEntity):
         if _urwane(text):
             self.hass.data.setdefault(f"{DOMAIN}_urwane", {})[klucz_frag] = (text, time.monotonic())
             response = intent.IntentResponse(language=user_input.language)
-            response.async_set_speech(random.choice(["Mhm, słucham?", "Tak? Mów dalej.", "No i…?", "Słucham, dokończ."]))
+            response.async_set_speech(random.choice(["Mhm, słucham?", "Tak? Mów dalej.", "Słucham, dokończ.", "Jestem, mów."]))
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=True
             )
