@@ -134,4 +134,5 @@ def test_godzina_po_polsku():
     assert slownie(datetime(2026, 1, 1, 7, 5)) == "siódma zero pięć"
     assert PYTANIE.search("Która godzina?")
     assert PYTANIE.search("która jest?")
+    assert PYTANIE.search("Któraś godzina?")
     assert not PYTANIE.search("która jest najlepsza lampa")

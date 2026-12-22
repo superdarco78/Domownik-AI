@@ -15,7 +15,7 @@ _JED = ["zero", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem",
         "szesnaście", "siedemnaście", "osiemnaście", "dziewiętnaście"]
 _DZ = {2: "dwadzieścia", 3: "trzydzieści", 4: "czterdzieści", 5: "pięćdziesiąt"}
 
-PYTANIE = re.compile(r"\b(któr[aą]\s+(?:jest\s+)?godzin|któr[aą]\s+jest\s*\??\s*$|ile\s+jest\s+godzin|jaka\s+(?:jest\s+)?godzina)", re.I)
+PYTANIE = re.compile(r"\b(któr\w*\s+(?:jest\s+)?godzin|któr[aą]\s+jest\s*\??\s*$|ile\s+jest\s+godzin|jaka\s+(?:jest\s+)?godzina)", re.I)
 
 
 def liczba(n: int) -> str:
