@@ -27,6 +27,13 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
 
+## Nowości w 0.6.0 – autonauka
+- 🧠 Duch sam szuka sposobu, zamiast mówić „nie da się”: przegląda usługi HA (`duch_uslugi`), pełny stan i „rodzeństwo” urządzeń (`duch_stan`), próbuje (`duch_wykonaj`), patrzy na obraz z kamery/ekranu (`duch_obejrzyj`).
+- 📒 Zeszyt umiejętności: sposób, który zadziałał, zapisuje sam (`duch_naucz_sie`) i dostaje go w instrukcji przy każdej rozmowie. Ślepe uliczki też zapisuje.
+- 🗺️ Mapa możliwości domu w każdej rozmowie: telefony, ekrany, kamery, głośniki, mózgi do zdjęć.
+- 🔁 Gdy mimo to odpowie „nie da się”, nakładka sama każe mu spróbować jeszcze raz i zapisuje wpadkę.
+- 🔒 Zamki, alarm, brama, system – nadal tylko po „tak”.
+
 ## Nowości w 0.5.0
 - 👁️ Oko na telewizor: „co dokładnie leci?” – Duch robi zrzut ekranu z przystawki Android (ADB) i czyta z niego tytuł, kanał, aplikację.
 - 👻 Własna ikona (duszek w domku) w folderze brand/.

@@ -38,6 +38,27 @@ async def async_setup_entry(
     async_add_entities([DomownikAgent(hass, entry)])
 
 
+
+_PODDAJE = re.compile(
+    r"(nie mam (jak|dost[eę]pu|uprawnie|narz[eę]dzi)|nie (da|dało) si[eę]|nie umiem|nie potrafi[eę]|"
+    r"nie mog[eę] (tego )?(zrobi|wys[lł]a|pokaza|sprawdzi)|poza moim zasi[eę]giem|nie jestem w stanie)",
+    re.I,
+)
+
+
+def _wpadka(hass, prosba: str, odpowiedz: str) -> None:
+    """Każde „nie da się” trafia do dziennika wpadek – strażnik i Duch wracają do nich."""
+    try:
+        from .rece import _save, _store  # noqa: PLC0415
+
+        w = _store(hass).setdefault("wpadki", [])
+        w.append({"prosba": prosba[:200], "odpowiedz": odpowiedz[:200], "kiedy": dt_util.now().isoformat()})
+        del w[:-30]
+        _save(hass)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 class DomownikAgent(conversation.ConversationEntity):
     """Agent: charakter + pamięć + obraz domu, a myśli wybrany „mózg”."""
 
@@ -179,5 +200,31 @@ class DomownikAgent(conversation.ConversationEntity):
                 response=response, conversation_id=user_input.conversation_id
             )
         answer = result.response.speech.get("plain", {}).get("speech", "")
+        if _PODDAJE.search(answer) and not _PODDAJE.search(text):
+            # Autonauka: nie wolno poddać się bez szukania. Jedna druga próba w tej samej rozmowie.
+            _wpadka(self.hass, text, answer)
+            try:
+                druga = await conversation.async_converse(
+                    self.hass,
+                    text=(
+                        "[NAKŁADKA – nie czytaj tego na głos] Właśnie powiedziałeś, że się nie da / nie masz dostępu. "
+                        "Zanim się poddasz: sam poszukaj sposobu – duch_szukaj, duch_stan (inne encje tego sprzętu), "
+                        "duch_uslugi (np. notify, camera, androidtv, media_player, tts), duch_wykonaj, duch_obejrzyj. "
+                        "Jeśli się uda, zapisz sposób w duch_naucz_sie. Potem odpowiedz człowiekowi od nowa, krótko, "
+                        f"na jego prośbę: „{text}”."
+                    ),
+                    conversation_id=result.conversation_id or user_input.conversation_id,
+                    context=user_input.context,
+                    language=user_input.language,
+                    agent_id=brain,
+                    device_id=user_input.device_id,
+                    satellite_id=user_input.satellite_id,
+                    extra_system_prompt=prompt,
+                )
+                if druga and druga.response.response_type != intent.IntentResponseType.ERROR:
+                    result = druga
+                    answer = result.response.speech.get("plain", {}).get("speech", "")
+            except Exception:  # noqa: BLE001
+                pass
         engine.memory.add_episode(person, text, answer, result.conversation_id or user_input.conversation_id)
         return result

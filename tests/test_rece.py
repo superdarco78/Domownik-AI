@@ -81,3 +81,20 @@ def test_logi_krotkie_nazwy():
     hass = SimpleNamespace(data={"system_log": SimpleNamespace(records=R())})
     out = rece.bledy_z_logow(hass)
     assert {o["integracja"] for o in out} == {"smartthinq_sensors", "asyncio", "mqtt"}
+
+
+def test_poddaje_sie_wykrywane():
+    from custom_components.domownik.conversation import _PODDAJE
+
+    assert _PODDAJE.search("No nie mam jak, Darek – nie mam uprawnień ani narzędzia")
+    assert _PODDAJE.search("Nie mogę wysłać zdjęcia na telefon.")
+    assert not _PODDAJE.search("Na telewizorze leci YouTube.")
+
+
+def test_nauka_narzedzia_w_api():
+    from custom_components.domownik import nauka
+
+    nazwy = {n.name for n in nauka.NARZEDZIA}
+    assert {"duch_uslugi", "duch_stan", "duch_obejrzyj", "duch_wykonaj", "duch_naucz_sie", "duch_zeszyt"} <= nazwy
+    assert nauka._wrazliwe("lock", "unlock", {}) and nauka._wrazliwe("cover", "open_cover", {"entity_id": "cover.brama"})
+    assert nauka._wrazliwe("light", "turn_on", {"entity_id": "light.salon"}) is None

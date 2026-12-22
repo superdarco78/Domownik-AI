@@ -499,91 +499,39 @@ class CoWiedziec(llm.Tool):
 
 
 
-_PRZEGLADARKI = ("google", "claude", "anthropic", "gemini", "openai")
 
 
 class EkranTv(llm.Tool):
     name = "duch_ekran_tv"
     description = (
         "Robi zrzut ekranu telewizora/przystawki Android (np. Formuler) i mówi, co dokładnie na nim widać: "
-        "aplikacja, tytuł filmu lub programu, kanał. Używaj, gdy ktoś pyta, co dokładnie leci albo co oglądają."
+        "aplikacja, tytuł filmu lub programu, kanał. Zwraca też ścieżkę zdjęcia (można je wysłać na telefon)."
     )
-    parameters = vol.Schema({vol.Optional("entity_id"): str})
+    parameters = vol.Schema({vol.Optional("entity_id"): str, vol.Optional("pytanie"): str})
 
     async def async_call(self, hass, tool_input, llm_context):
-        import os
+        from .nauka import opisz_obraz  # noqa: PLC0415
 
-        reg = er.async_get(hass)
         chciany = tool_input.tool_args.get("entity_id")
-        kandydaci = []
+        reg = er.async_get(hass)
+        kandydaci = [chciany] if chciany else []
         for st in hass.states.async_all("media_player"):
-            pic = str(st.attributes.get("entity_picture") or "")
             ent = reg.async_get(st.entity_id)
             if st.state in ("off", "unavailable", "unknown"):
                 continue
-            if "media_player_proxy" in pic and (ent is None or ent.platform == "androidtv"):
+            if "media_player_proxy" in str(st.attributes.get("entity_picture") or "") and (
+                ent is None or ent.platform == "androidtv"
+            ):
                 kandydaci.append(st.entity_id)
-        if chciany and chciany not in kandydaci:
-            kandydaci.insert(0, chciany)
-        if not kandydaci:
-            return {"wynik": "żaden telewizor nie daje teraz obrazu ekranu (wyłączony albo bez ADB)"}
-        komp = hass.data.get("entity_components", {}).get("media_player")
-        obraz, typ, skad = None, None, None
+        pytanie = tool_input.tool_args.get("pytanie") or (
+            "To zrzut ekranu telewizora. Jaka aplikacja, dokładny tytuł filmu/programu/odcinka, kanał lub autor, "
+            "czy coś jest zatrzymane?"
+        )
         for eid in kandydaci:
-            ent = komp.get_entity(eid) if komp else None
-            if ent is None:
-                continue
-            try:
-                obraz, typ = await ent.async_get_media_image()
-            except Exception:  # noqa: BLE001
-                obraz = None
-            if obraz:
-                skad = eid
-                break
-        if not obraz:
-            return {"wynik": "nie udało się pobrać obrazu ekranu"}
-        katalog = (hass.config.media_dirs or {}).get("local") or next(iter((hass.config.media_dirs or {}).values()), None)
-        if not katalog:
-            return {"wynik": "brak folderu media w HA, nie mam gdzie odłożyć zdjęcia"}
-        rozsz = "jpg" if "jpeg" in str(typ) else "png"
-        sciezka = os.path.join(katalog, "domowy_duch")
-        plik = os.path.join(sciezka, f"ekran_tv.{rozsz}")
-
-        def _zapis():
-            os.makedirs(sciezka, exist_ok=True)
-            with open(plik, "wb") as f:
-                f.write(obraz)
-
-        await hass.async_add_executor_job(_zapis)
-        media_key = next((k for k, v in hass.config.media_dirs.items() if v == katalog), "local")
-        zadania = [s.entity_id for s in hass.states.async_all("ai_task") if s.state != "unavailable"]
-        zadania.sort(key=lambda e: next((i for i, n in enumerate(_PRZEGLADARKI) if n in e), 99))
-        for task in zadania:
-            try:
-                odp = await hass.services.async_call(
-                    "ai_task", "generate_data",
-                    {
-                        "task_name": "Domowy Duch – co na ekranie",
-                        "entity_id": task,
-                        "instructions": (
-                            "To zrzut ekranu telewizora. Po polsku, w 1–2 zdaniach: jaka aplikacja, "
-                            "dokładny tytuł filmu/programu/odcinka (przepisz z ekranu), kanał lub autor, "
-                            "czy coś jest zatrzymane. Nie zgaduj – jeśli czegoś nie widać, powiedz to."
-                        ),
-                        "attachments": [{
-                            "media_content_id": f"media-source://media_source/{media_key}/domowy_duch/ekran_tv.{rozsz}",
-                            "media_content_type": str(typ or f"image/{rozsz}"),
-                        }],
-                    },
-                    blocking=True, return_response=True,
-                )
-            except Exception:  # noqa: BLE001
-                _LOGGER.debug("Domowy Duch: %s nie odczytał ekranu", task, exc_info=True)
-                continue
-            tekst = (odp or {}).get("data")
-            if tekst:
-                return {"urzadzenie": skad, "co_widac": str(tekst)}
-        return {"wynik": "zdjęcie ekranu mam, ale żaden mózg nie umiał go teraz opisać"}
+            wynik = await opisz_obraz(hass, eid, pytanie)
+            if "co_widac" in wynik:
+                return wynik
+        return {"wynik": "żaden telewizor nie dał teraz obrazu ekranu (wyłączony albo bez ADB)"}
 
 
 _TOOLS = (Szukaj, Czytaj, Zapisz, Cofnij, Diagnoza, Logi, Napraw, CoSieDzialo, CoWiedziec, EkranTv)
@@ -623,13 +571,26 @@ def async_register(hass: HomeAssistant) -> None:
     if hass.data.get(f"{DOMAIN}_rece"):
         return
 
+    from . import nauka  # noqa: PLC0415
+
+    for _n in nauka.NARZEDZIA:
+        _oslon(_n)
+
     class Rece(llm.API):
         async def async_get_api_instance(self, llm_context: llm.LLMContext) -> llm.APIInstance:
+            czesci = [API_PROMPT, nauka.NAUKA_PROMPT]
+            for f in (nauka.mapa_mozliwosci, nauka.zeszyt_do_promptu):
+                try:
+                    if t := f(self.hass):
+                        czesci.append(t)
+                except Exception:  # noqa: BLE001
+                    _LOGGER.debug("Domowy Duch: nie zbudowałem części instrukcji", exc_info=True)
             return llm.APIInstance(
                 api=self,
-                api_prompt=API_PROMPT,
+                api_prompt="\n\n".join(czesci),
                 llm_context=llm_context,
-                tools=[Szukaj(), Czytaj(), Zapisz(), Cofnij(), Diagnoza(), Logi(), Napraw(), CoSieDzialo(), CoWiedziec(), EkranTv()],
+                tools=[Szukaj(), Czytaj(), Zapisz(), Cofnij(), Diagnoza(), Logi(), Napraw(), CoSieDzialo(),
+                       CoWiedziec(), EkranTv(), *(n() for n in nauka.NARZEDZIA)],
             )
 
     try:
