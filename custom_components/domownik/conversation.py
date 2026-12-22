@@ -117,7 +117,7 @@ class DomownikAgent(conversation.ConversationEntity):
 
         if note:
             async_dispatcher_send(self.hass, SIGNAL_UPDATED)
-        memory_text, history_text = engine.memory.recall(person, text)
+        memory_text, history_text = engine.memory.recall(person, text, user_input.conversation_id)
         char = dla(opts["persona"])
         # Stała część (charakter, zasady) idzie do instrukcji systemowej i NIE zmienia się
         # w trakcie rozmowy – modele z „myśleniem” (np. Claude) wymagają tego samego
@@ -147,7 +147,7 @@ class DomownikAgent(conversation.ConversationEntity):
         if memory_text:
             dyn.append("CO PAMIĘTASZ:\n" + memory_text)
         if history_text:
-            dyn.append("OSTATNIE ROZMOWY:\n" + history_text)
+            dyn.append("WCZEŚNIEJSZE, INNE ROZMOWY (nie ta – o tej rozmowie mów tylko z jej własnej historii):\n" + history_text)
         if note:
             dyn.append(note.strip())
         dyn.append("[KONIEC KONTEKSTU]\nDomownik słyszy: " + text)
@@ -179,5 +179,5 @@ class DomownikAgent(conversation.ConversationEntity):
                 response=response, conversation_id=user_input.conversation_id
             )
         answer = result.response.speech.get("plain", {}).get("speech", "")
-        engine.memory.add_episode(person, text, answer)
+        engine.memory.add_episode(person, text, answer, result.conversation_id or user_input.conversation_id)
         return result

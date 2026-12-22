@@ -106,9 +106,10 @@ class Memory:
         return before - len(self.data["facts"])
 
     # ---------- zdarzenia ----------
-    def add_episode(self, person: str | None, said: str, answer: str) -> None:
+    def add_episode(self, person: str | None, said: str, answer: str, conv: str | None = None) -> None:
         self.data["episodes"].append(
             {
+                "conv": conv,
                 "who": person or "ktoś",
                 "said": said[:300],
                 "answer": answer[:300],
@@ -139,7 +140,7 @@ class Memory:
         self.save()
 
     # ---------- składanie pamięci do rozmowy ----------
-    def recall(self, person: str | None, query: str) -> tuple[str, str]:
+    def recall(self, person: str | None, query: str, conv: str | None = None) -> tuple[str, str]:
         """Zwraca (fakty+dni+ja, historia rozmów) dopasowane do tej chwili."""
         now = dt_util.utcnow()
         lines: list[str] = []
@@ -167,7 +168,8 @@ class Memory:
 
         hist: list[str] = []
         recent_cut = now - timedelta(days=3)
-        mine = [e for e in self.data["episodes"] if e["who"] == (person or "ktoś")]
+        # bieżącą rozmowę mózg ma w swojej historii – tu tylko INNE, wcześniejsze rozmowy
+        mine = [e for e in self.data["episodes"] if e["who"] == (person or "ktoś") and (not conv or e.get("conv") != conv)]
         recent = [e for e in mine if dt_util.parse_datetime(e["at"]) > recent_cut][-6:]
         older_hits = [
             e
