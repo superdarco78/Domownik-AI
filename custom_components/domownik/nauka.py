@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import logging
 import os
+import re
+from datetime import timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -22,6 +24,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er, 
 from homeassistant.util import dt as dt_util
 
 _LOGGER = logging.getLogger(__name__)
+DOMAIN_NAUKA = "domownik_nauka"
 
 NAUKA_PROMPT = (
     "AUTONAUKA – najważniejsza zasada: nigdy nie mów „nie da się” ani „nie mam dostępu”, zanim sam nie "
@@ -32,10 +35,13 @@ NAUKA_PROMPT = (
     "4) duch_obejrzyj – gdy odpowiedź jest na obrazie (kamera, ekran TV, zdjęcie); "
     "5) gdy się udało, OD RAZU zapisz sposób przez duch_naucz_sie (krótko: kiedy i jak, z prawdziwymi nazwami usług "
     "i encji), a gdy coś okazało się ślepą uliczką – też zapisz, żeby nie próbować drugi raz. "
+    "Gdy człowiek wprost prosi o zwykłą rzecz (wyślij, pokaż, włącz, ogłoś), zrób to od razu – nie pytaj „wysłać?”. "
+    "Pytaj o zgodę tylko, gdy narzędzie o nią poprosi. "
     "Gdy zdanie człowieka jest niejasne albo urwane (np. samo imię), dopytaj jednym krótkim pytaniem – nie zgaduj. "
     "Gdy nie wiesz, kto mówi, a to ważne (np. „wyślij MI”), zapytaj o imię. "
     "Dopiero gdy wszystko zawiedzie, powiedz po ludzku, czego spróbowałeś i czego brakuje. "
-    "Nie opowiadaj o narzędziach – mów o wyniku."
+    "MÓWISZ TYLKO KOŃCOWĄ ODPOWIEDŹ: zanim wywołasz narzędzie, nie pisz nic (żadnego „sprawdzę”, „spróbuję”, "
+    "„narzędzie chce…”). Po narzędziach – 1–2 krótkie zdania z wynikiem. Nie opowiadaj, jak do tego doszedłeś."
 )
 
 # Zawsze tylko po „tak” (bez względu na to, jak bardzo jest pewny).
@@ -70,7 +76,15 @@ def zeszyt_do_promptu(hass: HomeAssistant, ile: int = 25) -> str:
         return ""
     if not z:
         return ""
-    z = sorted(z, key=lambda u: (-u.get("uzyte", 0), u.get("kiedy_zapisane", "")), reverse=False)[:ile]
+    from .rece import _last_user_text, _norm  # noqa: PLC0415
+
+    slowa = {w for w in re.findall(r"\w{4,}", _norm(_last_user_text(hass)))}
+
+    def _trafnosc(u: dict) -> tuple:
+        wspolne = len(slowa & set(re.findall(r"\w{4,}", _norm(u["kiedy"] + " " + u["jak"]))))
+        return (-wspolne, -u.get("uzyte", 0), u.get("kiedy_zapisane", ""))
+
+    z = sorted(z, key=_trafnosc)[:ile]
     linie = []
     for u in z:
         znak = "✗ UNIKAJ" if u.get("typ") == "unikaj" else "✓"
@@ -301,7 +315,9 @@ class Wykonaj(llm.Tool):
             return {"blad": f"nie ma usługi {pelna} – sprawdź duch_uslugi"}
         resp = hass.services.supports_response(domena, usluga)
         powod = _wrazliwe(domena, usluga, dane)
-        if powod is None and domena not in _ODWRACALNE and resp != SupportsResponse.ONLY:
+        if resp == SupportsResponse.ONLY and domena not in ("lock", "alarm_control_panel"):
+            powod = None  # sam odczyt – nigdy nie pytamy o zgodę
+        elif powod is None and domena not in _ODWRACALNE:
             powod = "tego jeszcze nie robiłem na tym domu"
         store = _store(hass)
         klucz = f"{pelna}:{sorted(dane.items())!s}"[:300]
@@ -336,6 +352,39 @@ class Wykonaj(llm.Tool):
                                                             "source", "brightness", "temperature")}}
         return {"sukces": True, "wynik": _krotko(wynik, 1500) if wynik else "wykonane", "stan_po": po,
                 "pamietaj": "jeśli to był nowy sposób, zapisz go przez duch_naucz_sie"}
+
+
+class Historia(llm.Tool):
+    name = "duch_historia"
+    description = (
+        "Historia zmian jednej lub kilku encji z ostatnich godzin (kiedy co się działo: kto przyszedł, co grało, "
+        "kiedy otwarto drzwi, jaka była temperatura). Sam odczyt."
+    )
+    parameters = vol.Schema(
+        {
+            vol.Required("entity_id", description="jedna albo kilka po przecinku"): str,
+            vol.Optional("godzin", default=6): vol.All(vol.Coerce(int), vol.Range(1, 72)),
+        }
+    )
+
+    async def async_call(self, hass, tool_input, llm_context):
+        from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
+
+        ids = [e.strip() for e in str(tool_input.tool_args["entity_id"]).split(",") if e.strip()][:5]
+        od = dt_util.utcnow() - timedelta(hours=tool_input.tool_args.get("godzin", 6))
+        dane = await get_instance(hass).async_add_executor_job(
+            lambda: history.get_significant_states(
+                hass, od, None, ids, include_start_time_state=True, significant_changes_only=False,
+                no_attributes=True,
+            )
+        )
+        out = {}
+        for eid, stany in (dane or {}).items():
+            out[eid] = [
+                {"kiedy": dt_util.as_local(st.last_changed).strftime("%d.%m %H:%M"), "stan": st.state}
+                for st in stany[-25:]
+            ]
+        return {"historia": out or "brak zmian w tym czasie"}
 
 
 class NauczSie(llm.Tool):
@@ -390,7 +439,7 @@ class Zeszyt(llm.Tool):
                 or ["zeszyt pusty"]}
 
 
-NARZEDZIA = (Uslugi, Stan, Obejrzyj, Wykonaj, NauczSie, Zeszyt)
+NARZEDZIA = (Uslugi, Stan, Historia, Obejrzyj, Wykonaj, NauczSie, Zeszyt)
 
 
 def mapa_mozliwosci(hass: HomeAssistant) -> str:
@@ -436,15 +485,32 @@ def auto_naucz(hass: HomeAssistant, prosba: str, tura: list[dict], odpowiedz: st
     kroki = [t for t in tura if t["narzedzie"] in _AKCJE and t["udane"]]
     if not kroki or any(t["narzedzie"] == "duch_naucz_sie" for t in tura):
         return
+    from .rece import ZGODA  # noqa: PLC0415
+
     jak = " → ".join(f"{t['narzedzie']}({_skrot(t['args'])})" for t in kroki[-4:])[:400]
     kiedy = prosba.strip()[:120]
     z = _zeszyt(hass)
+    # „tak” to nie jest prośba – to dokończenie poprzedniej. Doklejamy kroki do ostatniej umiejętności.
+    def _sama_zgoda(u: dict) -> bool:
+        if u.get("zrodlo") != "auto":
+            return False
+        p = u.get("prosba") or (re.search(r"„(.*)”", u["kiedy"]) or [None, ""])[1]
+        return bool(ZGODA.search(p)) and len(p) <= 20
+
+    z[:] = [u for u in z if not _sama_zgoda(u)]
+    if ZGODA.search(kiedy) and len(kiedy) <= 60:
+        ostatnia = hass.data.get(f"{DOMAIN_NAUKA}_ostatnia")
+        if ostatnia is not None and ostatnia < len(z):
+            z[ostatnia]["jak"] = (z[ostatnia]["jak"] + " → (po „tak”) " + jak)[:500]
+            _save(hass)
+        return
     for u in z:
         if u.get("jak") == jak or _norm(u["kiedy"]) == _norm(kiedy):
             u["uzyte"] = u.get("uzyte", 0) + 1
             _save(hass)
             return
     z.append({"kiedy": f"gdy ktoś prosi np. „{kiedy}”", "jak": jak, "typ": "sposob", "zrodlo": "auto",
-              "kiedy_zapisane": dt_util.now().isoformat(), "uzyte": 0})
+              "prosba": kiedy, "kiedy_zapisane": dt_util.now().isoformat(), "uzyte": 0})
     del z[:-60]
+    hass.data[f"{DOMAIN_NAUKA}_ostatnia"] = len(z) - 1
     _save(hass)

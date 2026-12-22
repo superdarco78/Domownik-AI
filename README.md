@@ -27,6 +27,13 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
 
+## Nowości w 0.6.2
+- 🗣️ Mówi tylko końcową odpowiedź – bez „myślenia na głos” i relacji z narzędzi.
+- 🔇 Filtr echa: gdy mikrofon złapie głos Ducha z głośnika, Duch to ignoruje zamiast odpowiadać sam sobie.
+- 🧯 Żadnego „Ups, wystąpił błąd” – zawsze ludzkie zdanie.
+- 📒 Nauka pilnowana kodem: udana droga sama trafia do zeszytu (z „tak” doklejonym do prośby), w nocy refleksja nad wpadkami.
+- 🔎 Szukanie po słowach i zdrobnieniach (Kuba = Jakub), historia encji, odczyty bez pytania o zgodę.
+
 ## Nowości w 0.6.0 – autonauka
 - 🧠 Duch sam szuka sposobu, zamiast mówić „nie da się”: przegląda usługi HA (`duch_uslugi`), pełny stan i „rodzeństwo” urządzeń (`duch_stan`), próbuje (`duch_wykonaj`), patrzy na obraz z kamery/ekranu (`duch_obejrzyj`).
 - 📒 Zeszyt umiejętności: sposób, który zadziałał, zapisuje sam (`duch_naucz_sie`) i dostaje go w instrukcji przy każdej rozmowie. Ślepe uliczki też zapisuje.

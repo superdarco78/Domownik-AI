@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
+import difflib
+import logging
 import re
+import time
 from typing import Literal
 
 from homeassistant.components import conversation
@@ -38,6 +41,50 @@ async def async_setup_entry(
     async_add_entities([DomownikAgent(hass, entry)])
 
 
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _n(t: str) -> str:
+    return re.sub(r"[^\w ]", "", t.lower()).strip()
+
+
+def _zapamietaj_mowe(hass, tekst: str) -> None:
+    if not tekst:
+        return
+    m = hass.data.setdefault(f"{DOMAIN}_mowione", [])
+    m.append((time.monotonic(), _n(tekst)))
+    del m[:-5]
+
+
+def _echo(hass, tekst: str) -> bool:
+    """Mikrofon złapał własny głos Ducha (np. z soundbara)? Wtedy ignorujemy, zamiast odpowiadać sobie."""
+    t = _n(tekst)
+    if len(t) < 12:
+        return False
+    teraz = time.monotonic()
+    for kiedy, mowa in hass.data.get(f"{DOMAIN}_mowione", []):
+        if teraz - kiedy > 180:
+            continue
+        if t in mowa or difflib.SequenceMatcher(None, t, mowa[: len(t) + 40]).ratio() > 0.6:
+            return True
+    return False
+
+
+_SKLEJ = re.compile(r"(?<=[.!?…])(?=[A-ZĄĆĘŁŃÓŚŹŻ„])")
+_NARRACJA = re.compile(r"\b(sprawdz[eę]|spr[oó]buj[eę]|zajrz[eę]|narz[eę]dzie|zapisz[eę] (ten|to)|poszukam|zobacz[eę])\b", re.I)
+
+
+def _tylko_koniec(tekst: str) -> str:
+    """Model z narzędziami potrafi wypowiedzieć „myślenie na głos” sklejone bez spacji. Zostawiamy sam koniec."""
+    czesci = [c.strip() for c in _SKLEJ.split(tekst or "") if c.strip()]
+    if len(czesci) <= 1:
+        return tekst
+    ostatnia = czesci[-1]
+    # gdy ostatni kawałek jest zbyt krótki („Gotowe.”), dołóż poprzedni, o ile to nie relacja z szukania
+    if len(ostatnia) < 40 and len(czesci) > 1 and not _NARRACJA.search(czesci[-2]):
+        ostatnia = czesci[-2] + " " + ostatnia
+    return ostatnia
 
 _PODDAJE = re.compile(
     r"(nie mam (jak|dost[eę]pu|uprawnie|narz[eę]dzi)|nie (da|dało) si[eę]|nie umiem|nie potrafi[eę]|"
@@ -84,6 +131,29 @@ class DomownikAgent(conversation.ConversationEntity):
         return self.hass.data[DOMAIN][self.entry.entry_id]
 
     async def async_process(
+        self, user_input: conversation.ConversationInput
+    ) -> conversation.ConversationResult:
+        """Osłona: cokolwiek się stanie, człowiek słyszy ludzkie zdanie, nigdy „Ups, wystąpił błąd”."""
+        if _echo(self.hass, user_input.text):
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech("")
+            return conversation.ConversationResult(
+                response=response, conversation_id=user_input.conversation_id, continue_conversation=False
+            )
+        try:
+            result = await self._process(user_input)
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Domowy Duch: rozmowa się wywróciła", exc_info=True)
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech(_ERR)
+            return conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id)
+        try:
+            _zapamietaj_mowe(self.hass, result.response.speech.get("plain", {}).get("speech", ""))
+        except Exception:  # noqa: BLE001
+            pass
+        return result
+
+    async def _process(
         self, user_input: conversation.ConversationInput
     ) -> conversation.ConversationResult:
         engine = self._engine
@@ -227,6 +297,10 @@ class DomownikAgent(conversation.ConversationEntity):
                     answer = result.response.speech.get("plain", {}).get("speech", "")
             except Exception:  # noqa: BLE001
                 pass
+        czysta = _tylko_koniec(answer)
+        if czysta != answer:
+            result.response.async_set_speech(czysta)
+            answer = czysta
         if not _PODDAJE.search(answer):
             try:
                 from .nauka import auto_naucz  # noqa: PLC0415

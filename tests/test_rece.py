@@ -98,3 +98,37 @@ def test_nauka_narzedzia_w_api():
     assert {"duch_uslugi", "duch_stan", "duch_obejrzyj", "duch_wykonaj", "duch_naucz_sie", "duch_zeszyt"} <= nazwy
     assert nauka._wrazliwe("lock", "unlock", {}) and nauka._wrazliwe("cover", "open_cover", {"entity_id": "cover.brama"})
     assert nauka._wrazliwe("light", "turn_on", {"entity_id": "light.salon"}) is None
+
+
+def test_echo_wlasnego_glosu():
+    from types import SimpleNamespace
+    from custom_components.domownik.conversation import _echo, _zapamietaj_mowe
+
+    hass = SimpleNamespace(data={})
+    _zapamietaj_mowe(hass, "Ogłoszenie poszło na soundbar w salonie. Coś jeszcze?")
+    assert _echo(hass, "Ogłoszenie poszło na soundbar w salonie")
+    assert not _echo(hass, "Włącz światło w kuchni")
+    assert not _echo(hass, "Tak")
+
+
+def test_auto_nauka_scala_tak():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    from custom_components.domownik import nauka
+
+    zeszyt = []
+    hass = SimpleNamespace(data={})
+    with patch.object(nauka, "_zeszyt", return_value=zeszyt), patch("custom_components.domownik.rece._save"):
+        nauka.auto_naucz(hass, "Wyślij Darkowi zdjęcie z TV", [{"narzedzie": "duch_ekran_tv", "args": {}, "udane": True}], "ok")
+        nauka.auto_naucz(hass, "Tak.", [{"narzedzie": "duch_wykonaj", "args": {"usluga": "notify.mobile_app_darek"}, "udane": True}], "ok")
+    assert len(zeszyt) == 1
+    assert "notify.mobile_app_darek" in zeszyt[0]["jak"] and "duch_ekran_tv" in zeszyt[0]["jak"]
+
+
+def test_tylko_koniec_bez_myslenia_na_glos():
+    from custom_components.domownik.conversation import _tylko_koniec
+
+    t = ("sprawdzić nie mogę.Dobra, to sprawdzę, zanim się poddam.Narzędzie chce zgody, spróbuję jeszcze raz."
+         "Poszło, Darek. Soundbar w salonie dostał ogłoszenie o 20:35.")
+    assert _tylko_koniec(t) == "Poszło, Darek. Soundbar w salonie dostał ogłoszenie o 20:35."
+    assert _tylko_koniec("Jest dwudziesta. W salonie 21 stopni.") == "Jest dwudziesta. W salonie 21 stopni."

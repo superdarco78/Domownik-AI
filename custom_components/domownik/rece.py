@@ -193,6 +193,14 @@ def _describe(rodzaj: str, cfg: dict) -> str:
     return f"{rodzaj} „{name}”.{uwaga}"
 
 
+_ZDROBNIENIA = {
+    "kuba": "jakub", "tomek": "tomasz", "darek": "dariusz", "edzia": "edyta", "kasia": "katarzyna",
+    "basia": "barbara", "ola": "aleksandra", "gosia": "malgorzata", "asia": "joanna", "bartek": "bartlomiej",
+    "wojtek": "wojciech", "staszek": "stanislaw", "krzys": "krzysztof", "michal": "michal", "piotrek": "piotr",
+    "zosia": "zofia", "ania": "anna", "dziadek": "dziadek", "babcia": "babcia",
+}
+
+
 # ---------- narzędzia ----------
 class Szukaj(llm.Tool):
     name = "duch_szukaj"
@@ -210,21 +218,33 @@ class Szukaj(llm.Tool):
     async def async_call(self, hass, tool_input, llm_context):
         q = _norm(tool_input.tool_args.get("tekst", ""))
         dom = tool_input.tool_args.get("rodzaj", "").strip().lower()
-        out = []
+        # każde słowo osobno + zdrobnienia (Kuba = Jakub), żeby znaleźć „plan lekcji Kuby” jako „Jakub … Plan lekcji”
+        slowa = []
+        for w in re.findall(r"\w{3,}", q):
+            warianty = {w, w[:-1] if len(w) > 4 else w, w[:-2] if len(w) > 5 else w}
+            for zdr, pelne in _ZDROBNIENIA.items():
+                if w.startswith(zdr[:-1]):
+                    warianty |= {pelne, pelne[:-1]}
+            slowa.append(warianty)
+        trafienia = []
         for st in hass.states.async_all(dom or None):
             name = st.name or st.entity_id
             area = _area_name(hass, st.entity_id)
-            if q and q not in _norm(f"{name} {st.entity_id} {area}"):
+            tekst = _norm(f"{name} {st.entity_id} {area}")
+            ile = sum(1 for war in slowa if any(v in tekst for v in war))
+            if slowa and ile == 0:
                 continue
             item = {"entity_id": st.entity_id, "nazwa": name, "stan": st.state}
             if area:
                 item["pokoj"] = area
             if st.domain in ("automation", "script", "scene") and st.attributes.get("id"):
                 item["id"] = st.attributes["id"]
-            out.append(item)
-            if len(out) >= 40:
-                break
-        return {"wyniki": out, "ile": len(out)}
+            trafienia.append((-ile, item))
+        trafienia.sort(key=lambda x: x[0])
+        out = [i for _, i in trafienia[:40]]
+        return {"wyniki": out, "ile": len(trafienia),
+                "rada": "nic? spróbuj innego słowa albo pełnego imienia; kalendarze: rodzaj=calendar + duch_wykonaj calendar.get_events"
+                if not out else "najlepiej pasujące na górze"}
 
 
 class Czytaj(llm.Tool):
