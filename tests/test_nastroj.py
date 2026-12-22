@@ -22,7 +22,8 @@ def test_pora_i_styl():
     with a, b:
         linia = nastroj.ton_tury(h, "zgaś światło w salonie", datetime(2026, 12, 22, 23, 10))
     assert "noc" in linia and "usypianiu" in linia
-    assert "normalną głośnością" in nastroj.styl_glosu_teraz(h)
+    assert "cicho" in nastroj.styl_glosu_teraz(h)
+    assert nastroj.ustawienia_glosu(h)["glosnosc"] == "ciszej"
 
 
 def test_emocja_zlosc_wygrywa():
@@ -77,3 +78,16 @@ def test_echo_podwojne():
     h.data["domownik_mowione"] = [(time.monotonic(), c._n("Załatwione, światło w kuchni już świeci."))]
     assert c._echo(h, "…Załatwione,Załatwione, światło w kuchni już świeci. światło w kuchni już świeci.")
     assert not c._echo(h, "zapal światło w salonie i włącz radio")
+
+
+def test_urwane():
+    from custom_components.domownik import conversation as c
+    assert c._urwane("zapal światło w")
+    assert c._urwane("włącz mi i")
+    assert not c._urwane("zapal światło w kuchni")
+    assert not c._urwane("tak")
+    assert not c._urwane("jaka jest pogoda?")
+    h = _hass()
+    import time
+    h.data["domownik_urwane"] = {"k": ("zapal światło w", time.monotonic())}
+    assert c._dokladka(h, "k", "kuchni") == "zapal światło w kuchni"

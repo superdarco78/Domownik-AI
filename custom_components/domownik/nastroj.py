@@ -22,8 +22,8 @@ _PORY = (
     (9, 13, "przedpołudnie", "konkretnie i z energią", "Mów żwawo i konkretnie, z uśmiechem w głosie."),
     (13, 18, "popołudnie", "swobodnie, na luzie", "Mów swobodnie i na luzie, jak kumpel w domu."),
     (18, 22, "wieczór", "spokojniej i cieplej", "Mów spokojnie i ciepło, normalną głośnością, wyraźnie."),
-    (22, 24, "noc", "spokojnie i łagodnie, bardzo krótko", "Mów spokojnie i łagodnie, normalną głośnością, wyraźnie."),
-    (0, 5, "noc", "spokojnie i łagodnie, bardzo krótko", "Mów spokojnie i łagodnie, normalną głośnością, wyraźnie."),
+    (22, 24, "noc", "cicho, łagodnie, bardzo krótko", "Mów cicho i łagodnie, nocny spokój, ale wyraźnie."),
+    (0, 5, "noc", "cicho, łagodnie, bardzo krótko", "Mów cicho i łagodnie, nocny spokój, ale wyraźnie."),
 )
 
 # emocja domownika: (wzorzec, nazwa, jak odpowiedzieć, styl głosu)
@@ -89,7 +89,7 @@ _OPIS_PREF = {
     "tempo": "tempo mowy: {}",
     "imie": "zwracanie się po imieniu: {}",
     "cieplo": "ton: {}",
-    "glosnosc": "głośność głosu: {} (ustawione w głosie, nie mów, że zmieniasz)",
+    "glosnosc": "głośność głosu: {} (do rana; ustawia się sama w głosie)",
     "wyraznosc": "wymowa: {}",
 }
 
@@ -133,6 +133,17 @@ def ucz_preferencji(hass, osoba: str | None, tekst: str) -> str:
     for wz, klucz, wartosc in _PREFERENCJE:
         if re.search(wz, t):
             p = _prefy(hass, osoba)
+            if klucz == "glosnosc":
+                from datetime import timedelta  # noqa: PLC0415
+
+                from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+                teraz = dt_util.now()
+                rano = teraz.replace(hour=9, minute=0, second=0, microsecond=0)
+                if rano <= teraz:
+                    rano += timedelta(days=1)
+                p["glosnosc_do"] = rano.isoformat()
+                hass.data.pop(KLUCZ_GLOS, None)
             if p.get(klucz) != wartosc:
                 p[klucz] = wartosc
                 zmiany.append(_OPIS_PREF[klucz].format(wartosc))
@@ -198,7 +209,15 @@ def ton_tury(hass, tekst: str, teraz: datetime, nastroj_ducha: str = "", osoba: 
     try:
         if p.get("wyraznosc"):
             styl += " Wymawiaj bardzo wyraźnie."
-        hass.data[KLUCZ_GLOS] = {"glosnosc": p.get("glosnosc"), "tempo": p.get("tempo")}
+        g = p.get("glosnosc")
+        do = p.get("glosnosc_do")
+        if g and do and teraz.isoformat() > do:
+            g = None  # polecenie „głośniej/ciszej” trzyma się do rana, potem znowu wg pory
+        if not g and nazwa == "noc":
+            g = "ciszej"
+        if g == "głośniej" and "Mów cicho" in styl:
+            styl = styl.replace("Mów cicho i łagodnie", "Mów normalnie, wyraźnie i dość głośno, ale łagodnie")
+        hass.data[KLUCZ_GLOS] = {"glosnosc": g, "tempo": p.get("tempo")}
     except Exception:  # noqa: BLE001
         pass
     hass.data[KLUCZ_STYL] = (styl, time.monotonic())

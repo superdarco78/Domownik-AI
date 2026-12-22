@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
+import random
 import difflib
 import logging
 import re
@@ -220,6 +221,36 @@ def _styl_tury(hass) -> str:
     return linia
 
 
+_URWANE_KONIEC = re.compile(
+    r"\b(i|a|w|we|na|do|od|z|ze|o|po|przy|za|pod|nad|że|żeby|bo|oraz|albo|lub|czy|jak|gdzie|kiedy|ten|ta|to|mi|się|mój|moja)\s*[.…,]*$",
+    re.I,
+)
+_PELNE_KROTKIE = re.compile(
+    r"^(tak|nie|ok|okej|dobra|dzięki|dziękuję|stop|cisza|anuluj|cofnij|dobranoc|hej|cześć|siema|no|mhm|jasne|super|wystarczy)\b",
+    re.I,
+)
+
+
+def _urwane(tekst: str) -> bool:
+    """Wypowiedź ucięta przez mikrofon: kończy się na „i/w/na/że…” albo to jedno niepełne słowo."""
+    t = (tekst or "").strip()
+    if not t or _PELNE_KROTKIE.match(t) or t.endswith(("?", "!")):
+        return False
+    if _URWANE_KONIEC.search(t):
+        return True
+    return t.endswith(("…", "...")) and len(t.split()) <= 3
+
+
+def _dokladka(hass, klucz: str, tekst: str) -> str:
+    """Dokończenie po „Mhm, słucham?” – sklejamy z urwanym początkiem (do 25 s)."""
+    import time  # noqa: PLC0415
+
+    u = hass.data.get(f"{DOMAIN}_urwane", {}).pop(klucz, None)
+    if u and time.monotonic() - u[1] < 25:
+        return u[0].rstrip(" .…") + " " + tekst
+    return tekst
+
+
 _WATEK_S = 240  # tyle HA trzyma historię rozmowy modelu; dłużej = nowy temat
 
 
@@ -352,15 +383,37 @@ class DomownikAgent(conversation.ConversationEntity):
         note = ""
         teraz = dt_util.now()
 
+        # Najpierw wysłuchać: prośby o styl („głośniej”, „krócej”) i ton działają od razu, także w szybkich odpowiedziach.
+        nauczka = ""
+        try:
+            from . import nastroj  # noqa: PLC0415
+
+            nastroj.ucz_z_zachowania(self.hass, person, text, self.hass.data.get(f"{DOMAIN}_ostatnia_odp", ""))
+            nauczka = nastroj.ucz_preferencji(self.hass, person, text)
+            ton_linia = nastroj.ton_tury(self.hass, text, teraz, engine.dusza.opis_nastroju(), person)
+        except Exception:  # noqa: BLE001
+            ton_linia = ""
+
+        # Urwane w pół zdania (mikrofon uciął)? Nie zgadujemy – słuchamy dalej i sklejamy.
+        klucz_frag = f"{self.entity_id}:{dev_key or person or 'dom'}"
+        text = _dokladka(self.hass, klucz_frag, text)
+        if _urwane(text):
+            self.hass.data.setdefault(f"{DOMAIN}_urwane", {})[klucz_frag] = (text, time.monotonic())
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech(random.choice(["Mhm, słucham?", "Tak? Mów dalej.", "No i…?", "Słucham, dokończ."]))
+            return conversation.ConversationResult(
+                response=response, conversation_id=user_input.conversation_id, continue_conversation=True
+            )
+
         # Godzina liczona w kodzie – model językowy potrafi pomylić „wpół do” z minutami.
-        if _CZAS.search(text) and len(text) < 60:
+        if _CZAS.search(text) and len(text) < 60 and not nauczka:
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech(zdanie(teraz))
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id
             )
 
-        if (szybko := await self._szybka_sciezka(user_input, text)) is not None:
+        if not nauczka and (szybko := await self._szybka_sciezka(user_input, text)) is not None:
             return szybko
 
         if m := _REMEMBER.match(text):
@@ -466,12 +519,12 @@ class DomownikAgent(conversation.ConversationEntity):
         try:
             from . import nastroj  # noqa: PLC0415
 
-            nastroj.ucz_z_zachowania(self.hass, person, text, self.hass.data.get(f"{DOMAIN}_ostatnia_odp", ""))
-            if nauczka := nastroj.ucz_preferencji(self.hass, person, text):
+            if nauczka:
                 dyn.append(nauczka)
             if pref := nastroj.preferencje_tekst(self.hass, person):
                 dyn.append(pref)
-            dyn.append(nastroj.ton_tury(self.hass, text, teraz, engine.dusza.opis_nastroju(), person))
+            if ton_linia:
+                dyn.append(ton_linia)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Nastrój: pominięty", exc_info=True)
         if note:
