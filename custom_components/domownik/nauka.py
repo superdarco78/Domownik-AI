@@ -397,6 +397,61 @@ class Historia(llm.Tool):
         return {"historia": out or "brak zmian w tym czasie"}
 
 
+class Kalendarz(llm.Tool):
+    name = "duch_kalendarz"
+    description = (
+        "Wydarzenia z kalendarzy (plan lekcji, terminy, wizyty, urodziny) na CAŁY dzień: dziś, jutro, wczoraj "
+        "albo data RRRR-MM-DD, także kilka dni. Bez entity_id – przeszuka wszystkie kalendarze."
+    )
+    parameters = vol.Schema(
+        {
+            vol.Optional("entity_id", description="kalendarz albo kilka po przecinku; puste = wszystkie"): str,
+            vol.Optional("dzien", default="dzis"): str,
+            vol.Optional("dni", default=1): vol.All(vol.Coerce(int), vol.Range(1, 14)),
+            vol.Optional("szukaj", description="fragment nazwy kalendarza, np. 'kuba' albo 'lekcji'"): str,
+        }
+    )
+
+    async def async_call(self, hass, tool_input, llm_context):
+        from .rece import _ZDROBNIENIA, _norm  # noqa: PLC0415
+
+        a = tool_input.tool_args
+        d = str(a.get("dzien", "dzis")).strip().lower()
+        dzis = dt_util.start_of_local_day()
+        if d.startswith("jut"):
+            start = dzis + timedelta(days=1)
+        elif d.startswith("wcz"):
+            start = dzis - timedelta(days=1)
+        elif d.startswith(("dzi", "teraz")) or not d:
+            start = dzis
+        else:
+            data = dt_util.parse_date(d)
+            start = dt_util.start_of_local_day(data) if data else dzis
+        koniec = start + timedelta(days=a.get("dni", 1))
+        ids = [e.strip() for e in str(a.get("entity_id") or "").split(",") if e.strip()]
+        if not ids:
+            ids = hass.states.async_entity_ids("calendar")
+            if q := _norm(a.get("szukaj") or ""):
+                slowa = {q, *(_ZDROBNIENIA.get(w, w) for w in q.split())}
+                pasuje = [e for e in ids if any(_norm(w)[:4] in _norm(f"{e} {hass.states.get(e).name}") for w in slowa)]
+                ids = pasuje or ids
+        wynik = await hass.services.async_call(
+            "calendar", "get_events", {"entity_id": ids[:15], "start_date_time": start, "end_date_time": koniec},
+            blocking=True, return_response=True,
+        )
+        out = {}
+        for eid, v in (wynik or {}).items():
+            ev = [
+                {"od": str(e.get("start"))[11:16] or str(e.get("start")), "do": str(e.get("end"))[11:16],
+                 "co": e.get("summary"), **({"opis": str(e["description"])[:80]} if e.get("description") else {})}
+                for e in (v.get("events") or [])
+            ]
+            if ev:
+                out[eid] = ev[:30]
+        return {"od": start.strftime("%d.%m"), "dni": a.get("dni", 1),
+                "wydarzenia": out or "w tym czasie nic nie ma (np. wolne / ferie)"}
+
+
 class NauczSie(llm.Tool):
     name = "duch_naucz_sie"
     description = (
@@ -449,7 +504,7 @@ class Zeszyt(llm.Tool):
                 or ["zeszyt pusty"]}
 
 
-NARZEDZIA = (Uslugi, Stan, Historia, Obejrzyj, Wykonaj, NauczSie, Zeszyt)
+NARZEDZIA = (Uslugi, Stan, Historia, Kalendarz, Obejrzyj, Wykonaj, NauczSie, Zeszyt)
 
 
 def mapa_mozliwosci(hass: HomeAssistant) -> str:

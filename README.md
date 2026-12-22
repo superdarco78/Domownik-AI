@@ -27,6 +27,9 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
 
+## Nowości w 0.6.6
+- 📅 duch_kalendarz: plan lekcji, terminy, urodziny na cały dzień (dziś, jutro, wczoraj, data, kilka dni), sam znajduje kalendarz po imieniu („Kuba” = Jakub).
+
 ## Nowości w 0.6.5
 - 🧭 Mały planer: po słowach w prośbie (pralka, pogoda, lekcje, „co się działo”, „jak to zrobiłeś”, błędy, TV) Duch od razu sięga po właściwe narzędzie.
 - 🦜 Nie powtarza starych „poddań się” z pamięci – nieudane odpowiedzi nie trafiają do historii.

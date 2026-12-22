@@ -94,7 +94,7 @@ _PODDAJE = re.compile(
     r"nie mog[eę] (tego )?(zrobi|wys[lł]a|pokaza|sprawdzi)|poza moim zasi[eę]giem|nie jestem w stanie|"
     r"sprawd[zź] (to |j[aą] |go )?r[eę]cznie|zerknij sam|nie (mog[eę] tego )?potwierdzi[cć]|stąd nie odczytam|"
     r"nie (widz[eę]|wiem), czy|mog[eę] (je |j[aą] |to |go |tego )?(sprawdzi|zerkn|poszuka)\w*,? je[sś]li chcesz|"
-    r"nie mam [\w ]{0,25}pod r[eę]k[aą]|nie mam zapisu|nie odczytam|mo[zż]esz (sam )?(zajrze|sprawdzi|zerkn)|jest offline|nie prowadz[eę] (takiego )?dziennika)",
+    r"nie mam [\w ]{0,25}pod r[eę]k[aą]|nie mam zapisu|nie odczytam|mog[eę] (tam |to )?(zajrze|zerkn)\w*|mo[zż]esz (sam )?(zajrze|sprawdzi|zerkn)|jest offline|nie prowadz[eę] (takiego )?dziennika)",
     re.I,
 )
 
@@ -114,7 +114,7 @@ _PODPOWIEDZI = (
     (r"pogod|prognoz|parasol|pada|deszcz|[sś]nieg|mr[oó]z",
      "duch_wykonaj weather.get_forecasts (type daily) na encji weather.*"),
     (r"lekcj|plan dnia|kalendarz|termin|wizyt|spotkani|urodzin",
-     "duch_szukaj rodzaj=calendar, potem duch_wykonaj calendar.get_events"),
+     "duch_kalendarz (dzien=dzis/jutro/data, szukaj=imię albo nazwa kalendarza)"),
     (r"jak (to )?(zrobi|pu[sś]ci|w[lł][aą]czy)|przez co|jak[aą] us[lł]ug|co (przed chwil[aą] )?zrobi[lł]",
      "TWOJE OSTATNIE DZIAŁANIA albo duch_co_zrobilem"),
     (r"leci|ogl[aą]da|na (tv|telewizor|ekran)|co (jest )?na ekranie",
