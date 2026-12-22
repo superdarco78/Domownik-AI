@@ -17,6 +17,7 @@ from homeassistant.components import tts
 from homeassistant.components.tts import TextToSpeechEntity, TtsAudioType, Voice
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,7 +60,12 @@ async def async_mow(
     if time.monotonic() >= st["przerwa_do"] and hass.states.get(GLOWNY):
         opcje: dict[str, Any] = {"voice": glos or DOMYSLNY_GLOS}
         if styl is None:
-            styl = DOMYSLNY_STYL
+            try:
+                from . import nastroj  # noqa: PLC0415
+
+                styl = nastroj.styl_glosu_teraz(hass) or nastroj.pora(dt_util.now())[2]
+            except Exception:  # noqa: BLE001
+                styl = DOMYSLNY_STYL
         if styl:
             opcje["style"] = styl
         try:

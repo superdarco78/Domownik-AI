@@ -1,0 +1,59 @@
+from datetime import datetime
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from custom_components.domownik import nastroj
+
+
+def _hass():
+    return SimpleNamespace(data={})
+
+
+def _store_patch(store):
+    return patch("custom_components.domownik.rece._store", lambda h: store), patch(
+        "custom_components.domownik.rece._save", lambda h: None
+    )
+
+
+def test_pora_i_styl():
+    h = _hass()
+    store = {}
+    a, b = _store_patch(store)
+    with a, b:
+        linia = nastroj.ton_tury(h, "zgaś światło w salonie", datetime(2026, 12, 22, 23, 10))
+    assert "noc" in linia and "usypianiu" in linia
+    assert "szeptem" in nastroj.styl_glosu_teraz(h)
+
+
+def test_emocja_zlosc_wygrywa():
+    h = _hass()
+    a, b = _store_patch({})
+    with a, b:
+        linia = nastroj.ton_tury(h, "kurde znowu nie działa światło", datetime(2026, 12, 22, 8, 0))
+    assert "zdenerwowanie" in linia
+    assert "rzeczowo" in nastroj.styl_glosu_teraz(h)
+
+
+def test_autonauka_preferencji():
+    h = _hass()
+    store = {}
+    a, b = _store_patch(store)
+    with a, b:
+        note = nastroj.ucz_preferencji(h, "Darek", "gadasz za dużo, mów krócej")
+        assert "NAUCZYŁEŚ" in note
+        assert "bardzo krótko" in nastroj.preferencje_tekst(h, "Darek")
+        assert nastroj.ucz_preferencji(h, "Darek", "mów krócej") == ""
+        nastroj.ucz_preferencji(h, "Darek", "mów wolniej")
+        nastroj.ton_tury(h, "hej", datetime(2026, 12, 22, 14, 0), osoba="Darek")
+        assert "wolniej" in nastroj.styl_glosu_teraz(h)
+
+
+def test_autonauka_z_zachowania():
+    h = _hass()
+    store = {}
+    a, b = _store_patch(store)
+    dluga = " ".join(["słowo"] * 30)
+    with a, b:
+        nastroj.ucz_z_zachowania(h, None, "dobra dobra", dluga)
+        nastroj.ucz_z_zachowania(h, None, "wiem wiem", dluga)
+        assert "bardzo krótko" in nastroj.preferencje_tekst(h, None)

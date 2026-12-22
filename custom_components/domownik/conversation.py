@@ -216,6 +216,26 @@ def _styl_tury(hass) -> str:
     return linia
 
 
+_WATEK_S = 240  # tyle HA trzyma historię rozmowy modelu; dłużej = nowy temat
+
+
+def _watek(hass, klucz: str, cid: str | None) -> str | None:
+    """Kontynuacja rozmowy: nowe okno Assist w ciągu 4 min = ta sama rozmowa (Duch pamięta wątek)."""
+    import time  # noqa: PLC0415
+
+    w = hass.data.setdefault(f"{DOMAIN}_watki", {}).get(klucz)
+    if w and time.monotonic() - w[1] < _WATEK_S and (not cid or cid != w[0]):
+        return w[0]
+    return cid
+
+
+def _zapisz_watek(hass, klucz: str, cid: str | None) -> None:
+    import time  # noqa: PLC0415
+
+    if cid:
+        hass.data.setdefault(f"{DOMAIN}_watki", {})[klucz] = (cid, time.monotonic())
+
+
 def _wpadka(hass, prosba: str, odpowiedz: str) -> None:
     """Każde „nie da się” trafia do dziennika wpadek – strażnik i Duch wracają do nich."""
     try:
@@ -424,6 +444,17 @@ class DomownikAgent(conversation.ConversationEntity):
             dyn.append(_styl_tury(self.hass))
         except Exception:  # noqa: BLE001
             pass
+        try:
+            from . import nastroj  # noqa: PLC0415
+
+            nastroj.ucz_z_zachowania(self.hass, person, text, self.hass.data.get(f"{DOMAIN}_ostatnia_odp", ""))
+            if nauczka := nastroj.ucz_preferencji(self.hass, person, text):
+                dyn.append(nauczka)
+            if pref := nastroj.preferencje_tekst(self.hass, person):
+                dyn.append(pref)
+            dyn.append(nastroj.ton_tury(self.hass, text, teraz, engine.dusza.opis_nastroju(), person))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Nastrój: pominięty", exc_info=True)
         if note:
             dyn.append(note.strip())
         dyn.append("[KONIEC KONTEKSTU]\nDomownik słyszy: " + text)
@@ -433,13 +464,14 @@ class DomownikAgent(conversation.ConversationEntity):
         self.hass.data[f"{DOMAIN}_tura_uslugi"] = []
         self.hass.data[f"{DOMAIN}_konteksty"] = {user_input.context.id}
         brains = [b for b in (opts[CONF_AGENT], opts.get("agent_backup")) if b and b != self.entity_id]
+        cid = _watek(self.hass, dev_key or person or "dom", user_input.conversation_id)
         result = None
         for brain in brains:
             try:
                 result = await conversation.async_converse(
                     self.hass,
                     text=full_text,
-                    conversation_id=user_input.conversation_id,
+                    conversation_id=cid,
                     context=user_input.context,
                     language=user_input.language,
                     agent_id=brain,
@@ -468,7 +500,7 @@ class DomownikAgent(conversation.ConversationEntity):
                         "do rozmowy i domu, wykonaj je narzędziami albo odpowiedz, i powiedz krótko, co zrobiłeś. "
                         "Zacznij od [ZROZUMIAŁEM: to zdanie]."
                     ),
-                    conversation_id=result.conversation_id or user_input.conversation_id,
+                    conversation_id=result.conversation_id or cid,
                     context=user_input.context,
                     language=user_input.language,
                     agent_id=brain,
@@ -500,7 +532,7 @@ class DomownikAgent(conversation.ConversationEntity):
                         "Jeśli się uda, zapisz sposób w duch_naucz_sie. Potem odpowiedz człowiekowi od nowa, krótko, "
                         f"na jego prośbę: „{text}”."
                     ),
-                    conversation_id=result.conversation_id or user_input.conversation_id,
+                    conversation_id=result.conversation_id or cid,
                     context=user_input.context,
                     language=user_input.language,
                     agent_id=brain,
@@ -535,6 +567,15 @@ class DomownikAgent(conversation.ConversationEntity):
             except Exception:  # noqa: BLE001
                 pass
         self.hass.data[f"{DOMAIN}_konteksty"] = set()
+        self.hass.data[f"{DOMAIN}_ostatnia_odp"] = answer
+        _zapisz_watek(self.hass, dev_key or person or "dom", result.conversation_id or cid)
+        if answer.rstrip().endswith("?") and not result.continue_conversation:
+            # Duch o coś zapytał – mikrofon otwiera się sam, bez ponownego „Hej”.
+            result = conversation.ConversationResult(
+                response=result.response,
+                conversation_id=result.conversation_id or cid,
+                continue_conversation=True,
+            )
         if not _PODDAJE.search(answer):
             engine.memory.add_episode(person, text, answer, result.conversation_id or user_input.conversation_id)
         return result
