@@ -94,7 +94,7 @@ _PODDAJE = re.compile(
     r"nie mog[eę] (tego )?(zrobi|wys[lł]a|pokaza|sprawdzi)|poza moim zasi[eę]giem|nie jestem w stanie|"
     r"sprawd[zź] (to |j[aą] |go )?r[eę]cznie|zerknij sam|nie (mog[eę] tego )?potwierdzi[cć]|stąd nie odczytam|"
     r"nie (widz[eę]|wiem), czy|mog[eę] (je |j[aą] |to |go |tego )?(sprawdzi|zerkn|poszuka)\w*,? je[sś]li chcesz|"
-    r"nie mam [\w ]{0,25}pod r[eę]k[aą]|nie mam zapisu|nie prowadz[eę] (takiego )?dziennika)",
+    r"nie mam [\w ]{0,25}pod r[eę]k[aą]|nie mam zapisu|nie odczytam|mo[zż]esz (sam )?(zajrze|sprawdzi|zerkn)|jest offline|nie prowadz[eę] (takiego )?dziennika)",
     re.I,
 )
 
@@ -104,6 +104,30 @@ _POWIEDZONKA = (
     "Melduję wykonanie.", "Zrobione, szefie.", "Bułka z masłem.", "Moment… i jest.", "Dobra, ogarnięte.",
     "Raz-dwa i po sprawie.", "Spokojna głowa.", "Już, już.", "Proszę bardzo.",
 )
+
+
+_PODPOWIEDZI = (
+    (r"dzia[lł]o|wydarzy|co by[lł]o|kto (przyszed|wszed|wyszed)|kiedy (ostatnio|by[lł])",
+     "duch_co_sie_dzialo (dziennik domu) albo duch_historia dla konkretnej encji"),
+    (r"pralk|zmywark|suszark|odkurzacz|piekarnik|lod[oó]wk|sko[nń]czy",
+     "duch_szukaj po nazwie sprzętu i przeczytaj WSZYSTKIE jego działające encje (np. „Zakończono cykl”, program, czas)"),
+    (r"pogod|prognoz|parasol|pada|deszcz|[sś]nieg|mr[oó]z",
+     "duch_wykonaj weather.get_forecasts (type daily) na encji weather.*"),
+    (r"lekcj|plan dnia|kalendarz|termin|wizyt|spotkani|urodzin",
+     "duch_szukaj rodzaj=calendar, potem duch_wykonaj calendar.get_events"),
+    (r"jak (to )?(zrobi|pu[sś]ci|w[lł][aą]czy)|przez co|jak[aą] us[lł]ug|co (przed chwil[aą] )?zrobi[lł]",
+     "TWOJE OSTATNIE DZIAŁANIA albo duch_co_zrobilem"),
+    (r"leci|ogl[aą]da|na (tv|telewizor|ekran)|co (jest )?na ekranie",
+     "duch_ekran_tv (zrzut i opis ekranu)"),
+    (r"b[lł][eę]d|nie dzia[lł]a|awari|zepsu|pad[lł]",
+     "duch_diagnoza i duch_logi"),
+)
+
+
+def _podpowiedz(tekst: str) -> str:
+    """Mały „planer”: po słowach w prośbie podpowiada modelowi, od którego narzędzia zacząć."""
+    trafione = [rada for wzor, rada in _PODPOWIEDZI if re.search(wzor, tekst, re.I)]
+    return ("PODPOWIEDŹ NAKŁADKI – zacznij od: " + "; ".join(trafione[:2]) + ". Zrób to od razu, bez pytania.") if trafione else ""
 
 
 def _styl_tury(hass) -> str:
@@ -236,6 +260,8 @@ class DomownikAgent(conversation.ConversationEntity):
         if note:
             async_dispatcher_send(self.hass, SIGNAL_UPDATED)
         memory_text, history_text = engine.memory.recall(person, text, user_input.conversation_id)
+        # stare „poddania się” nie mogą być wzorem – inaczej model je powtarza
+        history_text = "\n".join(l for l in history_text.splitlines() if not _PODDAJE.search(l))
         char = dla(opts["persona"])
         # Stała część (charakter, zasady) idzie do instrukcji systemowej i NIE zmienia się
         # w trakcie rozmowy – modele z „myśleniem” (np. Claude) wymagają tego samego
@@ -276,6 +302,8 @@ class DomownikAgent(conversation.ConversationEntity):
                 )
         except Exception:  # noqa: BLE001
             pass
+        if pod := _podpowiedz(text):
+            dyn.append(pod)
         try:
             dyn.append(_styl_tury(self.hass))
         except Exception:  # noqa: BLE001
@@ -358,5 +386,6 @@ class DomownikAgent(conversation.ConversationEntity):
             except Exception:  # noqa: BLE001
                 pass
         self.hass.data[f"{DOMAIN}_konteksty"] = set()
-        engine.memory.add_episode(person, text, answer, result.conversation_id or user_input.conversation_id)
+        if not _PODDAJE.search(answer):
+            engine.memory.add_episode(person, text, answer, result.conversation_id or user_input.conversation_id)
         return result

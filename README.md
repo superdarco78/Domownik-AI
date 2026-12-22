@@ -27,6 +27,10 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
 
+## Nowości w 0.6.5
+- 🧭 Mały planer: po słowach w prośbie (pralka, pogoda, lekcje, „co się działo”, „jak to zrobiłeś”, błędy, TV) Duch od razu sięga po właściwe narzędzie.
+- 🦜 Nie powtarza starych „poddań się” z pamięci – nieudane odpowiedzi nie trafiają do historii.
+
 ## Nowości w 0.6.4
 - 🧪 Niezawodność sposobów (pomysł z badań SPEM i ReMe): każdy zapisany sposób liczy, ile razy zadziałał i ile zawiódł; zawodne same wypadają z instrukcji, a przy przepełnieniu zeszytu odpadają najmniej pewne.
 - ✅ Sprawdza po akcji: gdy nie ma pewności, zerka na stan i próbuje innej drogi, zanim powie „gotowe”.

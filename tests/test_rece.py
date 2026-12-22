@@ -176,3 +176,11 @@ def test_styl_i_niezawodnosc():
     nauka.oslab_sposoby(hass, "czy pralka skończyła prać?")
     nauka.oslab_sposoby(hass, "czy pralka skończyła prać?")
     assert nauka.zeszyt_do_promptu(hass) == "" or "pralka" not in nauka.zeszyt_do_promptu(hass)
+
+
+def test_podpowiedz_i_brak_papugowania():
+    from custom_components.domownik.conversation import _PODDAJE, _podpowiedz
+
+    assert "duch_co_sie_dzialo" in _podpowiedz("co się działo w domu?")
+    assert _podpowiedz("zapal światło") == ""
+    assert _PODDAJE.search("Pralka jest offline, więc nie odczytam. Możesz zajrzeć.")
