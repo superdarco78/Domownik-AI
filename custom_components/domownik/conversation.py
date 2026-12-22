@@ -160,6 +160,14 @@ def _na_mowe(tekst: str, wstep: str = "") -> str:
     return t[:1].upper() + t[1:] if t else tekst
 
 
+_SZYBKIE = re.compile(
+    r"^\s*(zapal|zga[sś]|w[lł][aą]cz|wy[lł][aą]cz|podnie[sś]|opu[sś][cć]|otw[oó]rz rolet|zamknij rolet|"
+    r"[sś]cisz|pog[lł]o[sś]nij|ustaw (temperatur|jasno)|jaka (jest )?temperatura w|ile stopni (jest )?w)",
+    re.I,
+)
+_NIE_SZYBKO = re.compile(r"zamek|zamk[ni]|drzwi|bram|alarm|gara[zż]|i powiedz|a potem|oraz|wszystk|je |go |to\b", re.I)
+
+
 _POWIEDZONKA = (
     "Się robi!", "Już się robi.", "Załatwione.", "Pyk i gotowe.", "No to lecimy.", "Jak w banku.",
     "Melduję wykonanie.", "Zrobione, szefie.", "Bułka z masłem.", "Moment… i jest.", "Dobra, ogarnięte.",
@@ -268,6 +276,33 @@ class DomownikAgent(conversation.ConversationEntity):
             pass
         return result
 
+    async def _szybka_sciezka(self, user_input, text: str):
+        """Proste polecenia (światło, rolety, głośność, temperatura w pokoju) robi od razu
+        wbudowane rozpoznawanie HA – ułamek sekundy zamiast kilku sekund modelu AI."""
+        if not _SZYBKIE.search(text) or _NIE_SZYBKO.search(text) or len(text.split()) > 8:
+            return None
+        try:
+            wynik = await conversation.async_converse(
+                self.hass,
+                text=text,
+                conversation_id=None,
+                context=user_input.context,
+                language=user_input.language,
+                agent_id="conversation.home_assistant",
+                device_id=user_input.device_id,
+                satellite_id=user_input.satellite_id,
+            )
+        except Exception:  # noqa: BLE001
+            return None
+        r = wynik.response
+        mowa = r.speech.get("plain", {}).get("speech", "")
+        if r.response_type not in (intent.IntentResponseType.ACTION_DONE, intent.IntentResponseType.QUERY_ANSWER):
+            return None
+        if not mowa or "home-assistant.io" in mowa or "assistant" in mowa.lower():
+            return None
+        r.async_set_speech(_na_mowe(mowa, text))
+        return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
+
     async def _process(
         self, user_input: conversation.ConversationInput
     ) -> conversation.ConversationResult:
@@ -290,6 +325,9 @@ class DomownikAgent(conversation.ConversationEntity):
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id
             )
+
+        if (szybko := await self._szybka_sciezka(user_input, text)) is not None:
+            return szybko
 
         if m := _REMEMBER.match(text):
             engine.memory.add_fact(m["fact"], person, importance=4)
