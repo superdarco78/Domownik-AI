@@ -27,6 +27,10 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
 
+## 🎙️ Głos (u autora, 22.12)
+- Mowa: ElevenLabs, model Flash v2.5 (trzyma polski przez całą wypowiedź), polski głos „Hubert” (zapasowy „Tomasz”) z Voice Library dodany do konta. Uwaga: model Multilingual v2 z głosami „światowymi” potrafi w trakcie zdania zmienić język.
+- Słuch: Home Assistant Cloud (Nabu Casa) pl-PL.
+
 ## Nowości w 0.6.6
 - 📅 duch_kalendarz: plan lekcji, terminy, urodziny na cały dzień (dziś, jutro, wczoraj, data, kilka dni), sam znajduje kalendarz po imieniu („Kuba” = Jakub).
 
