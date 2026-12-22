@@ -1,0 +1,340 @@
+"""Domownik AI – własny silnik osobowości, pamięci i nauki nawyków dla Home Assistant.
+
+Warstwy (jak u robotów-towarzyszy):
+- Mózg: dowolny agent rozmowy w HA (Claude, Gemini, OpenAI, Ollama…) – podmienialny.
+- Dusza (ten kod): charakter, piętrowa pamięć, obraz domu, czas, nastrój.
+- Nauka: co noc podsumowanie dnia i wnioski o ludziach + nawyki ze statystyki.
+- Sam z siebie: co kilka minut rozgląda się i zagaduje, gdy warto.
+- Ręce: narzędzia Home Assistant (to, co mózg ma włączone w Assist).
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+import logging
+import re
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
+from homeassistant.util import dt as dt_util
+
+from . import habits
+from .brain import async_save_automation, async_think
+from .const import (
+    ACTION_PREFIX,
+    AUTONOMY_LIGHTS,
+    CONF_AGENT,
+    DEFAULTS,
+    DOMAIN,
+    PROACTIVE_COOLDOWN_H,
+    PROACTIVE_INTERVAL_MIN,
+    SIGNAL_UPDATED,
+)
+from .memory import Memory
+from .persona import build_task_prompt
+from .proactive import find_situations, in_quiet_hours
+
+_LOGGER = logging.getLogger(__name__)
+PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR]
+CONF_AI_TASK = "ai_task_entity"
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+class Engine:
+    """Jeden Domownik (jeden wpis integracji)."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.memory = Memory(hass, entry.entry_id)
+        self._unsubs: list = []
+
+    @property
+    def options(self) -> dict[str, Any]:
+        return {**DEFAULTS, **self.entry.data, **self.entry.options}
+
+    # ---------- start / stop ----------
+    async def async_start(self) -> None:
+        await self.memory.async_load()
+        self._unsubs.append(
+            async_track_time_change(self.hass, self._nightly, hour=3, minute=10, second=0)
+        )
+        self._unsubs.append(
+            async_track_time_interval(
+                self.hass, self._look_around, timedelta(minutes=PROACTIVE_INTERVAL_MIN)
+            )
+        )
+        self._unsubs.append(
+            self.hass.bus.async_listen("mobile_app_notification_action", self._on_action)
+        )
+
+    def stop(self) -> None:
+        for unsub in self._unsubs:
+            unsub()
+
+    # ---------- mówienie ----------
+    async def say(self, facts: str, fallback: str) -> str:
+        o = self.options
+        text = await async_think(
+            self.hass,
+            agent_id=o[CONF_AGENT],
+            ai_task_entity=o.get(CONF_AI_TASK) or None,
+            instructions=build_task_prompt(
+                name=o["name"], persona=o["persona"], persona_custom=o["persona_custom"], humor=o["humor"]
+            ),
+            text=facts,
+        )
+        return text or fallback
+
+    async def deliver(self, message: str, tag: str, actions: list[dict] | None = None, speak: bool = True) -> None:
+        o = self.options
+        await self.hass.services.async_call(
+            "persistent_notification",
+            "create",
+            {"title": f"🤖 {o['name']}", "message": message, "notification_id": f"{DOMAIN}_{tag}"},
+        )
+        if svc := o.get("notify_service"):
+            data: dict[str, Any] = {"tag": f"{DOMAIN}_{tag}"}
+            if actions:
+                data["actions"] = actions
+            await self.hass.services.async_call(
+                "notify", svc.removeprefix("notify."), {"title": o["name"], "message": message, "data": data}
+            )
+        quiet = in_quiet_hours(o["quiet_start"], o["quiet_end"])
+        if speak and not quiet and o.get("tts_entity") and o.get("media_player"):
+            await self.hass.services.async_call(
+                "tts",
+                "speak",
+                {"entity_id": o["tts_entity"], "media_player_entity_id": o["media_player"], "message": message},
+            )
+
+    # ---------- sam z siebie ----------
+    async def _look_around(self, _now=None) -> None:
+        o = self.options
+        if not o.get("proactive"):
+            return
+        quiet = in_quiet_hours(o["quiet_start"], o["quiet_end"])
+        for key, facts, urgent in find_situations(self.hass):
+            if quiet and not urgent:
+                continue
+            if not self.memory.cooldown_ok(key, PROACTIVE_COOLDOWN_H):
+                continue
+            msg = await self.say(facts, facts)
+            await self.deliver(msg, tag=key.replace(":", "_").replace(".", "_"))
+            break  # najwyżej jedna zaczepka na raz
+
+    # ---------- noc: nauka ----------
+    async def _nightly(self, _now=None) -> None:
+        await self.reflect()
+        await self.analyze_habits(announce=True)
+
+    async def reflect(self) -> None:
+        day = dt_util.now() - timedelta(hours=4)
+        eps = self.memory.episodes_of_day(day)
+        if not eps:
+            return
+        log = "\n".join(f"- {e['who']}: „{e['said']}” → „{e['answer']}”" for e in eps[-60:])
+        o = self.options
+        text = await async_think(
+            self.hass,
+            agent_id=o[CONF_AGENT],
+            ai_task_entity=o.get(CONF_AI_TASK) or None,
+            instructions=(
+                f"Jesteś {o['name']}, domownik. Jest noc, przeglądasz dzisiejsze rozmowy i "
+                "uczysz się. Odpowiedz DOKŁADNIE w tych liniach:\n"
+                "DZIEŃ: <1–2 zdania, co się działo>\n"
+                "NASTRÓJ: <jedno słowo, jak się czujesz po tym dniu>\n"
+                "MYŚL: <krótka myśl na jutro>\n"
+                "FAKT(<imię albo dom>): <trwały wniosek o kimś, tylko pewny; 0–5 takich linii>"
+            ),
+            text="Dzisiejsze rozmowy:\n" + log,
+        )
+        if not text:
+            return
+        mood = note = ""
+        for line in text.splitlines():
+            line = line.strip()
+            if line.startswith("DZIEŃ:"):
+                self.memory.add_day_summary(f"{day:%d.%m}", line[6:])
+            elif line.startswith("NASTRÓJ:"):
+                mood = line[8:]
+            elif line.startswith("MYŚL:"):
+                note = line[5:]
+            elif m := re.match(r"FAKT\((?P<who>[^)]+)\):\s*(?P<t>.+)", line):
+                who = m["who"].strip()
+                self.memory.add_fact(m["t"], None if who.lower() == "dom" else who, importance=3)
+        if mood or note:
+            self.memory.set_self(mood, note)
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
+
+    # ---------- nawyki ----------
+    async def analyze_habits(self, announce: bool = False) -> int:
+        found = await habits.async_analyze(self.hass)
+        props = self.memory.data["proposals"]
+        new = 0
+        for h in found:
+            if h["id"] not in props:
+                props[h["id"]] = {**h, "status": "new", "title": habits.habit_title(self.hass, h)}
+                new += 1
+        self.memory.save()
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
+        if announce:
+            await self._propose_one()
+        return new
+
+    async def _propose_one(self) -> None:
+        o = self.options
+        waiting = [p for p in self.memory.data["proposals"].values() if p["status"] in ("new", "later")]
+        if not waiting:
+            return
+        p = max(waiting, key=lambda x: x["score"])
+        if o["autonomy"] == AUTONOMY_LIGHTS and p["score"] >= 0.9 and p["entity_id"].split(".")[0] in ("light", "cover"):
+            await self.accept(p["id"], announce=True)
+            return
+        facts = (
+            f"Zauważyłeś nawyk: {p['title']} (było tak {p['days']} z ok. {p['of']} dni). "
+            "Zapytaj, czy od teraz masz to robić sam. Odpowiedź: Tak / Nie."
+        )
+        msg = await self.say(facts, f"Zauważyłem nawyk: {p['title']}. Mam to robić sam?")
+        p["status"] = "asked"
+        self.memory.save()
+        await self.deliver(
+            msg,
+            tag=f"p_{p['id']}",
+            actions=[
+                {"action": f"{ACTION_PREFIX}TAK_{p['id']}", "title": "Tak, rób to"},
+                {"action": f"{ACTION_PREFIX}NIE_{p['id']}", "title": "Nie"},
+            ],
+            speak=False,
+        )
+
+    async def accept(self, pid: str, announce: bool = False) -> bool:
+        p = self.memory.data["proposals"].get(pid)
+        if not p:
+            return False
+        await async_save_automation(self.hass, habits.automation_config(self.hass, p, self.options["name"]))
+        p["status"] = "yes"
+        self.memory.save()
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
+        if announce:
+            msg = await self.say(
+                f"Właśnie dodałeś automatyzację: {p['title']}. Powiedz krótko, że od dziś robisz to sam "
+                "i że można to wyłączyć w Ustawieniach.",
+                f"Zrobione: {p['title']}.",
+            )
+            await self.deliver(msg, tag=f"p_{pid}", speak=False)
+        return True
+
+    def reject(self, pid: str) -> bool:
+        p = self.memory.data["proposals"].get(pid)
+        if not p:
+            return False
+        p["status"] = "no"
+        self.memory.save()
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
+        return True
+
+    async def _on_action(self, event: Event) -> None:
+        action = str(event.data.get("action", ""))
+        if not action.startswith(ACTION_PREFIX):
+            return
+        kind, _, pid = action[len(ACTION_PREFIX):].partition("_")
+        if kind == "TAK":
+            await self.accept(pid, announce=True)
+        elif kind == "NIE":
+            self.reject(pid)
+
+
+def _engines(hass: HomeAssistant) -> list[Engine]:
+    return list(hass.data.get(DOMAIN, {}).values())
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    engine = Engine(hass, entry)
+    await engine.async_start()
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = engine
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_reload))
+    _register_services(hass)
+    return True
+
+
+async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if ok:
+        hass.data[DOMAIN].pop(entry.entry_id).stop()
+    return ok
+
+
+@callback
+def _register_services(hass: HomeAssistant) -> None:
+    if hass.services.has_service(DOMAIN, "analizuj_nawyki"):
+        return
+
+    async def analyze(call: ServiceCall) -> dict:
+        total = 0
+        for e in _engines(hass):
+            total += await e.analyze_habits(announce=call.data.get("zapytaj", False))
+        return {"nowe_propozycje": total}
+
+    async def accept(call: ServiceCall) -> None:
+        for e in _engines(hass):
+            await e.accept(call.data["id"], announce=False)
+
+    async def reject(call: ServiceCall) -> None:
+        for e in _engines(hass):
+            e.reject(call.data["id"])
+
+    async def remember(call: ServiceCall) -> None:
+        for e in _engines(hass):
+            e.memory.add_fact(call.data["fakt"], call.data.get("osoba"), call.data.get("waga", 3))
+            async_dispatcher_send(hass, SIGNAL_UPDATED)
+
+    async def forget(call: ServiceCall) -> None:
+        for e in _engines(hass):
+            e.memory.forget(call.data["fakt"])
+            async_dispatcher_send(hass, SIGNAL_UPDATED)
+
+    async def reflect(call: ServiceCall) -> None:
+        for e in _engines(hass):
+            await e.reflect()
+
+    async def talk(call: ServiceCall) -> None:
+        for e in _engines(hass):
+            msg = await e.say(call.data["o_czym"], call.data["o_czym"])
+            await e.deliver(msg, tag="powiedz")
+
+    from homeassistant.core import SupportsResponse  # noqa: PLC0415
+
+    hass.services.async_register(
+        DOMAIN, "analizuj_nawyki", analyze, vol.Schema({vol.Optional("zapytaj", default=False): cv.boolean}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(DOMAIN, "przyjmij_propozycje", accept, vol.Schema({vol.Required("id"): cv.string}))
+    hass.services.async_register(DOMAIN, "odrzuc_propozycje", reject, vol.Schema({vol.Required("id"): cv.string}))
+    hass.services.async_register(
+        DOMAIN,
+        "zapamietaj",
+        remember,
+        vol.Schema(
+            {
+                vol.Required("fakt"): cv.string,
+                vol.Optional("osoba"): cv.string,
+                vol.Optional("waga", default=3): vol.All(vol.Coerce(int), vol.Range(1, 5)),
+            }
+        ),
+    )
+    hass.services.async_register(DOMAIN, "zapomnij", forget, vol.Schema({vol.Required("fakt"): cv.string}))
+    hass.services.async_register(DOMAIN, "podsumuj_dzien", reflect)
+    hass.services.async_register(DOMAIN, "zagadaj", talk, vol.Schema({vol.Required("o_czym"): cv.string}))

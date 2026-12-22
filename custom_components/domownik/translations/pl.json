@@ -1,0 +1,161 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Domownik AI",
+        "description": "Wybierz mózg AI, który już masz w Home Assistant, i nadaj Domownikowi charakter. Wszystko zmienisz później w Konfiguruj.",
+        "data": {
+          "agent": "Mózg AI (agent rozmowy, np. Claude)",
+          "name": "Imię asystenta",
+          "persona": "Charakter",
+          "persona_custom": "Własny opis charakteru (gdy „Własny”)",
+          "humor": "Poczucie humoru",
+          "ai_task_entity": "Zadania AI do podsumowań (opcjonalnie)",
+          "notify_service": "Powiadomienia na telefon",
+          "tts_entity": "Głos (TTS, opcjonalnie)",
+          "media_player": "Głośnik do zagadywania (opcjonalnie)",
+          "proactive": "Sam z siebie zagaduje",
+          "autonomy": "Co może robić sam",
+          "quiet_start": "Cisza nocna od",
+          "quiet_end": "Cisza nocna do"
+        }
+      }
+    },
+    "error": {
+      "petla": "Wybierz inny mózg niż sam Domownik."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Domownik AI",
+        "description": "Wybierz mózg AI, który już masz w Home Assistant, i nadaj Domownikowi charakter. Wszystko zmienisz później w Konfiguruj.",
+        "data": {
+          "agent": "Mózg AI (agent rozmowy, np. Claude)",
+          "name": "Imię asystenta",
+          "persona": "Charakter",
+          "persona_custom": "Własny opis charakteru (gdy „Własny”)",
+          "humor": "Poczucie humoru",
+          "ai_task_entity": "Zadania AI do podsumowań (opcjonalnie)",
+          "notify_service": "Powiadomienia na telefon",
+          "tts_entity": "Głos (TTS, opcjonalnie)",
+          "media_player": "Głośnik do zagadywania (opcjonalnie)",
+          "proactive": "Sam z siebie zagaduje",
+          "autonomy": "Co może robić sam",
+          "quiet_start": "Cisza nocna od",
+          "quiet_end": "Cisza nocna do"
+        }
+      }
+    },
+    "error": {
+      "petla": "Wybierz inny mózg niż sam Domownik."
+    }
+  },
+  "selector": {
+    "persona": {
+      "options": {
+        "kumpel": "Kumpel – na luzie",
+        "lokaj": "Lokaj – z klasą",
+        "konkretny": "Konkretny – same fakty",
+        "wlasny": "Własny opis"
+      }
+    },
+    "humor": {
+      "options": {
+        "brak": "Bez żartów",
+        "troche": "Trochę",
+        "duzo": "Dużo"
+      }
+    },
+    "autonomy": {
+      "options": {
+        "tylko_proponuje": "Tylko proponuje (zalecane)",
+        "swiatla_rolety": "Światła i rolety sam, resztę proponuje"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "propozycje": {
+        "name": "Propozycje"
+      },
+      "pamiec": {
+        "name": "Pamięć"
+      }
+    }
+  },
+  "services": {
+    "analizuj_nawyki": {
+      "name": "Szukaj nawyków",
+      "description": "Przegląda historię z 14 dni i tworzy propozycje automatyzacji.",
+      "fields": {
+        "zapytaj": {
+          "name": "Zapytaj od razu",
+          "description": "Wyślij od razu pytanie o najlepszą propozycję."
+        }
+      }
+    },
+    "przyjmij_propozycje": {
+      "name": "Przyjmij propozycję",
+      "description": "Tworzy automatyzację z propozycji.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "ID propozycji z czujnika Propozycje."
+        }
+      }
+    },
+    "odrzuc_propozycje": {
+      "name": "Odrzuć propozycję",
+      "description": "Domownik nie zapyta o nią więcej.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "ID propozycji."
+        }
+      }
+    },
+    "zapamietaj": {
+      "name": "Zapamiętaj",
+      "description": "Dopisuje fakt do pamięci.",
+      "fields": {
+        "fakt": {
+          "name": "Fakt",
+          "description": "Np. „w piątki gram w piłkę do 20”."
+        },
+        "osoba": {
+          "name": "Osoba",
+          "description": "Kogo dotyczy (puste = cały dom)."
+        },
+        "waga": {
+          "name": "Waga",
+          "description": "1–5"
+        }
+      }
+    },
+    "zapomnij": {
+      "name": "Zapomnij",
+      "description": "Usuwa pasujące fakty z pamięci.",
+      "fields": {
+        "fakt": {
+          "name": "Fakt",
+          "description": "Słowa z faktu do usunięcia."
+        }
+      }
+    },
+    "podsumuj_dzien": {
+      "name": "Podsumuj dzień",
+      "description": "Nocna nauka na żądanie: podsumowanie dnia i wnioski."
+    },
+    "zagadaj": {
+      "name": "Zagadaj",
+      "description": "Domownik powie coś po swojemu o podanej sprawie.",
+      "fields": {
+        "o_czym": {
+          "name": "O czym",
+          "description": "Fakty, o których ma powiedzieć."
+        }
+      }
+    }
+  }
+}

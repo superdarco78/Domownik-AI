@@ -1,0 +1,47 @@
+analizuj_nawyki:
+  fields:
+    zapytaj:
+      default: false
+      selector:
+        boolean:
+przyjmij_propozycje:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+odrzuc_propozycje:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+zapamietaj:
+  fields:
+    fakt:
+      required: true
+      selector:
+        text:
+    osoba:
+      selector:
+        text:
+    waga:
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 5
+zapomnij:
+  fields:
+    fakt:
+      required: true
+      selector:
+        text:
+podsumuj_dzien:
+zagadaj:
+  fields:
+    o_czym:
+      required: true
+      selector:
+        text:
+          multiline: true

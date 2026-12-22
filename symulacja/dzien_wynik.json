@@ -1,0 +1,201 @@
+{
+ "decyzje": [
+  {
+   "godz": 7.25,
+   "tryb": "milcz",
+   "pilnosc": 0.125,
+   "tresc": [
+    "urzadzenie: zmywarka",
+    "stan: skończyła"
+   ],
+   "akcje": [],
+   "ton": "ciepło, naturalnie",
+   "powod": "drobiazg – odłożony do zebranej wiadomości"
+  },
+  {
+   "godz": 14.0,
+   "tryb": "zrob",
+   "pilnosc": 0.24,
+   "tresc": [
+    "swiatla: kuchnia, łazienka",
+    "mozna: swiatlo:zgaś kuchnia, łazienka"
+   ],
+   "akcje": [
+    "swiatlo:zgaś kuchnia, łazienka"
+   ],
+   "ton": "ciepło, naturalnie",
+   "powod": "drobiazg, ale umiem i mam zaufanie – robię po cichu, powiem przy okazji"
+  },
+  {
+   "godz": 16.5,
+   "tryb": "powiadom_telefon",
+   "pilnosc": 0.3,
+   "tresc": [
+    "urzadzenie: lodówka",
+    "pobor: o 30% więcej niż zwykle od nocy",
+    "przy okazji: urzadzenie: zmywarka stan: skończyła; sam zrobiłem: zgaś kuchnia, łazienka"
+   ],
+   "akcje": [],
+   "ton": "ciepło, naturalnie",
+   "powod": "nie mam czym tego załatwić"
+  },
+  {
+   "godz": 17.4,
+   "tryb": "milcz",
+   "pilnosc": 0.175,
+   "tresc": [
+    "kto: Darek",
+    "salon_temp: 19.0"
+   ],
+   "akcje": [],
+   "ton": "ciepło, naturalnie",
+   "powod": "drobiazg – odłożony do zebranej wiadomości"
+  },
+  {
+   "godz": 17.41,
+   "tryb": "zrob_i_powiedz",
+   "pilnosc": 0.48,
+   "tresc": [
+    "pokoj: salon",
+    "temp: 19.0",
+    "cel: 21.0",
+    "mozna: ogrzewanie:salon 21",
+    "Darek lubi wieczorem w salonie 21 stopni",
+    "przy okazji: kto: Darek salon_temp: 19.0"
+   ],
+   "akcje": [
+    "ogrzewanie:salon 21"
+   ],
+   "ton": "ciepło, naturalnie",
+   "powod": "mam zaufanie 0.7 do „ogrzewanie”, akcja odwracalna"
+  },
+  {
+   "godz": 17.5,
+   "tryb": "odpowiedz",
+   "pilnosc": 0.5,
+   "tresc": [
+    "domownik mówi: ale dzień… zimno tu jak w psiarni"
+   ],
+   "akcje": [],
+   "ton": "ciepło, naturalnie",
+   "powod": "odpowiedź w rozmowie"
+  },
+  {
+   "godz": 18.1,
+   "tryb": "milcz",
+   "pilnosc": 0.125,
+   "tresc": [
+    "urzadzenie: pralka",
+    "stan: skończyła"
+   ],
+   "akcje": [],
+   "ton": "ciepło, naturalnie",
+   "powod": "drobiazg – odłożony do zebranej wiadomości"
+  },
+  {
+   "godz": 18.2,
+   "tryb": "odpowiedz",
+   "pilnosc": 0.5,
+   "tresc": [
+    "domownik mówi: zapamiętaj, że w czwartki Ola wraca po dziewiątej",
+    "W czwartki Ola wraca po 21",
+    "przy okazji: urzadzenie: pralka stan: skończyła"
+   ],
+   "akcje": [],
+   "ton": "ciepło, naturalnie",
+   "powod": "odpowiedź w rozmowie"
+  },
+  {
+   "godz": 19.3,
+   "tryb": "zaproponuj",
+   "pilnosc": 0.5,
+   "tresc": [
+    "otwarte_okna: łazienka (uchylone)",
+    "mozna: roleta:łazienka w dół"
+   ],
+   "akcje": [
+    "roleta:łazienka w dół"
+   ],
+   "ton": "ciepło, naturalnie",
+   "powod": "za małe zaufanie, żeby zrobić samemu"
+  },
+  {
+   "godz": 19.35,
+   "tryb": "odpowiedz",
+   "pilnosc": 0.5,
+   "tresc": [
+    "domownik mówi: dobra, opuść, potem domknę"
+   ],
+   "akcje": [
+    "roleta: łazienka w dół"
+   ],
+   "ton": "luźno, z humorem",
+   "powod": "odpowiedź w rozmowie"
+  },
+  {
+   "godz": 20.9,
+   "tryb": "zapytaj",
+   "pilnosc": 0.7,
+   "tresc": [
+    "kamera: kurier z paczką",
+    "mozna: drzwi:otwórz"
+   ],
+   "akcje": [],
+   "ton": "luźno, z humorem",
+   "powod": "nieodwracalne – zawsze pytam"
+  },
+  {
+   "godz": 21.6,
+   "tryb": "odpowiedz",
+   "pilnosc": 0.5,
+   "tresc": [
+    "domownik mówi: haha, dobry jesteś, nawet rozśmieszyłeś Olę"
+   ],
+   "akcje": [],
+   "ton": "luźno, z humorem",
+   "powod": "odpowiedź w rozmowie"
+  },
+  {
+   "godz": 22.3,
+   "tryb": "zaproponuj",
+   "pilnosc": 0.45,
+   "tresc": [
+    "nawyk: roleta sypialnia w dół ok. 22:30",
+    "widziałem to 12 dni",
+    "test wstecz: 12/12 razy by trafił"
+   ],
+   "akcje": [
+    "automatyzacja: roleta sypialnia w dół codziennie 22:30"
+   ],
+   "ton": "cicho, spokojnie, krótko",
+   "powod": "nawyk wykryty i sprawdzony wstecz – proponuję, nie włączam sam"
+  },
+  {
+   "godz": 23.1,
+   "tryb": "milcz",
+   "pilnosc": 0.175,
+   "tresc": [
+    "kto: Kuba",
+    "skad: od kolegi"
+   ],
+   "akcje": [],
+   "ton": "cicho, spokojnie, krótko",
+   "powod": "drobiazg – odłożony do zebranej wiadomości"
+  }
+ ],
+ "nawyki": [
+  {
+   "co": "roleta sypialnia w dół",
+   "godz": 22.5,
+   "dni": 12,
+   "test_wstecz": "12/12 razy by trafił"
+  }
+ ],
+ "zaufanie_na_koniec": {
+  "swiatlo": 0.8,
+  "ogrzewanie": 0.7,
+  "roleta": 0.7,
+  "tv": 0.6
+ },
+ "budzet_uwagi_zostal": 2.22
+}

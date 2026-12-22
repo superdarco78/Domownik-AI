@@ -1,0 +1,161 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Domownik AI",
+        "description": "Pick an AI brain you already have in Home Assistant and give Domownik a character.",
+        "data": {
+          "agent": "AI brain (conversation agent)",
+          "name": "Assistant name",
+          "persona": "Character",
+          "persona_custom": "Custom character (when 'Custom')",
+          "humor": "Humour",
+          "ai_task_entity": "AI task for summaries (optional)",
+          "notify_service": "Phone notifications",
+          "tts_entity": "Voice (TTS, optional)",
+          "media_player": "Speaker (optional)",
+          "proactive": "Speaks up on its own",
+          "autonomy": "Autonomy",
+          "quiet_start": "Quiet hours from",
+          "quiet_end": "Quiet hours until"
+        }
+      }
+    },
+    "error": {
+      "petla": "Pick a brain other than Domownik itself."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Domownik AI",
+        "description": "Pick an AI brain you already have in Home Assistant and give Domownik a character.",
+        "data": {
+          "agent": "AI brain (conversation agent)",
+          "name": "Assistant name",
+          "persona": "Character",
+          "persona_custom": "Custom character (when 'Custom')",
+          "humor": "Humour",
+          "ai_task_entity": "AI task for summaries (optional)",
+          "notify_service": "Phone notifications",
+          "tts_entity": "Voice (TTS, optional)",
+          "media_player": "Speaker (optional)",
+          "proactive": "Speaks up on its own",
+          "autonomy": "Autonomy",
+          "quiet_start": "Quiet hours from",
+          "quiet_end": "Quiet hours until"
+        }
+      }
+    },
+    "error": {
+      "petla": "Pick a brain other than Domownik itself."
+    }
+  },
+  "selector": {
+    "persona": {
+      "options": {
+        "kumpel": "Buddy",
+        "lokaj": "Butler",
+        "konkretny": "To the point",
+        "wlasny": "Custom"
+      }
+    },
+    "humor": {
+      "options": {
+        "brak": "None",
+        "troche": "A bit",
+        "duzo": "A lot"
+      }
+    },
+    "autonomy": {
+      "options": {
+        "tylko_proponuje": "Only suggests",
+        "swiatla_rolety": "Lights and covers on its own"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "propozycje": {
+        "name": "Suggestions"
+      },
+      "pamiec": {
+        "name": "Memory"
+      }
+    }
+  },
+  "services": {
+    "analizuj_nawyki": {
+      "name": "Find habits",
+      "description": "Scans 14 days of history.",
+      "fields": {
+        "zapytaj": {
+          "name": "Ask now",
+          "description": "Ask about the best one now."
+        }
+      }
+    },
+    "przyjmij_propozycje": {
+      "name": "Accept suggestion",
+      "description": "Creates the automation.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "Suggestion ID."
+        }
+      }
+    },
+    "odrzuc_propozycje": {
+      "name": "Reject suggestion",
+      "description": "Won't ask again.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "Suggestion ID."
+        }
+      }
+    },
+    "zapamietaj": {
+      "name": "Remember",
+      "description": "Adds a fact to memory.",
+      "fields": {
+        "fakt": {
+          "name": "Fact",
+          "description": "e.g. 'football on Fridays'."
+        },
+        "osoba": {
+          "name": "Person",
+          "description": "Who (empty = whole home)."
+        },
+        "waga": {
+          "name": "Importance",
+          "description": "1–5"
+        }
+      }
+    },
+    "zapomnij": {
+      "name": "Forget",
+      "description": "Removes matching facts.",
+      "fields": {
+        "fakt": {
+          "name": "Fact",
+          "description": "Words of the fact."
+        }
+      }
+    },
+    "podsumuj_dzien": {
+      "name": "Reflect on the day",
+      "description": "Run nightly reflection now."
+    },
+    "zagadaj": {
+      "name": "Speak up",
+      "description": "Domownik says something in its own words.",
+      "fields": {
+        "o_czym": {
+          "name": "About",
+          "description": "Facts to talk about."
+        }
+      }
+    }
+  }
+}
