@@ -479,7 +479,8 @@ class DomownikAgent(conversation.ConversationEntity):
         self.hass.data[f"{DOMAIN}_tura_uslugi"] = []
         self.hass.data[f"{DOMAIN}_konteksty"] = {user_input.context.id}
         brains = [b for b in (opts[CONF_AGENT], opts.get("agent_backup")) if b and b != self.entity_id]
-        cid = _watek(self.hass, dev_key or person or "dom", user_input.conversation_id)
+        klucz_watku = f"{self.entity_id}:{dev_key or person or 'dom'}"
+        cid = _watek(self.hass, klucz_watku, user_input.conversation_id)
         result = None
         for brain in brains:
             try:
@@ -583,7 +584,7 @@ class DomownikAgent(conversation.ConversationEntity):
                 pass
         self.hass.data[f"{DOMAIN}_konteksty"] = set()
         self.hass.data[f"{DOMAIN}_ostatnia_odp"] = answer
-        _zapisz_watek(self.hass, dev_key or person or "dom", result.conversation_id or cid)
+        _zapisz_watek(self.hass, klucz_watku, result.conversation_id or cid)
         if answer.rstrip().endswith("?") and not result.continue_conversation:
             # Duch o coś zapytał – mikrofon otwiera się sam, bez ponownego „Hej”.
             result = conversation.ConversationResult(
