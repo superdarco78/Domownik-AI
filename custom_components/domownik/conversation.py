@@ -15,11 +15,18 @@ from homeassistant.helpers import intent
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_AGENT, DOMAIN, SIGNAL_UPDATED
-from .context import house_snapshot, person_for_user
+from .context import house_snapshot, person_for_user, speakers_list
+from .dusza.osobowosc import dla
 from .persona import build_prompt
 
 _REMEMBER = re.compile(r"^\s*(?:hej\W+)?zapami[eę]taj(?:\s+sobie)?[\s,:]+(?P<fact>.+)$", re.I)
 _FORGET = re.compile(r"^\s*zapomnij(?:\s+o)?[\s,:]+(?P<fact>.+)$", re.I)
+_NAME = re.compile(r"\b(?:jestem|mam na imi[eę]|tu (?:m[oó]wi)?|z tej strony)\s+(?P<n>[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]{2,})", re.I)
+_FACT = re.compile(r"\b(lubi[eę]|nie lubi[eę]|wol[eę]|uwielbiam|nie znosz[eę]|zawsze|nigdy|pracuj[eę]|mam (?:psa|kota|alergi)|jestem (?:wegetarian|uczulon))\b", re.I)
+_THANKS = re.compile(r"\b(dzi[eę]ki|dzi[eę]kuj[eę]|super|sztos|fajnie|dobra robota)\b", re.I)
+_SHUSH = re.compile(r"\b(nie zawracaj|daj spok[oó]j|nie m[oó]w mi o tym|przesta[nń] gada[cć]|cicho b[aą]d[zź])\b", re.I)
+_SAD = re.compile(r"\b(smutn|zm[eę]czon|padni[eę]t|chor[ya]|boli mnie|kiepsk|wkurzon)\w*", re.I)
+_ERR = "Przepraszam, coś mi się zacięło w głowie. Spróbuj za chwilę jeszcze raz."
 
 
 async def async_setup_entry(
@@ -57,7 +64,11 @@ class DomownikAgent(conversation.ConversationEntity):
     ) -> conversation.ConversationResult:
         engine = self._engine
         opts = engine.options
+        mem = engine.memory.data
         person = person_for_user(self.hass, user_input.context.user_id)
+        dev_key = user_input.satellite_id or user_input.device_id
+        if not person and dev_key:
+            person = mem.setdefault("devices", {}).get(dev_key)
         text = user_input.text
         note = ""
 
@@ -70,10 +81,31 @@ class DomownikAgent(conversation.ConversationEntity):
         elif m := _FORGET.match(text):
             n = engine.memory.forget(m["fact"])
             note = f"\nWŁAŚNIE USUNĄŁEŚ Z PAMIĘCI {n} wpis(ów) o: „{m['fact']}”. Potwierdź krótko."
+        else:
+            if (m := _NAME.search(text)) and not person:
+                person = m["n"].capitalize()
+                if dev_key:
+                    mem.setdefault("devices", {})[dev_key] = person
+                engine.memory.add_fact(f"Przedstawił(a) się jako {person}", person, importance=3)
+                note = f"\nTA OSOBA WŁAŚNIE SIĘ PRZEDSTAWIŁA: {person}. Zapamiętałeś to – miło ją przywitaj po imieniu."
+            elif _FACT.search(text) and len(text) < 200:
+                engine.memory.add_fact(text.strip(), person, importance=3)
+                note = "\nTo, co powiedział o sobie, zapisałeś w pamięci (nie mów o tym, chyba że pasuje)."
+
+        # nauka z reakcji i emocje
+        if _SHUSH.search(text):
+            engine.feedback("nie_zawracaj")
+        elif _THANKS.search(text):
+            engine.feedback("dzieki")
+            engine.dusza.poczuj("wdziecznosc", 0.4)
+        if _SAD.search(text):
+            engine.dusza.poczuj("troska", 0.5)
+            note += "\nRozmówca ma gorszy moment – bądź ciepły i krótki, zaproponuj coś miłego w domu."
 
         if note:
             async_dispatcher_send(self.hass, SIGNAL_UPDATED)
         memory_text, history_text = engine.memory.recall(person, text)
+        char = dla(opts["persona"])
         prompt = build_prompt(
             name=opts["name"],
             persona=opts["persona"],
@@ -83,29 +115,39 @@ class DomownikAgent(conversation.ConversationEntity):
             memory_text=memory_text,
             context_text=house_snapshot(self.hass),
             history_text=history_text,
+            mood_text=engine.dusza.opis_nastroju(),
+            examples=char.przyklady if opts["persona"] != "wlasny" else None,
+            length=opts.get("length", "krotko"),
+            speakers_text=speakers_list(self.hass),
         ) + note
         if user_input.extra_system_prompt:
             prompt += "\n\n" + user_input.extra_system_prompt
 
-        brain = opts[CONF_AGENT]
-        if brain == self.entity_id:  # zabezpieczenie przed pętlą
+        brains = [b for b in (opts[CONF_AGENT], opts.get("agent_backup")) if b and b != self.entity_id]
+        result = None
+        for brain in brains:
+            try:
+                result = await conversation.async_converse(
+                    self.hass,
+                    text=text,
+                    conversation_id=user_input.conversation_id,
+                    context=user_input.context,
+                    language=user_input.language,
+                    agent_id=brain,
+                    device_id=user_input.device_id,
+                    satellite_id=user_input.satellite_id,
+                    extra_system_prompt=prompt,
+                )
+            except Exception:  # noqa: BLE001
+                result = None
+            if result and result.response.response_type != intent.IntentResponseType.ERROR:
+                break
+        if result is None or result.response.response_type == intent.IntentResponseType.ERROR:
             response = intent.IntentResponse(language=user_input.language)
-            response.async_set_speech("Nie mam wybranego mózgu AI. Ustaw go w opcjach Domownika.")
+            response.async_set_speech(_ERR)
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id
             )
-
-        result = await conversation.async_converse(
-            self.hass,
-            text=text,
-            conversation_id=user_input.conversation_id,
-            context=user_input.context,
-            language=user_input.language,
-            agent_id=brain,
-            device_id=user_input.device_id,
-            satellite_id=user_input.satellite_id,
-            extra_system_prompt=prompt,
-        )
         answer = result.response.speech.get("plain", {}).get("speech", "")
         engine.memory.add_episode(person, text, answer)
         return result

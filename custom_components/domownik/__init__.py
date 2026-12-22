@@ -40,7 +40,7 @@ from .const import (
 from .memory import Memory
 from .persona import build_task_prompt
 from .dusza import Dusza
-from .proactive import anyone_home, find_events, in_quiet_hours, someone_busy
+from .proactive import anyone_home, find_events, find_more_events, in_quiet_hours, someone_busy
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR]
@@ -60,8 +60,11 @@ class Engine:
         self.hass = hass
         self.entry = entry
         self.memory = Memory(hass, entry.entry_id)
-        self.dusza = Dusza()
+        o = self.options
+        self.dusza = Dusza(persona=o.get("persona", "kumpel"))
         self._dzien = None
+        self._poranek = None
+        self.ostatnia_mowa: tuple[str, float] | None = None   # (rodzaj, kiedy) – do nauki z reakcji
         self._unsubs: list = []
 
     @property
@@ -102,6 +105,18 @@ class Engine:
         )
         return text or fallback
 
+    def feedback(self, reakcja: str) -> bool:
+        """Domownik dostał reakcję na ostatnią rzecz, którą sam powiedział (do 45 min)."""
+        import time  # noqa: PLC0415
+
+        if not self.ostatnia_mowa or time.time() - self.ostatnia_mowa[1] > 2700:
+            return False
+        self.dusza.reakcja(self.ostatnia_mowa[0], "mow", reakcja)
+        self.memory.data["dusza"] = self.dusza.stan()
+        self.memory.save()
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
+        return True
+
     async def deliver(self, message: str, tag: str, actions: list[dict] | None = None, speak: bool = True) -> None:
         o = self.options
         await self.hass.services.async_call(
@@ -137,7 +152,16 @@ class Engine:
             self._dzien = today
             self.dusza.nowy_dzien()
         home, busy = anyone_home(self.hass), someone_busy(self.hass)
-        for key, zdarzenie, encje in find_events(self.hass):
+        events = find_events(self.hass) + find_more_events(self.hass)
+        now = dt_util.now()
+        g = now.hour + now.minute / 60
+        if home and self._poranek != today and _hour(b) <= g < 11:
+            self._poranek = today
+            from .dusza import Zdarzenie  # noqa: PLC0415
+            from .context import house_snapshot  # noqa: PLC0415
+
+            events.insert(0, ("poranek", Zdarzenie(g, "poranek", {"co": "pierwsze spotkanie dnia – przywitaj się, powiedz 1 ciekawą rzecz na dziś", "dom": house_snapshot(self.hass)[:400]}), []))
+        for key, zdarzenie, encje in events:
             if not self.memory.cooldown_ok(key, PROACTIVE_COOLDOWN_H):
                 continue
             zam = self.dusza.przezyj(zdarzenie, ktos_w_domu=home, ktos_zajety=busy)
@@ -147,13 +171,25 @@ class Engine:
             if zam.tryb in ("milcz", "zrob"):
                 continue
             facts = (
-                f"DECYZJA SILNIKA: {zam.tryb} ({zam.powod}). TON: {zam.ton}.\n"
+                f"DECYZJA SILNIKA: {zam.tryb} ({zam.powod}). TON: {zam.ton}. "
+                f"NASTRÓJ: {self.dusza.opis_nastroju()}.\n"
                 "FAKTY: " + "; ".join(zam.tresc)
                 + ("\nZROBIONE: " + ", ".join(zam.akcje) if zam.tryb == "zrob_i_powiedz" else "")
                 + ("\nZaproponuj i zapytaj o zgodę, nic nie rób." if zam.tryb in ("zaproponuj", "zapytaj", "powiadom_telefon") else "")
             )
             msg = await self.say(facts, "; ".join(zam.tresc))
-            await self.deliver(msg, tag=key.replace(":", "_").replace(".", "_"), speak=home)
+            import time  # noqa: PLC0415
+
+            self.ostatnia_mowa = (zdarzenie.rodzaj, time.time())
+            await self.deliver(
+                msg,
+                tag=key.replace(":", "_").replace(".", "_"),
+                actions=[
+                    {"action": f"{ACTION_PREFIX}DZIEKI_x", "title": "👍 Dzięki"},
+                    {"action": f"{ACTION_PREFIX}CICHO_x", "title": "🔕 Nie zawracaj głowy"},
+                ],
+                speak=home,
+            )
             break  # najwyżej jedna wypowiedź na raz
         self.memory.data["dusza"] = self.dusza.stan()
 
@@ -284,6 +320,10 @@ class Engine:
             await self.accept(pid, announce=True)
         elif kind == "NIE":
             self.reject(pid)
+        elif kind == "DZIEKI":
+            self.feedback("dzieki")
+        elif kind == "CICHO":
+            self.feedback("nie_zawracaj")
 
 
 def _engines(hass: HomeAssistant) -> list[Engine]:

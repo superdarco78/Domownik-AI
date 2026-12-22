@@ -17,7 +17,9 @@
           "proactive": "Sam z siebie zagaduje",
           "autonomy": "Co może robić sam",
           "quiet_start": "Cisza nocna od",
-          "quiet_end": "Cisza nocna do"
+          "quiet_end": "Cisza nocna do",
+          "length": "Długość odpowiedzi",
+          "agent_backup": "Zapasowy mózg (gdy główny nie działa)"
         }
       }
     },
@@ -43,7 +45,9 @@
           "proactive": "Sam z siebie zagaduje",
           "autonomy": "Co może robić sam",
           "quiet_start": "Cisza nocna od",
-          "quiet_end": "Cisza nocna do"
+          "quiet_end": "Cisza nocna do",
+          "length": "Długość odpowiedzi",
+          "agent_backup": "Zapasowy mózg (gdy główny nie działa)"
         }
       }
     },
@@ -55,6 +59,10 @@
     "persona": {
       "options": {
         "kumpel": "Kumpel – na luzie",
+        "luzak": "Luzak – młodzieżowy slang",
+        "zadziorny": "Zadziorny – ironia i docinki",
+        "cieply": "Ciepły – wspiera i chwali",
+        "gawedziarz": "Gawędziarz – opowiada z humorem",
         "lokaj": "Lokaj – z klasą",
         "konkretny": "Konkretny – same fakty",
         "wlasny": "Własny opis"
@@ -71,6 +79,12 @@
       "options": {
         "tylko_proponuje": "Tylko proponuje (zalecane)",
         "swiatla_rolety": "Światła i rolety sam, resztę proponuje"
+      }
+    },
+    "length": {
+      "options": {
+        "krotko": "Bardzo krótko (1–2 zdania)",
+        "normalnie": "Normalnie (2–3 zdania)"
       }
     }
   },

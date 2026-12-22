@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "domownik"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 CONF_AGENT = "agent"
 CONF_NAME = "name"
@@ -22,7 +22,15 @@ PERSONA_KUMPEL = "kumpel"
 PERSONA_LOKAJ = "lokaj"
 PERSONA_KONKRET = "konkretny"
 PERSONA_WLASNY = "wlasny"
-PERSONAS = [PERSONA_KUMPEL, PERSONA_LOKAJ, PERSONA_KONKRET, PERSONA_WLASNY]
+PERSONA_CIEPLY = "cieply"
+PERSONA_ZADZIORNY = "zadziorny"
+PERSONA_LUZAK = "luzak"
+PERSONA_GAWEDZIARZ = "gawedziarz"
+PERSONAS = [
+    PERSONA_KUMPEL, PERSONA_LUZAK, PERSONA_ZADZIORNY, PERSONA_CIEPLY,
+    PERSONA_GAWEDZIARZ, PERSONA_LOKAJ, PERSONA_KONKRET, PERSONA_WLASNY,
+]
+LENGTHS = ["krotko", "normalnie"]
 
 HUMOR_LEVELS = ["brak", "troche", "duzo"]
 
@@ -35,6 +43,7 @@ DEFAULTS = {
     CONF_PERSONA: PERSONA_KUMPEL,
     CONF_PERSONA_CUSTOM: "",
     CONF_HUMOR: "troche",
+    "length": "krotko",
     CONF_NOTIFY: "",
     CONF_TTS: "",
     CONF_SPEAKER: "",

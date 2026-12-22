@@ -74,7 +74,11 @@ class MemorySensor(_Base):
         return {
             "fakty": [f"({f['who']}) {f['text']}" for f in d["facts"][-30:]],
             "ostatnie_dni": d["days"][-5:],
-            "nastroj": d.get("self", {}).get("mood", ""),
+            "nastroj": self.engine.dusza.opis_nastroju(),
+            "nastroj_pad": self.engine.dusza.serce.stan(),
+            "osobowosc_big_five": self.engine.dusza.osobowosc.stan(),
+            "nauczone_reakcje": self.engine.dusza.nagroda.q,
+            "rozpoznane_urzadzenia": d.get("devices", {}),
             "mysli_silnika": d.get("mysli", [])[-10:],
             "zaufanie": d.get("dusza", {}).get("zaufanie", {}),
         }

@@ -15,9 +15,32 @@ Własne pomysły projektu:
 from __future__ import annotations
 
 import math
+import time
 from dataclasses import dataclass, field
 
+from .emocje import Serce
+from .nagroda import Nagroda
+from .osobowosc import dla
+
 CELE = {"bezpieczenstwo": 1.0, "komfort": 0.6, "oszczednosc": 0.4, "spokoj": 0.5}
+
+# Jaką emocję budzi zdarzenie w Domowniku (nazwa, siła 0–1).
+EMOCJA_ZDARZENIA = {
+    "deszcz": ("troska", 0.5),
+    "okno_zimno": ("troska", 0.3),
+    "pusty_dom": ("troska", 0.2),
+    "zimno": ("troska", 0.3),
+    "drzwi_dzwonek": ("nadzieja", 0.4),
+    "pralka_koniec": ("radosc", 0.3),
+    "powrot": ("radosc", 0.6),
+    "prad_anomalia": ("strach", 0.4),
+    "alarm_czujnik": ("strach", 0.9),
+    "garaz_otwarty": ("troska", 0.5),
+    "wilgoc": ("troska", 0.3),
+    "smog": ("troska", 0.3),
+    "bateria": ("troska", 0.1),
+    "poranek": ("radosc", 0.4),
+}
 NIEODWRACALNE = {"zamek", "brama", "alarm", "drzwi"}
 
 
@@ -87,9 +110,16 @@ class Nastroj:
 
 
 class Dusza:
-    def __init__(self, cisza=(22.5, 7.0), budzet_dnia: float = 6.0):
+    def __init__(self, cisza=(22.5, 7.0), budzet_dnia: float | None = None, persona: str = "kumpel", zegar=None):
         self.pamiec = Pamiec()
-        self.nastroj = Nastroj()
+        self.osobowosc = dla(persona)
+        self.serce = Serce(self.osobowosc)
+        self.nastroj = self.serce          # zgodność: .ton(godz)
+        self.nagroda = Nagroda()
+        self.zegar = zegar or (lambda: time.time() / 3600)
+        if budzet_dnia is None:
+            budzet_dnia = self.osobowosc.gadatliwosc()
+        self.budzet_dnia = budzet_dnia
         self.zaufanie: dict[str, float] = {"swiatlo": 0.8, "ogrzewanie": 0.7, "roleta": 0.5, "tv": 0.6}
         self.budzet = budzet_dnia
         self.cisza = cisza
@@ -115,23 +145,56 @@ class Dusza:
         elif z.rodzaj == "pralka_koniec":
             w = {"spokoj": 0.25}
         elif z.rodzaj == "powrot":
-            w = {"spokoj": 0.35}
+            w = {"spokoj": 0.75}
         elif z.rodzaj == "prad_anomalia":
             w = {"oszczednosc": 0.4, "bezpieczenstwo": 0.3}
+        elif z.rodzaj == "alarm_czujnik":
+            w = {"bezpieczenstwo": 1.0}
+        elif z.rodzaj == "garaz_otwarty":
+            w = {"bezpieczenstwo": 0.55}
+        elif z.rodzaj == "wilgoc":
+            w = {"komfort": 0.35, "oszczednosc": 0.2}
+        elif z.rodzaj == "smog":
+            w = {"komfort": 0.5}
+        elif z.rodzaj == "bateria":
+            w = {"spokoj": 0.2}
+        elif z.rodzaj == "poranek":
+            w = {"spokoj": 0.8}
         pil = max((CELE[k] * v for k, v in w.items()), default=0)
         return pil, w
 
-    def nowy_dzien(self, budzet: float = 6.0):
-        self.budzet = budzet
+    def nowy_dzien(self, budzet: float | None = None):
+        self.budzet = budzet if budzet is not None else self.budzet_dnia
 
     def stan(self) -> dict:
-        return {"zaufanie": self.zaufanie, "humor": self.nastroj.humor, "energia": self.nastroj.energia}
+        return {"zaufanie": self.zaufanie, "pad": self.serce.stan(), "nagroda": self.nagroda.stan()}
 
     def wczytaj(self, d: dict | None):
         if d:
             self.zaufanie.update(d.get("zaufanie", {}))
-            self.nastroj.humor = d.get("humor", self.nastroj.humor)
-            self.nastroj.energia = d.get("energia", self.nastroj.energia)
+            self.serce.wczytaj(d.get("pad"))
+            self.nagroda.wczytaj(d.get("nagroda"))
+
+    # ---------- emocje i reakcje ludzi ----------
+    def poczuj(self, nazwa: str, sila: float) -> None:
+        self.serce.przezyj(nazwa, sila, self.zegar())
+
+    def opis_nastroju(self) -> str:
+        t = self.zegar()
+        self.serce.uplyw(t)
+        e = self.serce.emocja_teraz(t)
+        txt = f"jesteś {self.serce.nastroj()}"
+        if e:
+            txt += f", przed chwilą czułeś: {e}"
+        return txt
+
+    def reakcja(self, rodzaj: str, sposob: str, reakcja: str) -> None:
+        """Ludzie zareagowali (tak / nie / dzieki / nie_zawracaj / zignorowane)."""
+        self.nagroda.ucz(rodzaj, sposob, reakcja)
+        if reakcja in ("tak", "dzieki"):
+            self.poczuj("duma" if reakcja == "tak" else "wdziecznosc", 0.5)
+        elif reakcja in ("nie", "nie_zawracaj"):
+            self.poczuj("rozczarowanie", 0.4)
 
     def _w_ciszy(self, g):
         a, b = self.cisza
@@ -146,6 +209,8 @@ class Dusza:
             return self._rozmowa(z)
 
         pil, cele = self.ocen(z)
+        if z.rodzaj in EMOCJA_ZDARZENIA:
+            self.poczuj(*EMOCJA_ZDARZENIA[z.rodzaj])
         ton = self.nastroj.ton(z.godz)
         fakty = [f"{k}: {v}" for k, v in z.dane.items()]
         wspomnienia = self.pamiec.przypomnij(z.rodzaj + " " + " ".join(map(str, z.dane.values())), z.godz)
@@ -155,6 +220,9 @@ class Dusza:
         if pil < 0.3 and akcja and rodzaj_akcji not in NIEODWRACALNE and self.zaufanie.get(rodzaj_akcji, 0) >= 0.7:
             self.czeka.append("sam zrobiłem: " + akcja.split(":", 1)[1])
             return self._zapisz(Zamiar(z.godz, "zrob", pil, fakty, [akcja], ton, "drobiazg, ale umiem i mam zaufanie – robię po cichu, powiem przy okazji"))
+        if "bezpieczenstwo" not in cele and self.nagroda.nie_lubia(z.rodzaj, "mow"):
+            self.czeka.append(" ".join(fakty))
+            return self._zapisz(Zamiar(z.godz, "milcz", pil, fakty, [], ton, "nauczyłem się, że o tym wolą nie słyszeć od razu – zbieram"))
         if pil < 0.3:                         # drobiazg: nie zawracaj głowy, zbierz
             self.czeka.append(" ".join(fakty))
             return self._zapisz(Zamiar(z.godz, "milcz", pil, fakty, [], ton, "drobiazg – odłożony do zebranej wiadomości"))
@@ -201,9 +269,9 @@ class Dusza:
         if z.dane.get("odpowiedz_na_propozycje") is not None:
             co, tak = z.dane["odpowiedz_na_propozycje"]
             self.zaufanie[co] = min(1, max(0, self.zaufanie.get(co, 0.5) + (0.2 if tak else -0.25)))
-            self.nastroj.po(0.1 if tak else -0.05)
+            self.poczuj("duma" if tak else "rozczarowanie", 0.4)
         if z.dane.get("zart"):
-            self.nastroj.po(0.15)
+            self.poczuj("radosc", 0.4)
         wsp = self.pamiec.przypomnij(tekst, z.godz)
         zam = Zamiar(z.godz, "odpowiedz", 0.5, [f"domownik mówi: {tekst}"] + wsp,
                      z.dane.get("akcje", []), self.nastroj.ton(z.godz), "odpowiedź w rozmowie")

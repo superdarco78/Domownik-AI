@@ -17,7 +17,9 @@
           "proactive": "Speaks up on its own",
           "autonomy": "Autonomy",
           "quiet_start": "Quiet hours from",
-          "quiet_end": "Quiet hours until"
+          "quiet_end": "Quiet hours until",
+          "length": "Answer length",
+          "agent_backup": "Backup brain (when main fails)"
         }
       }
     },
@@ -43,7 +45,9 @@
           "proactive": "Speaks up on its own",
           "autonomy": "Autonomy",
           "quiet_start": "Quiet hours from",
-          "quiet_end": "Quiet hours until"
+          "quiet_end": "Quiet hours until",
+          "length": "Answer length",
+          "agent_backup": "Backup brain (when main fails)"
         }
       }
     },
@@ -54,9 +58,13 @@
   "selector": {
     "persona": {
       "options": {
-        "kumpel": "Buddy",
-        "lokaj": "Butler",
-        "konkretny": "To the point",
+        "kumpel": "Buddy – relaxed",
+        "luzak": "Chill – youth slang",
+        "zadziorny": "Sassy – irony and banter",
+        "cieply": "Sweet – supportive",
+        "gawedziarz": "Storyteller – humorous",
+        "lokaj": "Butler – classy",
+        "konkretny": "Brief – facts only",
         "wlasny": "Custom"
       }
     },
@@ -71,6 +79,12 @@
       "options": {
         "tylko_proponuje": "Only suggests",
         "swiatla_rolety": "Lights and covers on its own"
+      }
+    },
+    "length": {
+      "options": {
+        "krotko": "Very short",
+        "normalnie": "Normal"
       }
     }
   },

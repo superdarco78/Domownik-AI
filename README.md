@@ -23,3 +23,15 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 - Usługi: `domownik.zapamietaj`, `domownik.zapomnij`, `domownik.analizuj_nawyki`, `domownik.zagadaj`, `domownik.podsumuj_dzien`.
 
 Licencja: CC BY-NC-SA 4.0 © superdarco78
+
+
+## Nowości w 0.3.0
+
+- **Pełna wiedza o domu:** każde urządzenie z pokojem, co gra i gdzie (wykonawca, tytuł, aplikacja), kto jest w domu, alarmy czujników.
+- **8 charakterów:** Kumpel, Luzak (slang), Zadziorny (ironia), Ciepły, Gawędziarz, Lokaj, Konkretny, Własny. Każdy ma osobowość Big Five i przykłady stylu (pomysł: style Alexa+ Brief/Chill/Sweet/Sassy, robot Haru).
+- **Emocje PAD** (pomysł: model ALMA, robot Nadine): zdarzenia budzą emocje, nastrój wpływa na ton i wraca do bazowego.
+- **Osobna pamięć każdego domownika:** rozpoznaje osobę po koncie w aplikacji HA, a na głośnikach pyta o imię („jestem Ola”) i zapamiętuje urządzenie. Sam zapisuje to, co mówisz o sobie („lubię…”, „nigdy…”).
+- **Uczy się z reakcji:** przyciski 👍 Dzięki / 🔕 Nie zawracaj głowy i słowa „dzięki”, „daj spokój” zmieniają to, kiedy się odzywa (uczenie przez wzmocnienie). Bezpieczeństwo zawsze mówi.
+- **Nowe zmysły:** powrót domownika, poranne przywitanie, zalanie/dym/gaz, długo otwarty garaż, koniec prania/zmywania, wilgoć, smog PM2.5, słaba bateria.
+- **Zapasowy mózg:** gdy główny nie działa (np. brak środków), sam przełącza się na zapasowy; błędy mówi po polsku.
+- Opcja **długości odpowiedzi** (bardzo krótko / normalnie).

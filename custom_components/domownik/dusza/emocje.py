@@ -88,7 +88,7 @@ class Serce:
         return {
             (True, True, True): "rozpromieniony",
             (True, False, True): "zrelaksowany",
-            (True, True, False): "zależny, serdeczny",
+            (True, True, False): "poruszony",
             (True, False, False): "łagodny",
             (False, True, True): "poirytowany",
             (False, False, True): "znudzony",

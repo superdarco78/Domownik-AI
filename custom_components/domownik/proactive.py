@@ -110,6 +110,55 @@ def find_events(hass: HomeAssistant):
     return out
 
 
+_KONIEC = {"end", "finished", "complete", "completed", "koniec", "zakończono", "zakonczono", "done"}
+_AGD = ("pralk", "zmywar", "suszar", "washer", "dishwasher", "dryer")
+_ZEWN = ("zewn", "dwór", "dwor", "outdoor", "balkon", "taras", "ogród", "ogrod")
+
+
+def find_more_events(hass: HomeAssistant):
+    """Kolejne zmysły (0.3): powrót, alarmy czujników, garaż, AGD, wilgoć, smog, baterie."""
+    from .dusza import Zdarzenie  # noqa: PLC0415
+
+    now = dt_util.now()
+    g = now.hour + now.minute / 60
+    utc = dt_util.utcnow()
+    out = []
+
+    def mins(s) -> int:
+        return int((utc - s.last_changed).total_seconds() // 60)
+
+    for p in hass.states.async_all("person"):
+        if p.state == "home" and mins(p) <= 6:
+            out.append((f"powrot:{p.entity_id}:{now.date()}", Zdarzenie(g, "powrot", {"kto": _name(p)}), []))
+
+    for s in hass.states.async_all("binary_sensor"):
+        dc = s.attributes.get("device_class")
+        if s.state != STATE_ON:
+            continue
+        if dc in ("smoke", "moisture", "gas", "carbon_monoxide"):
+            out.append((f"alarm:{s.entity_id}", Zdarzenie(g, "alarm_czujnik", {"czujnik": _name(s), "rodzaj": dc}), []))
+        elif (dc == "garage_door" or "garaż" in _name(s).lower() or "garaz" in s.entity_id) and mins(s) >= 15:
+            out.append((f"garaz:{s.entity_id}", Zdarzenie(g, "garaz_otwarty", {"co": _name(s), "otwarte_od_min": mins(s), "mozna": "brama:zamknij"}), []))
+
+    for s in hass.states.async_all("sensor"):
+        n = _name(s).lower()
+        dc = s.attributes.get("device_class")
+        if any(a in n or a in s.entity_id for a in _AGD) and str(s.state).lower() in _KONIEC and mins(s) <= 15:
+            out.append((f"agd:{s.entity_id}:{now.date()}:{now.hour}", Zdarzenie(g, "pralka_koniec", {"urzadzenie": _name(s)}), []))
+            continue
+        try:
+            v = float(s.state)
+        except (TypeError, ValueError):
+            continue
+        if dc == "humidity" and v >= 72 and not any(z in n for z in _ZEWN):
+            out.append((f"wilgoc:{s.entity_id}", Zdarzenie(g, "wilgoc", {"gdzie": _name(s), "wilgotnosc": f"{v:.0f}%"}), []))
+        elif dc == "pm25" and v >= 50:
+            out.append((f"smog:{s.entity_id}", Zdarzenie(g, "smog", {"gdzie": _name(s), "pm25": f"{v:.0f}"}), []))
+        elif dc == "battery" and v <= 8 and s.attributes.get("unit_of_measurement") == "%":
+            out.append((f"bateria:{s.entity_id}:{now.date()}", Zdarzenie(g, "bateria", {"urzadzenie": _name(s), "bateria": f"{v:.0f}%"}), []))
+    return out
+
+
 def anyone_home(hass: HomeAssistant) -> bool:
     people = hass.states.async_all("person")
     return any(p.state == "home" for p in people) if people else True

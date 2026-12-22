@@ -11,6 +11,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector as sel
 
 from .const import (
+    LENGTHS,
     AUTONOMY_LEVELS,
     CONF_AGENT,
     DEFAULTS,
@@ -29,6 +30,9 @@ def _schema(hass, d: dict[str, Any], with_agent: bool = True) -> vol.Schema:
         fields[vol.Required(CONF_AGENT, default=d.get(CONF_AGENT, vol.UNDEFINED))] = sel.EntitySelector(
             sel.EntitySelectorConfig(domain="conversation")
         )
+    fields[vol.Optional("agent_backup", default=d.get("agent_backup", vol.UNDEFINED))] = sel.EntitySelector(
+        sel.EntitySelectorConfig(domain="conversation")
+    )
     fields.update(
         {
             vol.Required("name", default=d.get("name", DEFAULTS["name"])): sel.TextSelector(),
@@ -40,6 +44,9 @@ def _schema(hass, d: dict[str, Any], with_agent: bool = True) -> vol.Schema:
             ),
             vol.Required("humor", default=d.get("humor", DEFAULTS["humor"])): sel.SelectSelector(
                 sel.SelectSelectorConfig(options=HUMOR_LEVELS, translation_key="humor")
+            ),
+            vol.Required("length", default=d.get("length", DEFAULTS["length"])): sel.SelectSelector(
+                sel.SelectSelectorConfig(options=LENGTHS, translation_key="length")
             ),
             vol.Optional(CONF_AI_TASK, default=d.get(CONF_AI_TASK, vol.UNDEFINED)): sel.EntitySelector(
                 sel.EntitySelectorConfig(domain="ai_task")
@@ -64,8 +71,12 @@ def _schema(hass, d: dict[str, Any], with_agent: bool = True) -> vol.Schema:
     return vol.Schema(fields)
 
 
-def _bad_agent(agent: str) -> bool:
-    return agent.startswith("conversation.") and "domownik" in agent
+def _bad_agent(hass, agent: str) -> bool:
+    """Mózgiem nie może być sam Domownik (pętla). Sprawdzamy po integracji, nie po nazwie."""
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+    ent = er.async_get(hass).async_get(agent)
+    return bool(ent and ent.platform == DOMAIN)
 
 
 class DomownikConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -74,7 +85,7 @@ class DomownikConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            if _bad_agent(user_input[CONF_AGENT]):
+            if _bad_agent(self.hass, user_input[CONF_AGENT]):
                 errors[CONF_AGENT] = "petla"
             else:
                 return self.async_create_entry(title=user_input["name"], data=user_input)
@@ -92,7 +103,7 @@ class DomownikOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            if _bad_agent(user_input[CONF_AGENT]):
+            if _bad_agent(self.hass, user_input[CONF_AGENT]):
                 errors[CONF_AGENT] = "petla"
             else:
                 return self.async_create_entry(data=user_input)
