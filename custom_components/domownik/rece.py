@@ -239,9 +239,18 @@ class Szukaj(llm.Tool):
                 item["pokoj"] = area
             if st.domain in ("automation", "script", "scene") and st.attributes.get("id"):
                 item["id"] = st.attributes["id"]
-            trafienia.append((-ile, item))
+            niedost = st.state in ("unavailable", "unknown")
+            waga = 0 if st.domain in ("sensor", "binary_sensor", "media_player", "light", "climate", "cover",
+                                      "calendar", "person", "device_tracker", "weather") else 1
+            trafienia.append(((-ile, niedost, waga), item))
         trafienia.sort(key=lambda x: x[0])
         out = [i for _, i in trafienia[:40]]
+        if any(i["stan"] in ("unavailable", "unknown") for i in out) and any(
+            i["stan"] not in ("unavailable", "unknown") for i in out
+        ):
+            return {"wyniki": out, "ile": len(trafienia),
+                    "rada": "część encji tego sprzętu jest niedostępna, ale te na górze DZIAŁAJĄ – odpowiadaj z nich "
+                            "(np. „Zakończono cykl”, stan, program). Nie mów, że całe urządzenie jest offline."}
         return {"wyniki": out, "ile": len(trafienia),
                 "rada": "nic? spróbuj innego słowa albo pełnego imienia; kalendarze: rodzaj=calendar + duch_wykonaj calendar.get_events"
                 if not out else "najlepiej pasujące na górze"}
@@ -634,7 +643,8 @@ def _sluchaj_wlasnych_dzialan(hass: HomeAssistant) -> None:
     @callback
     def _zdarzenie(event) -> None:
         ids = hass.data.get(f"{DOMAIN}_konteksty") or set()
-        if not ids or (event.context.id not in ids and event.context.parent_id not in ids):
+        # tylko to, co Duch wywołał sam – bez automatyzacji, które ruszyły „w odpowiedzi” (parent_id)
+        if not ids or event.context.id not in ids:
             return
         d = event.data
         if d.get("domain") in _POMIJAJ_W_DZIENNIKU:

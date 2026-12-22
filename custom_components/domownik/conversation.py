@@ -55,6 +55,9 @@ def _zapamietaj_mowe(hass, tekst: str) -> None:
     m = hass.data.setdefault(f"{DOMAIN}_mowione", [])
     m.append((time.monotonic(), _n(tekst)))
     del m[:-5]
+    p = hass.data.setdefault(f"{DOMAIN}_poczatki", [])
+    p.append(" ".join(tekst.split()[:2]).rstrip(",.!"))
+    del p[:-4]
 
 
 def _echo(hass, tekst: str) -> bool:
@@ -94,6 +97,27 @@ _PODDAJE = re.compile(
     r"nie mam [\w ]{0,25}pod r[eę]k[aą]|nie mam zapisu|nie prowadz[eę] (takiego )?dziennika)",
     re.I,
 )
+
+
+_POWIEDZONKA = (
+    "Się robi!", "Już się robi.", "Załatwione.", "Pyk i gotowe.", "No to lecimy.", "Jak w banku.",
+    "Melduję wykonanie.", "Zrobione, szefie.", "Bułka z masłem.", "Moment… i jest.", "Dobra, ogarnięte.",
+    "Raz-dwa i po sprawie.", "Spokojna głowa.", "Już, już.", "Proszę bardzo.",
+)
+
+
+def _styl_tury(hass) -> str:
+    """Żeby nie gadał jak automat: bez powtarzania tych samych początków, czasem swojskie powiedzonko."""
+    import random  # noqa: PLC0415
+
+    poczatki = [p for p in hass.data.get(f"{DOMAIN}_poczatki", []) if p]
+    linia = "STYL TEJ ODPOWIEDZI: 1–2 krótkie zdania, potocznie, jak kumpel."
+    if poczatki:
+        linia += " Nie zaczynaj tak jak ostatnio (" + "; ".join(f"„{p}…”" for p in poczatki) + ")."
+    linia += " Przy wykonanym poleceniu możesz (nie zawsze) wtrącić coś w stylu: " + ", ".join(
+        f"„{p}”" for p in random.sample(_POWIEDZONKA, 3)
+    ) + " – albo własne, byle nie to samo co zwykle."
+    return linia
 
 
 def _wpadka(hass, prosba: str, odpowiedz: str) -> None:
@@ -252,6 +276,10 @@ class DomownikAgent(conversation.ConversationEntity):
                 )
         except Exception:  # noqa: BLE001
             pass
+        try:
+            dyn.append(_styl_tury(self.hass))
+        except Exception:  # noqa: BLE001
+            pass
         if note:
             dyn.append(note.strip())
         dyn.append("[KONIEC KONTEKSTU]\nDomownik słyszy: " + text)
@@ -289,6 +317,12 @@ class DomownikAgent(conversation.ConversationEntity):
         if _PODDAJE.search(answer) and not _PODDAJE.search(text):
             # Autonauka: nie wolno poddać się bez szukania. Jedna druga próba w tej samej rozmowie.
             _wpadka(self.hass, text, answer)
+            try:
+                from .nauka import oslab_sposoby  # noqa: PLC0415
+
+                oslab_sposoby(self.hass, text)
+            except Exception:  # noqa: BLE001
+                pass
             try:
                 druga = await conversation.async_converse(
                     self.hass,

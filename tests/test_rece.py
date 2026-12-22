@@ -157,3 +157,22 @@ def test_dziennik_wlasnych_dzialan():
     hass.bus.cb(obcy)
     t = rece.dziennik_tekst(hass)
     assert "tts.speak" in t and "Kuba" in t and "light" not in t
+
+
+def test_styl_i_niezawodnosc():
+    from types import SimpleNamespace
+    from custom_components.domownik import conversation as c, nauka, rece
+
+    hass = SimpleNamespace(data={})
+    c._zapamietaj_mowe(hass, "Gotowe, zgasiłem światło.")
+    t = c._styl_tury(hass)
+    assert "„Gotowe zgasiłem…”" in t or "Gotowe, zgasiłem" in t or "Gotowe zgasiłem" in t
+    eng = SimpleNamespace(memory=SimpleNamespace(data={}, save=lambda: None))
+    rece._engine = lambda h: eng  # noqa: SLF001
+    z = nauka._zeszyt(hass)
+    z.append({"kiedy": "gdy ktoś prosi np. „czy pralka skończyła prać”", "jak": "x", "typ": "sposob", "uzyte": 0})
+    rece._last_user_text = lambda h: "pralka"  # noqa: SLF001
+    assert "pralka" in nauka.zeszyt_do_promptu(hass)
+    nauka.oslab_sposoby(hass, "czy pralka skończyła prać?")
+    nauka.oslab_sposoby(hass, "czy pralka skończyła prać?")
+    assert nauka.zeszyt_do_promptu(hass) == "" or "pralka" not in nauka.zeszyt_do_promptu(hass)

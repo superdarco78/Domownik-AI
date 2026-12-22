@@ -41,7 +41,8 @@ NAUKA_PROMPT = (
     "Pytaj o zgodę tylko, gdy narzędzie o nią poprosi. "
     "Gdy jedna encja jest niedostępna albo nic nie mówi, NIE kończ na niej: duch_szukaj po słowie (np. „pralka”) "
     "daje wszystkie encje tego sprzętu (np. „Zakończono cykl”, stan programu) – sprawdź je. Nigdy nie każ człowiekowi "
-    "sprawdzać ręcznie. Nie mów „mogę sprawdzić, jeśli chcesz” – sprawdź od razu (np. prognoza: weather.get_forecasts, "
+    "sprawdzać ręcznie. Po akcji, gdy nie masz pewności, zerknij na stan (duch_stan); jeśli się nie zmienił – "
+    "spróbuj innej drogi, zanim powiesz „gotowe”. Nie mów „mogę sprawdzić, jeśli chcesz” – sprawdź od razu (np. prognoza: weather.get_forecasts, "
     "kalendarz: calendar.get_events, przez duch_wykonaj). Słowa „je”, „to”, „tam”, „z powrotem” odnoszą się do tego, co ostatnio zrobiłeś – nie dopytuj. "
     "Gdy zdanie człowieka jest niejasne albo urwane (np. samo imię), dopytaj jednym krótkim pytaniem – nie zgaduj. "
     "Gdy nie wiesz, kto mówi, a to ważne (np. „wyślij MI”), zapytaj o imię. "
@@ -90,11 +91,14 @@ def zeszyt_do_promptu(hass: HomeAssistant, ile: int = 25) -> str:
         wspolne = len(slowa & set(re.findall(r"\w{4,}", _norm(u["kiedy"] + " " + u["jak"]))))
         return (-wspolne, -u.get("uzyte", 0), u.get("kiedy_zapisane", ""))
 
+    # niezawodność (jak SPEM / ReMe): sposób, który częściej zawodził niż działał, nie trafia do instrukcji
+    z = [u for u in z if u.get("nieudane", 0) <= u.get("uzyte", 0) + 1]
     z = sorted(z, key=_trafnosc)[:ile]
     linie = []
     for u in z:
         znak = "✗ UNIKAJ" if u.get("typ") == "unikaj" else "✓"
-        linie.append(f"- {znak} {u['kiedy']}: {u['jak']}")
+        ile_razy = f" (zadziałało {u['uzyte'] + 1}×)" if u.get("uzyte") else ""
+        linie.append(f"- {znak} {u['kiedy']}: {u['jak']}{ile_razy}")
     return "TWOJE WYUCZONE SPOSOBY (sam się ich nauczyłeś – używaj od razu):\n" + "\n".join(linie)
 
 
@@ -484,6 +488,20 @@ def _skrot(args: dict) -> str:
     return ", ".join(czesci)
 
 
+def oslab_sposoby(hass: HomeAssistant, prosba: str) -> None:
+    """Wpadka przy prośbie podobnej do zapisanego sposobu – sposób traci zaufanie (nie znika od razu)."""
+    from .rece import _norm, _save  # noqa: PLC0415
+
+    slowa = set(re.findall(r"\w{4,}", _norm(prosba)))
+    zmiana = False
+    for u in _zeszyt(hass):
+        if u.get("typ") != "unikaj" and len(slowa & set(re.findall(r"\w{4,}", _norm(u["kiedy"])))) >= 2:
+            u["nieudane"] = u.get("nieudane", 0) + 1
+            zmiana = True
+    if zmiana:
+        _save(hass)
+
+
 def auto_naucz(hass: HomeAssistant, prosba: str, tura: list[dict], odpowiedz: str) -> None:
     """Nauka pilnowana przez kod: udana nowa droga z tej tury trafia do zeszytu sama, bez proszenia modelu."""
     from .rece import _norm, _save  # noqa: PLC0415
@@ -523,6 +541,8 @@ def auto_naucz(hass: HomeAssistant, prosba: str, tura: list[dict], odpowiedz: st
             return
     z.append({"kiedy": f"gdy ktoś prosi np. „{kiedy}”", "jak": jak, "typ": "sposob", "zrodlo": "auto",
               "prosba": kiedy, "kiedy_zapisane": dt_util.now().isoformat(), "uzyte": 0})
-    del z[:-60]
+    if len(z) > 60:  # wyrzucamy najmniej pewne, nie najstarsze
+        z.sort(key=lambda u: (u.get("zrodlo") != "auto", u.get("uzyte", 0) - u.get("nieudane", 0)), reverse=True)
+        del z[60:]
     hass.data[f"{DOMAIN_NAUKA}_ostatnia"] = len(z) - 1
     _save(hass)

@@ -27,6 +27,13 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
 
+## Nowości w 0.6.4
+- 🧪 Niezawodność sposobów (pomysł z badań SPEM i ReMe): każdy zapisany sposób liczy, ile razy zadziałał i ile zawiódł; zawodne same wypadają z instrukcji, a przy przepełnieniu zeszytu odpadają najmniej pewne.
+- ✅ Sprawdza po akcji: gdy nie ma pewności, zerka na stan i próbuje innej drogi, zanim powie „gotowe”.
+- 🔎 Szukanie: działające encje urządzenia na górze, niedostępne na końcu (koniec z „pralka offline”, gdy jej czujniki działają).
+- 😄 Mniej jak automat: nie zaczyna dwa razy tak samo, czasem swojskie powiedzonko („Pyk i gotowe”, „Jak w banku”).
+- 📓 Dziennik tylko własnych działań (bez automatyzacji, które ruszyły w odpowiedzi).
+
 ## Nowości w 0.6.3
 - 📓 Dziennik własnych działań: Duch wie, jaką usługą, na którą encję i z jaką treścią coś zrobił („jak to puściłeś?”).
 - 🏃 Robi zamiast proponować: „mogę sprawdzić, jeśli chcesz”, „sprawdź ręcznie”, „nie odczytam” wymuszają samodzielną drugą próbę.
