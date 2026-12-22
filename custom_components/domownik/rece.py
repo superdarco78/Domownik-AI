@@ -545,6 +545,10 @@ def _oslon(cls: type[llm.Tool]) -> None:
         try:
             wynik = await surowe(self, hass, tool_input, llm_context)
             blad = False
+            udane = not (isinstance(wynik, dict) and any(k in wynik for k in ("blad", "nie_wyszlo", "potrzebna_zgoda")))
+            tura = hass.data.setdefault(f"{DOMAIN}_tura", [])
+            tura.append({"narzedzie": cls.name, "args": dict(tool_input.tool_args), "udane": udane})
+            del tura[:-20]
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Domowy Duch: narzędzie %s nie zadziałało", cls.name, exc_info=True)
             wynik = {"blad": f"{type(err).__name__}: {err}",

@@ -255,9 +255,17 @@ class Engine:
     async def reflect(self) -> None:
         day = dt_util.now() - timedelta(hours=4)
         eps = self.memory.episodes_of_day(day)
-        if not eps:
+        from .rece import _engine, _store  # noqa: PLC0415
+
+        glowny = _engine(self.hass) is self
+        wpadki = list(_store(self.hass).get("wpadki", [])) if glowny else []
+        if not eps and not wpadki:
             return
         log = "\n".join(f"- {e['who']}: „{e['said']}” → „{e['answer']}”" for e in eps[-60:])
+        if wpadki:
+            log += "\n\nWPADKI (tu powiedziałeś, że się nie da – wyciągnij lekcję):\n" + "\n".join(
+                f"- „{w['prosba']}” → „{w['odpowiedz']}”" for w in wpadki[-15:]
+            )
         o = self.options
         text = await async_think(
             self.hass,
@@ -269,7 +277,9 @@ class Engine:
                 "DZIEŃ: <1–2 zdania, co się działo>\n"
                 "NASTRÓJ: <jedno słowo, jak się czujesz po tym dniu>\n"
                 "MYŚL: <krótka myśl na jutro>\n"
-                "FAKT(<imię albo dom>): <trwały wniosek o kimś, tylko pewny; 0–5 takich linii>"
+                "FAKT(<imię albo dom>): <trwały wniosek o kimś, tylko pewny; 0–5 takich linii>\n"
+                "LEKCJA: <kiedy> | <jak to zrobić następnym razem w Home Assistant: jakie narzędzie duch_*, "
+                "jaka usługa, jaka encja> (0–5 linii, z rozmów i z wpadek; nigdy „nie da się”)"
             ),
             text="Dzisiejsze rozmowy:\n" + log,
         )
@@ -284,9 +294,19 @@ class Engine:
                 mood = line[8:]
             elif line.startswith("MYŚL:"):
                 note = line[5:]
+            elif line.startswith("LEKCJA:") and "|" in line:
+                kiedy, jak = (c.strip() for c in line[7:].split("|", 1))
+                if kiedy and jak:
+                    z = _store(self.hass).setdefault("umiejetnosci", [])
+                    z.append({"kiedy": kiedy[:160], "jak": jak[:400], "typ": "sposob", "zrodlo": "refleksja",
+                              "kiedy_zapisane": dt_util.now().isoformat(), "uzyte": 0})
+                    del z[:-60]
             elif m := re.match(r"FAKT\((?P<who>[^)]+)\):\s*(?P<t>.+)", line):
                 who = m["who"].strip()
                 self.memory.add_fact(m["t"], None if who.lower() == "dom" else who, importance=3)
+        if glowny and wpadki:
+            _store(self.hass)["wpadki"] = []
+        self.memory.save()
         if mood or note:
             self.memory.set_self(mood, note)
         async_dispatcher_send(self.hass, SIGNAL_UPDATED)

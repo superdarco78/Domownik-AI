@@ -174,6 +174,7 @@ class DomownikAgent(conversation.ConversationEntity):
         dyn.append("[KONIEC KONTEKSTU]\nDomownik słyszy: " + text)
         full_text = "\n".join(dyn)
 
+        self.hass.data[f"{DOMAIN}_tura"] = []
         brains = [b for b in (opts[CONF_AGENT], opts.get("agent_backup")) if b and b != self.entity_id]
         result = None
         for brain in brains:
@@ -224,6 +225,13 @@ class DomownikAgent(conversation.ConversationEntity):
                 if druga and druga.response.response_type != intent.IntentResponseType.ERROR:
                     result = druga
                     answer = result.response.speech.get("plain", {}).get("speech", "")
+            except Exception:  # noqa: BLE001
+                pass
+        if not _PODDAJE.search(answer):
+            try:
+                from .nauka import auto_naucz  # noqa: PLC0415
+
+                auto_naucz(self.hass, text, self.hass.data.get(f"{DOMAIN}_tura", []), answer)
             except Exception:  # noqa: BLE001
                 pass
         engine.memory.add_episode(person, text, answer, result.conversation_id or user_input.conversation_id)

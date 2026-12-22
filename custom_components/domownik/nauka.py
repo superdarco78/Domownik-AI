@@ -32,6 +32,8 @@ NAUKA_PROMPT = (
     "4) duch_obejrzyj – gdy odpowiedź jest na obrazie (kamera, ekran TV, zdjęcie); "
     "5) gdy się udało, OD RAZU zapisz sposób przez duch_naucz_sie (krótko: kiedy i jak, z prawdziwymi nazwami usług "
     "i encji), a gdy coś okazało się ślepą uliczką – też zapisz, żeby nie próbować drugi raz. "
+    "Gdy zdanie człowieka jest niejasne albo urwane (np. samo imię), dopytaj jednym krótkim pytaniem – nie zgaduj. "
+    "Gdy nie wiesz, kto mówi, a to ważne (np. „wyślij MI”), zapytaj o imię. "
     "Dopiero gdy wszystko zawiedzie, powiedz po ludzku, czego spróbowałeś i czego brakuje. "
     "Nie opowiadaj o narzędziach – mów o wyniku."
 )
@@ -413,3 +415,36 @@ def mapa_mozliwosci(hass: HomeAssistant) -> str:
         "Szczegóły każdej usługi: duch_uslugi.",
     ]
     return "\n".join(linie)
+
+
+_AKCJE = {"duch_wykonaj", "duch_obejrzyj", "duch_ekran_tv", "duch_zapisz", "duch_napraw"}
+
+
+def _skrot(args: dict) -> str:
+    czesci = []
+    for k, v in args.items():
+        if k == "potwierdzone":
+            continue
+        czesci.append(f"{k}={_krotko(v, 120)}")
+    return ", ".join(czesci)
+
+
+def auto_naucz(hass: HomeAssistant, prosba: str, tura: list[dict], odpowiedz: str) -> None:
+    """Nauka pilnowana przez kod: udana nowa droga z tej tury trafia do zeszytu sama, bez proszenia modelu."""
+    from .rece import _norm, _save  # noqa: PLC0415
+
+    kroki = [t for t in tura if t["narzedzie"] in _AKCJE and t["udane"]]
+    if not kroki or any(t["narzedzie"] == "duch_naucz_sie" for t in tura):
+        return
+    jak = " → ".join(f"{t['narzedzie']}({_skrot(t['args'])})" for t in kroki[-4:])[:400]
+    kiedy = prosba.strip()[:120]
+    z = _zeszyt(hass)
+    for u in z:
+        if u.get("jak") == jak or _norm(u["kiedy"]) == _norm(kiedy):
+            u["uzyte"] = u.get("uzyte", 0) + 1
+            _save(hass)
+            return
+    z.append({"kiedy": f"gdy ktoś prosi np. „{kiedy}”", "jak": jak, "typ": "sposob", "zrodlo": "auto",
+              "kiedy_zapisane": dt_util.now().isoformat(), "uzyte": 0})
+    del z[:-60]
+    _save(hass)
