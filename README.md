@@ -25,6 +25,10 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
 
+## Nowości w 0.3.1
+- Godzina liczona w kodzie i mówiona dokładnie po polsku („dziewiętnasta czterdzieści trzy”), bez pomyłek typu „wpół do”.
+- Stała instrukcja dla mózgu przez całą rozmowę (koniec błędu „thinking” w Claude).
+
 ## Nowości w 0.3.0
 
 - **Pełna wiedza o domu:** każde urządzenie z pokojem, co gra i gdzie (wykonawca, tytuł, aplikacja), kto jest w domu, alarmy czujników.

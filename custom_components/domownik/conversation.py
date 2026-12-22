@@ -18,6 +18,8 @@ from .const import CONF_AGENT, DOMAIN, SIGNAL_UPDATED
 from .context import house_snapshot, person_for_user, speakers_list
 from .dusza.osobowosc import dla
 from .persona import build_prompt
+from .zegar import PYTANIE as _CZAS, slownie, zdanie
+from homeassistant.util import dt as dt_util
 
 _REMEMBER = re.compile(r"^\s*(?:hej\W+)?zapami[eę]taj(?:\s+sobie)?[\s,:]+(?P<fact>.+)$", re.I)
 _FORGET = re.compile(r"^\s*zapomnij(?:\s+o)?[\s,:]+(?P<fact>.+)$", re.I)
@@ -71,6 +73,15 @@ class DomownikAgent(conversation.ConversationEntity):
             person = mem.setdefault("devices", {}).get(dev_key)
         text = user_input.text
         note = ""
+        teraz = dt_util.now()
+
+        # Godzina liczona w kodzie – model językowy potrafi pomylić „wpół do” z minutami.
+        if _CZAS.search(text) and len(text) < 60:
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech(zdanie(teraz))
+            return conversation.ConversationResult(
+                response=response, conversation_id=user_input.conversation_id
+            )
 
         if m := _REMEMBER.match(text):
             engine.memory.add_fact(m["fact"], person, importance=4)
@@ -126,6 +137,7 @@ class DomownikAgent(conversation.ConversationEntity):
             prompt += "\n\n" + user_input.extra_system_prompt
         dyn = [
             "[KONTEKST OD NAKŁADKI DOMOWNIK – nie czytaj go na głos]",
+            f"GODZINA TERAZ: {teraz:%H:%M} – gdy mówisz godzinę, powiedz dokładnie „{slownie(teraz)}”, nie zaokrąglaj i nie używaj „wpół do”.",
             "TWÓJ NASTRÓJ TERAZ: " + engine.dusza.opis_nastroju(),
             "CO SIĘ TERAZ DZIEJE W DOMU: " + house_snapshot(self.hass),
             "GŁOŚNIKI I TELEWIZORY (z pokojami): " + speakers_list(self.hass),

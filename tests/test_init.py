@@ -125,3 +125,13 @@ async def test_wszystkie_mozgi_padly(hass):
         res = await real(hass, "hej", None, Context(), "pl", agent)
         assert "zacięło" in res.response.speech["plain"]["speech"]
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_godzina_po_polsku():
+    from datetime import datetime
+    from custom_components.domownik.zegar import PYTANIE, slownie
+    assert slownie(datetime(2026, 1, 1, 19, 43)) == "dziewiętnasta czterdzieści trzy"
+    assert slownie(datetime(2026, 1, 1, 7, 5)) == "siódma zero pięć"
+    assert PYTANIE.search("Która godzina?")
+    assert PYTANIE.search("która jest?")
+    assert not PYTANIE.search("która jest najlepsza lampa")
