@@ -106,22 +106,38 @@ class DomownikAgent(conversation.ConversationEntity):
             async_dispatcher_send(self.hass, SIGNAL_UPDATED)
         memory_text, history_text = engine.memory.recall(person, text)
         char = dla(opts["persona"])
+        # Stała część (charakter, zasady) idzie do instrukcji systemowej i NIE zmienia się
+        # w trakcie rozmowy – modele z „myśleniem” (np. Claude) wymagają tego samego
+        # promptu w każdej turze. Zmienne rzeczy (stan domu, pamięć, nastrój) dokładamy
+        # do bieżącej wypowiedzi.
         prompt = build_prompt(
             name=opts["name"],
             persona=opts["persona"],
             persona_custom=opts["persona_custom"],
             humor=opts["humor"],
             person_name=person,
-            memory_text=memory_text,
-            context_text=house_snapshot(self.hass),
-            history_text=history_text,
-            mood_text=engine.dusza.opis_nastroju(),
+            memory_text="",
+            context_text="",
+            history_text="",
             examples=char.przyklady if opts["persona"] != "wlasny" else None,
             length=opts.get("length", "krotko"),
-            speakers_text=speakers_list(self.hass),
-        ) + note
+        )
         if user_input.extra_system_prompt:
             prompt += "\n\n" + user_input.extra_system_prompt
+        dyn = [
+            "[KONTEKST OD NAKŁADKI DOMOWNIK – nie czytaj go na głos]",
+            "TWÓJ NASTRÓJ TERAZ: " + engine.dusza.opis_nastroju(),
+            "CO SIĘ TERAZ DZIEJE W DOMU: " + house_snapshot(self.hass),
+            "GŁOŚNIKI I TELEWIZORY (z pokojami): " + speakers_list(self.hass),
+        ]
+        if memory_text:
+            dyn.append("CO PAMIĘTASZ:\n" + memory_text)
+        if history_text:
+            dyn.append("OSTATNIE ROZMOWY:\n" + history_text)
+        if note:
+            dyn.append(note.strip())
+        dyn.append("[KONIEC KONTEKSTU]\nDomownik słyszy: " + text)
+        full_text = "\n".join(dyn)
 
         brains = [b for b in (opts[CONF_AGENT], opts.get("agent_backup")) if b and b != self.entity_id]
         result = None
@@ -129,7 +145,7 @@ class DomownikAgent(conversation.ConversationEntity):
             try:
                 result = await conversation.async_converse(
                     self.hass,
-                    text=text,
+                    text=full_text,
                     conversation_id=user_input.conversation_id,
                     context=user_input.context,
                     language=user_input.language,

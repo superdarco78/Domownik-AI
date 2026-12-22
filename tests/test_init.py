@@ -17,7 +17,7 @@ async def test_flow_and_talk(hass):
     real = conversation.async_converse
     async def fake(hass_, text, conversation_id, context, language=None, agent_id=None, device_id=None, satellite_id=None, extra_system_prompt=None):
         if agent_id == "conversation.home_assistant":
-            seen["prompt"] = extra_system_prompt
+            seen.setdefault("sys", []).append(extra_system_prompt); seen["prompt"] = (extra_system_prompt or "") + "\n" + text
             r = intent.IntentResponse(language="pl")
             r.async_set_speech("No hej, okno w łazience otwarte, a leje.")
             return conversation.ConversationResult(response=r, conversation_id="x")
@@ -77,7 +77,7 @@ async def test_v03_imie_zapas_alarm(hass):
             r.async_set_error(intent.IntentResponseErrorCode.UNKNOWN, "Insufficient funds for OpenAI")
             return conversation.ConversationResult(response=r, conversation_id="x")
         if agent_id == "conversation.dobry":
-            seen["prompt"] = extra_system_prompt
+            seen.setdefault("sys", []).append(extra_system_prompt); seen["prompt"] = (extra_system_prompt or "") + "\n" + text
             r.async_set_speech("Cześć Ola!")
             return conversation.ConversationResult(response=r, conversation_id="x")
         return await real(hass_, text, conversation_id, context, language, agent_id, device_id, satellite_id, extra_system_prompt)
@@ -95,6 +95,7 @@ async def test_v03_imie_zapas_alarm(hass):
         assert eng.memory.data["devices"]["sat1"] == "Ola"
         res = await real(hass, "co tam?", None, Context(), "pl", agent, device_id="sat1")
         assert "Teraz rozmawiasz z: Ola" in seen["prompt"]
+        assert seen["sys"][-1] == seen["sys"][-2]  # stały prompt systemowy w rozmowie
         hass.states.async_set("binary_sensor.zalanie", "on", {"device_class": "moisture", "friendly_name": "Zalanie łazienka"})
         eng.memory.data["cooldowns"]["poranek"] = "2099-01-01T00:00:00+00:00"
         eng._poranek = __import__("homeassistant.util.dt", fromlist=["x"]).now().date()
