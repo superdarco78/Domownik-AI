@@ -413,6 +413,19 @@ class DomownikAgent(conversation.ConversationEntity):
                 response=response, conversation_id=user_input.conversation_id
             )
 
+        if not nauczka and len(text.split()) <= 8:
+            try:
+                from . import pogoda  # noqa: PLC0415
+
+                if pogoda.POGODA.search(text) and (zd := await pogoda.odpowiedz(self.hass, text)):
+                    response = intent.IntentResponse(language=user_input.language)
+                    response.async_set_speech(zd)
+                    return conversation.ConversationResult(
+                        response=response, conversation_id=user_input.conversation_id
+                    )
+            except Exception:  # noqa: BLE001
+                pass
+
         if not nauczka and (szybko := await self._szybka_sciezka(user_input, text)) is not None:
             return szybko
 
