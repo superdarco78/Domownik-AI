@@ -59,6 +59,7 @@ async def odpowiedz(hass, tekst: str) -> str | None:
     zdania = [
         f"Teraz {opis}, {_st(temp)} stopni na dworze.",
         f"Za oknem {_st(temp)} stopni i {opis}.",
-        f"Na dworze {opis}, {_st(temp)} stopni" + (f", najwyżej {_st(dzis.get('temperature'))}." if dzis else "."),
+        f"Na dworze {opis}, {_st(temp)} stopni"
+        + (f", w dzień do {_st(dzis.get('temperature'))}." if dzis and _st(dzis.get("temperature")) != _st(temp) else "."),
     ]
     return random.choice(zdania)
