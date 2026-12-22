@@ -65,6 +65,9 @@ class Engine:
         self._dzien = None
         self._poranek = None
         self.ostatnia_mowa: tuple[str, float] | None = None   # (rodzaj, kiedy) – do nauki z reakcji
+        self.ostatni_tekst = ""
+        self.nr_wypowiedzi = 0   # ostatnie zdanie człowieka – „ręce” zapisują dopiero po „tak”
+        self._log_od = 0.0
         self._unsubs: list = []
 
     @property
@@ -86,6 +89,12 @@ class Engine:
         self._unsubs.append(
             self.hass.bus.async_listen("mobile_app_notification_action", self._on_action)
         )
+        self._unsubs.append(
+            async_track_time_interval(self.hass, self._straznik, timedelta(minutes=30))
+        )
+        import time  # noqa: PLC0415
+
+        self._log_od = time.time() + 600  # 10 min po starcie: błędy rozruchu pomijamy
 
     def stop(self) -> None:
         for unsub in self._unsubs:
@@ -117,7 +126,8 @@ class Engine:
         async_dispatcher_send(self.hass, SIGNAL_UPDATED)
         return True
 
-    async def deliver(self, message: str, tag: str, actions: list[dict] | None = None, speak: bool = True) -> None:
+    async def deliver(self, message: str, tag: str, actions: list[dict] | None = None, speak: bool = True,
+                      pilne: bool = False) -> None:
         o = self.options
         await self.hass.services.async_call(
             "persistent_notification",
@@ -131,7 +141,7 @@ class Engine:
             await self.hass.services.async_call(
                 "notify", svc.removeprefix("notify."), {"title": o["name"], "message": message, "data": data}
             )
-        quiet = in_quiet_hours(o["quiet_start"], o["quiet_end"])
+        quiet = in_quiet_hours(o["quiet_start"], o["quiet_end"]) and not pilne
         if speak and not quiet and o.get("tts_entity") and o.get("media_player"):
             await self.hass.services.async_call(
                 "tts",
@@ -162,7 +172,8 @@ class Engine:
 
             events.insert(0, ("poranek", Zdarzenie(g, "poranek", {"co": "pierwsze spotkanie dnia – przywitaj się, powiedz 1 ciekawą rzecz na dziś", "dom": house_snapshot(self.hass)[:400]}), []))
         for key, zdarzenie, encje in events:
-            if not self.memory.cooldown_ok(key, PROACTIVE_COOLDOWN_H):
+            # alarm czujnika (dym, gaz, zalanie) powtarza się co 15 min, dopóki trwa
+            if not self.memory.cooldown_ok(key, 0.25 if zdarzenie.rodzaj == "alarm_czujnik" else PROACTIVE_COOLDOWN_H):
                 continue
             zam = self.dusza.przezyj(zdarzenie, ktos_w_domu=home, ktos_zajety=busy)
             self._log(key, zam)
@@ -189,9 +200,47 @@ class Engine:
                     {"action": f"{ACTION_PREFIX}CICHO_x", "title": "🔕 Nie zawracaj głowy"},
                 ],
                 speak=home,
+                pilne=zdarzenie.rodzaj in ("alarm_czujnik", "dym", "zalanie"),
             )
             break  # najwyżej jedna wypowiedź na raz
         self.memory.data["dusza"] = self.dusza.stan()
+
+    # ---------- strażnik: logi i zdrowie domu ----------
+    async def _straznik(self, _now=None) -> None:
+        """Co 30 min: nowe powtarzające się błędy i padnięte integracje → jedna wiadomość na telefon."""
+        import time  # noqa: PLC0415
+
+        from .rece import bledy_z_logow, zdrowie_domu  # noqa: PLC0415
+
+        if not self.options.get("straznik", True) or time.time() < self._log_od:
+            return
+        znane = self.memory.data.setdefault("straznik", {})
+        dzis = dt_util.now().strftime("%Y-%m-%d")
+        nowe = []
+        for b in bledy_z_logow(self.hass, od_ts=self._log_od):
+            if b["poziom"] == "WARNING" or b["ile_razy"] < 3:
+                continue
+            klucz = f"log:{b['integracja']}"
+            if znane.get(klucz) != dzis:
+                znane[klucz] = dzis
+                nowe.append(f"powtarzający się błąd w {b['integracja']} ({b['ile_razy']}×): {b['tresc'][:120]}")
+        for z in zdrowie_domu(self.hass)["integracje_z_problemem"]:
+            if z["stan"] == "loaded":
+                continue
+            klucz = f"int:{z['entry_id']}"
+            if znane.get(klucz) != dzis:
+                znane[klucz] = dzis
+                nowe.append(f"integracja {z['integracja']} nie działa ({z['stan']})")
+        if not nowe:
+            return
+        self.memory.save()
+        msg = await self.say(
+            "Pilnujesz Home Assistanta i znalazłeś problemy: " + "; ".join(nowe[:3])
+            + ". Powiedz krótko po ludzku, co się dzieje, i zapytaj, czy masz to sprawdzić i naprawić "
+            "(człowiek może powiedzieć Ci „napraw”). Bez kodów błędów.",
+            "Znalazłem problem w Home Assistant: " + nowe[0] + ". Powiedz „napraw”, a zajrzę.",
+        )
+        await self.deliver(msg, tag="straznik", speak=False)
 
     def _log(self, key: str, zam) -> None:
         log = self.memory.data.setdefault("mysli", [])
@@ -337,6 +386,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_reload))
     _register_services(hass)
+    from .rece import async_register  # noqa: PLC0415
+
+    async_register(hass)
     return True
 
 
@@ -348,6 +400,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok:
         hass.data[DOMAIN].pop(entry.entry_id).stop()
+        if not hass.data[DOMAIN]:
+            from .rece import async_unregister  # noqa: PLC0415
+
+            async_unregister(hass)
     return ok
 
 

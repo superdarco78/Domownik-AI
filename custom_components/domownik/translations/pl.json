@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Domownik AI",
+        "title": "Domowy Duch",
         "description": "Wybierz mózg AI, który już masz w Home Assistant, i nadaj Domownikowi charakter. Wszystko zmienisz później w Konfiguruj.",
         "data": {
           "agent": "Mózg AI (agent rozmowy, np. Claude)",
@@ -30,7 +30,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Domownik AI",
+        "title": "Domowy Duch",
         "description": "Wybierz mózg AI, który już masz w Home Assistant, i nadaj Domownikowi charakter. Wszystko zmienisz później w Konfiguruj.",
         "data": {
           "agent": "Mózg AI (agent rozmowy, np. Claude)",

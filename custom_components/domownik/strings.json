@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Domownik AI",
+        "title": "Domowy Duch",
         "description": "Pick an AI brain you already have in Home Assistant and give Domownik a character.",
         "data": {
           "agent": "AI brain (conversation agent)",
@@ -30,7 +30,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Domownik AI",
+        "title": "Domowy Duch",
         "description": "Pick an AI brain you already have in Home Assistant and give Domownik a character.",
         "data": {
           "agent": "AI brain (conversation agent)",

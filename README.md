@@ -1,4 +1,6 @@
-# 🏠 Domownik AI
+# 👻 Domowy Duch
+
+_Dawniej „Domownik AI”. Kumpel, który mieszka w Twoim Home Assistant: ma charakter, pamięta każdego domownika, sam zagaduje i uczy się Waszych zwyczajów._
 
 Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakter, pamięta, sam uczy się nawyków i sam decyduje, kiedy się odezwać, a kiedy siedzieć cicho.
 
@@ -12,9 +14,9 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 - Model AI (Claude, Gemini, OpenAI, lokalny) tylko ubiera decyzję w słowa – jest wymienny.
 
 ## Instalacja
-1. HACS → ⋮ → Własne repozytoria → dodaj to repo (typ: Integracja) → pobierz „Domownik AI”.
+1. HACS → ⋮ → Własne repozytoria → dodaj to repo (typ: Integracja) → pobierz „Domowy Duch”.
 2. Uruchom ponownie Home Assistant.
-3. Ustawienia → Urządzenia i usługi → Dodaj integrację → **Domownik AI** → wybierz „mózg” (agenta rozmowy, np. Claude).
+3. Ustawienia → Urządzenia i usługi → Dodaj integrację → **Domowy Duch** → wybierz „mózg” (agenta rozmowy, np. Claude).
 4. Ustawienia → Asystenci głosowi → wybierz rozmówcę **Domownik**.
 
 ## Co widać w HA
@@ -24,6 +26,14 @@ Asystent domu do Home Assistant, który zachowuje się jak domownik: ma charakte
 
 Licencja: CC BY-NC-SA 4.0 © superdarco78
 
+
+## Nowości w 0.4.0 – „ręce” i strażnik
+- **Ręce**: na Twoje słowo tworzy i poprawia automatyzacje, skrypty i sceny (zapis tam, gdzie edytor w Ustawieniach HA). Zawsze najpierw mówi plan, a zapisuje dopiero po Twoim „tak” – pilnuje tego kod, nie tylko polecenie dla AI. „Cofnij” przywraca poprzednią wersję.
+- **Naprawy**: „znajdź błędy” – czyta dziennik HA, łączy objawy w sytuacje (np. padnięta integracja = wszystkie jej urządzenia niedostępne) i proponuje przeładowanie integracji (po „tak”).
+- **Strażnik**: co 30 min sam patrzy w logi i stan integracji; gdy coś się powtarza albo padło, raz dziennie daje znać na telefon.
+- **„Co powinienem wiedzieć?”** i **„co się działo, jak mnie nie było?”**.
+- **Alarmy czujników** (dym, gaz, zalanie) przebijają ciszę nocną i powtarzają się co 15 min, dopóki trwają.
+- Jak włączyć ręce: w ustawieniach mózgu (Claude/Gemini/ChatGPT) zaznacz „👻 Domowy Duch – ręce” obok „Assist”.
 
 ## Nowości w 0.3.1
 - Godzina liczona w kodzie i mówiona dokładnie po polsku („dziewiętnasta czterdzieści trzy”), bez pomyłek typu „wpół do”.

@@ -49,7 +49,7 @@ class DomownikAgent(conversation.ConversationEntity):
         self._attr_device_info = {
             "identifiers": {(DOMAIN, entry.entry_id)},
             "name": entry.title,
-            "manufacturer": "Domownik AI",
+            "manufacturer": "Domowy Duch",
             "model": "Silnik osobowości",
         }
 
@@ -72,6 +72,8 @@ class DomownikAgent(conversation.ConversationEntity):
         if not person and dev_key:
             person = mem.setdefault("devices", {}).get(dev_key)
         text = user_input.text
+        engine.ostatni_tekst = text
+        engine.nr_wypowiedzi += 1
         note = ""
         teraz = dt_util.now()
 

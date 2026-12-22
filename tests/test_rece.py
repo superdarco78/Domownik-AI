@@ -1,0 +1,65 @@
+"""Ręce Domowego Ducha: plan → „tak” → zapis jak w edytorze → cofnij."""
+from homeassistant.helpers import llm
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from custom_components.domownik.const import DOMAIN
+from custom_components.domownik.rece import API_ID
+
+
+async def _call(api, name, args):
+    return await api.async_call_tool(llm.ToolInput(tool_name=name, tool_args=args))
+
+
+async def test_rece_automatyzacja(hass, tmp_path):
+    (tmp_path / 'configuration.yaml').write_text('automation: !include automations.yaml\n')
+    (tmp_path / 'automations.yaml').write_text('[]\n')
+    hass.config.config_dir = str(tmp_path)
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "conversation", {})
+    assert await async_setup_component(hass, "automation", {})
+    assert await async_setup_component(hass, "system_log", {})
+    hass.states.async_set("light.salon", "off", {"friendly_name": "Lampa salon"})
+    hass.states.async_set("binary_sensor.dym", "on", {"device_class": "smoke", "friendly_name": "Czujnik dymu"})
+    entry = MockConfigEntry(domain=DOMAIN, title="Domownik", data={"agent": "conversation.home_assistant", "name": "Duch"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    eng = hass.data[DOMAIN][entry.entry_id]
+    ctx = llm.LLMContext(platform="test", context=None, language="pl", assistant="conversation", device_id=None)
+    merged = await llm.async_get_api(hass, ["assist", API_ID], ctx)
+    assert any(t.name.endswith("duch_zapisz") for t in merged.tools)
+    api = await llm.async_get_api(hass, API_ID, ctx)
+    names = {t.name for t in api.tools}
+    assert {"duch_szukaj", "duch_zapisz", "duch_cofnij", "duch_logi", "duch_diagnoza", "duch_co_wiedziec"} <= names
+
+    found = await _call(api, "duch_szukaj", {"tekst": "salon"})
+    assert found["wyniki"][0]["entity_id"] == "light.salon"
+
+    cfg = {"alias": "💡 Lampa o 18", "triggers": [{"trigger": "time", "at": "18:00:00"}],
+           "actions": [{"action": "light.turn_on", "target": {"entity_id": "light.salon"}}]}
+    eng.ostatni_tekst = "zrób automatyzację, lampa w salonie o 18"
+    plan = await _call(api, "duch_zapisz", {"rodzaj": "automatyzacja", "konfiguracja": cfg})
+    assert "Dodam" in plan["plan"]
+    # bez „tak” nic nie zapisze
+    nie = await _call(api, "duch_zapisz", {"rodzaj": "automatyzacja", "konfiguracja": cfg, "id": plan["id"], "potwierdzone": True})
+    assert "blad" in nie
+    eng.ostatni_tekst = "tak, rób"
+    eng.nr_wypowiedzi += 1
+    ok = await _call(api, "duch_zapisz", {"rodzaj": "automatyzacja", "konfiguracja": cfg, "id": plan["id"], "potwierdzone": True})
+    assert ok["sukces"]
+    await hass.async_block_till_done()
+    st = hass.states.get("automation.lampa_o_18")
+    assert st is not None and st.attributes.get("id") == plan["id"]
+
+    back = await _call(api, "duch_cofnij", {})
+    assert back["sukces"]
+    await hass.async_block_till_done()
+    assert hass.states.get("automation.lampa_o_18") is None
+
+    zle = await _call(api, "duch_zapisz", {"rodzaj": "automatyzacja", "konfiguracja": {"alias": "x", "triggers": "zle"}})
+    assert "blad" in zle
+
+    wiedz = await _call(api, "duch_co_wiedziec", {})
+    assert any("ALARM" in w for w in wiedz["wazne"])
+    assert "wpisy" in await _call(api, "duch_logi", {})
+    assert await hass.config_entries.async_unload(entry.entry_id)

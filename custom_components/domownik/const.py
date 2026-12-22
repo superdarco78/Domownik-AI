@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "domownik"
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 
 CONF_AGENT = "agent"
 CONF_NAME = "name"
@@ -51,6 +51,7 @@ DEFAULTS = {
     CONF_AUTONOMY: AUTONOMY_ASK,
     CONF_QUIET_START: "22:30:00",
     CONF_QUIET_END: "07:00:00",
+    "straznik": True,
 }
 
 # Domeny, w których szukamy nawyków. Celowo mało: analiza ma być lekka.
