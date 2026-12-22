@@ -104,6 +104,8 @@ class Dusza:
         d, w = z.dane, {}
         if z.rodzaj == "deszcz" and d.get("otwarte_okna"):
             w = {"komfort": 0.6, "bezpieczenstwo": 0.5}
+        elif z.rodzaj == "okno_zimno":
+            w = {"oszczednosc": 0.6, "komfort": 0.4}
         elif z.rodzaj == "pusty_dom" and d.get("swiatla"):
             w = {"oszczednosc": 0.6}
         elif z.rodzaj == "zimno":
@@ -118,6 +120,18 @@ class Dusza:
             w = {"oszczednosc": 0.4, "bezpieczenstwo": 0.3}
         pil = max((CELE[k] * v for k, v in w.items()), default=0)
         return pil, w
+
+    def nowy_dzien(self, budzet: float = 6.0):
+        self.budzet = budzet
+
+    def stan(self) -> dict:
+        return {"zaufanie": self.zaufanie, "humor": self.nastroj.humor, "energia": self.nastroj.energia}
+
+    def wczytaj(self, d: dict | None):
+        if d:
+            self.zaufanie.update(d.get("zaufanie", {}))
+            self.nastroj.humor = d.get("humor", self.nastroj.humor)
+            self.nastroj.energia = d.get("energia", self.nastroj.energia)
 
     def _w_ciszy(self, g):
         a, b = self.cisza

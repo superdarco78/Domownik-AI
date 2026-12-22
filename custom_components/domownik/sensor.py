@@ -75,4 +75,6 @@ class MemorySensor(_Base):
             "fakty": [f"({f['who']}) {f['text']}" for f in d["facts"][-30:]],
             "ostatnie_dni": d["days"][-5:],
             "nastroj": d.get("self", {}).get("mood", ""),
+            "mysli_silnika": d.get("mysli", [])[-10:],
+            "zaufanie": d.get("dusza", {}).get("zaufanie", {}),
         }

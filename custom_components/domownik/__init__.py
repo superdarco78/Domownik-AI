@@ -39,12 +39,18 @@ from .const import (
 )
 from .memory import Memory
 from .persona import build_task_prompt
-from .proactive import find_situations, in_quiet_hours
+from .dusza import Dusza
+from .proactive import anyone_home, find_events, in_quiet_hours, someone_busy
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR]
 CONF_AI_TASK = "ai_task_entity"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+def _hour(t: str) -> float:
+    p = dt_util.parse_time(t)
+    return p.hour + p.minute / 60 if p else 0.0
 
 
 class Engine:
@@ -54,6 +60,8 @@ class Engine:
         self.hass = hass
         self.entry = entry
         self.memory = Memory(hass, entry.entry_id)
+        self.dusza = Dusza()
+        self._dzien = None
         self._unsubs: list = []
 
     @property
@@ -63,6 +71,7 @@ class Engine:
     # ---------- start / stop ----------
     async def async_start(self) -> None:
         await self.memory.async_load()
+        self.dusza.wczytaj(self.memory.data.get("dusza"))
         self._unsubs.append(
             async_track_time_change(self.hass, self._nightly, hour=3, minute=10, second=0)
         )
@@ -117,18 +126,43 @@ class Engine:
 
     # ---------- sam z siebie ----------
     async def _look_around(self, _now=None) -> None:
+        """Silnik Dusza: każde zdarzenie ocenia i sam decyduje – milczy, robi, mówi czy pyta."""
         o = self.options
         if not o.get("proactive"):
             return
-        quiet = in_quiet_hours(o["quiet_start"], o["quiet_end"])
-        for key, facts, urgent in find_situations(self.hass):
-            if quiet and not urgent:
-                continue
+        a, b = o["quiet_start"], o["quiet_end"]
+        self.dusza.cisza = (_hour(a), _hour(b))
+        today = dt_util.now().date()
+        if self._dzien != today:
+            self._dzien = today
+            self.dusza.nowy_dzien()
+        home, busy = anyone_home(self.hass), someone_busy(self.hass)
+        for key, zdarzenie, encje in find_events(self.hass):
             if not self.memory.cooldown_ok(key, PROACTIVE_COOLDOWN_H):
                 continue
-            msg = await self.say(facts, facts)
-            await self.deliver(msg, tag=key.replace(":", "_").replace(".", "_"))
-            break  # najwyżej jedna zaczepka na raz
+            zam = self.dusza.przezyj(zdarzenie, ktos_w_domu=home, ktos_zajety=busy)
+            self._log(key, zam)
+            if zam.tryb in ("zrob", "zrob_i_powiedz") and encje:
+                await self.hass.services.async_call("light", "turn_off", {"entity_id": encje}, blocking=True)
+            if zam.tryb in ("milcz", "zrob"):
+                continue
+            facts = (
+                f"DECYZJA SILNIKA: {zam.tryb} ({zam.powod}). TON: {zam.ton}.\n"
+                "FAKTY: " + "; ".join(zam.tresc)
+                + ("\nZROBIONE: " + ", ".join(zam.akcje) if zam.tryb == "zrob_i_powiedz" else "")
+                + ("\nZaproponuj i zapytaj o zgodę, nic nie rób." if zam.tryb in ("zaproponuj", "zapytaj", "powiadom_telefon") else "")
+            )
+            msg = await self.say(facts, "; ".join(zam.tresc))
+            await self.deliver(msg, tag=key.replace(":", "_").replace(".", "_"), speak=home)
+            break  # najwyżej jedna wypowiedź na raz
+        self.memory.data["dusza"] = self.dusza.stan()
+
+    def _log(self, key: str, zam) -> None:
+        log = self.memory.data.setdefault("mysli", [])
+        log.append({"kiedy": dt_util.now().strftime("%d.%m %H:%M"), "co": key, "decyzja": zam.tryb,
+                    "pilnosc": round(zam.pilnosc, 2), "dlaczego": zam.powod, "ton": zam.ton})
+        del log[:-20]
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
 
     # ---------- noc: nauka ----------
     async def _nightly(self, _now=None) -> None:

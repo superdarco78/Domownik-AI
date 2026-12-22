@@ -117,6 +117,8 @@ def _collect(hass: HomeAssistant, entity_ids: list[str]) -> dict[str, list[tuple
 
 
 async def async_analyze(hass: HomeAssistant) -> list[dict]:
+    if "recorder" not in hass.config.components:
+        return []
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
 
     entity_ids = [

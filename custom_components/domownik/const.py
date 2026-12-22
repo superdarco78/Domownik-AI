@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "domownik"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 CONF_AGENT = "agent"
 CONF_NAME = "name"

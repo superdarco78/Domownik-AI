@@ -78,3 +78,42 @@ def in_quiet_hours(start: str, end: str) -> bool:
     if not s or not e:
         return False
     return (now >= s or now < e) if s > e else (s <= now < e)
+
+
+def find_events(hass: HomeAssistant):
+    """Zdarzenia dla silnika Dusza: (klucz, Zdarzenie, encje_do_akcji)."""
+    from .dusza import Zdarzenie  # noqa: PLC0415
+
+    now = dt_util.now()
+    g = now.hour + now.minute / 60
+    out = []
+    weather = next(iter(hass.states.async_all("weather")), None)
+    raining = bool(weather and weather.state in RAINY)
+    temp = _outdoor_temp(hass)
+    utc = dt_util.utcnow()
+    for s in hass.states.async_all("binary_sensor"):
+        if s.state != STATE_ON or s.attributes.get("device_class") not in OPENINGS:
+            continue
+        minutes = int((utc - s.last_changed).total_seconds() // 60)
+        if raining and minutes >= 3:
+            out.append((f"deszcz:{s.entity_id}", Zdarzenie(g, "deszcz", {"otwarte_okna": f"{_name(s)} od {minutes} min", "pogoda": weather.state}), []))
+        elif temp is not None and temp < 10 and minutes >= 30:
+            out.append((f"zimno:{s.entity_id}", Zdarzenie(g, "okno_zimno", {"otwarte": f"{_name(s)} od {minutes} min", "na_dworze": f"{temp:.0f} stopni"}), []))
+    people = hass.states.async_all("person")
+    if people and all(p.state != "home" for p in people):
+        empty = max(p.last_changed for p in people)
+        mins = int((utc - empty).total_seconds() // 60)
+        lights = [s for s in hass.states.async_all("light") if s.state == STATE_ON]
+        if mins >= 15 and lights:
+            names = ", ".join(_name(s) for s in lights[:6])
+            out.append(("pusto:swiatla", Zdarzenie(g, "pusty_dom", {"swiatla": names, "nikogo_od_min": mins, "mozna": f"swiatlo:zgaś {names}"}), [s.entity_id for s in lights]))
+    return out
+
+
+def anyone_home(hass: HomeAssistant) -> bool:
+    people = hass.states.async_all("person")
+    return any(p.state == "home" for p in people) if people else True
+
+
+def someone_busy(hass: HomeAssistant) -> bool:
+    return any(s.state == "playing" and s.attributes.get("device_class") == "tv" or (s.state == "playing" and "tv" in s.entity_id) for s in hass.states.async_all("media_player"))

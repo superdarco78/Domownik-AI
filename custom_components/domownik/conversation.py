@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+
 import re
 from typing import Literal
 
@@ -12,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_AGENT, DOMAIN
+from .const import CONF_AGENT, DOMAIN, SIGNAL_UPDATED
 from .context import house_snapshot, person_for_user
 from .persona import build_prompt
 
@@ -69,6 +71,8 @@ class DomownikAgent(conversation.ConversationEntity):
             n = engine.memory.forget(m["fact"])
             note = f"\nWŁAŚNIE USUNĄŁEŚ Z PAMIĘCI {n} wpis(ów) o: „{m['fact']}”. Potwierdź krótko."
 
+        if note:
+            async_dispatcher_send(self.hass, SIGNAL_UPDATED)
         memory_text, history_text = engine.memory.recall(person, text)
         prompt = build_prompt(
             name=opts["name"],
