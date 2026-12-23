@@ -20,6 +20,14 @@ micro_wake_word:
       id: okej_echo
 
 globals:
+  - id: stoper_start
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: stoper_dziala
+    type: bool
+    restore_value: false
+    initial_value: "false"
   - id: budzik_aktywny
     type: bool
     restore_value: false
@@ -54,6 +62,16 @@ globals:
     initial_value: "0"
 
 number:
+  - platform: template
+    id: minutnik_min
+    name: "⏲️ Minutnik – minuty"
+    icon: mdi:timer-outline
+    min_value: 1
+    max_value: 180
+    step: 1
+    initial_value: 10
+    restore_value: true
+    optimistic: true
   - platform: template
     id: drzemka_min
     name: "⏰ Drzemka (minuty)"
@@ -172,6 +190,21 @@ light:
             }
 
 sensor:
+  - platform: template
+    name: "⏱️ Stoper"
+    icon: mdi:timer-sand
+    unit_of_measurement: s
+    accuracy_decimals: 0
+    update_interval: 1s
+    lambda: |-
+      static float ost = 0;
+      if (id(stoper_dziala)) ost = (millis() - id(stoper_start)) / 1000.0f;
+      else if (id(stoper_start) == 0) ost = 0;
+      return ost;
+  - platform: uptime
+    name: "⏳ Czas pracy od włączenia"
+    entity_category: diagnostic
+    update_interval: 300s
   - platform: wifi_signal
     name: "📶 Siła Wi‑Fi"
     entity_category: diagnostic
@@ -312,6 +345,29 @@ select:
 
 button:
   - platform: template
+    name: "⏲️ Start minutnika"
+    icon: mdi:timer-play-outline
+    on_press:
+      - script.execute: minutnik_graj
+  - platform: template
+    name: "⏲️ Zatrzymaj minutnik"
+    icon: mdi:timer-off-outline
+    on_press:
+      - script.stop: minutnik_graj
+      - switch.turn_off: timer_ringing
+  - platform: template
+    name: "⏱️ Stoper start / stop"
+    icon: mdi:timer-sand
+    on_press:
+      - lambda: |-
+          if (id(stoper_dziala)) { id(stoper_dziala) = false; }
+          else { id(stoper_start) = millis(); id(stoper_dziala) = true; }
+  - platform: template
+    name: "⏱️ Stoper zeruj"
+    icon: mdi:timer-refresh-outline
+    on_press:
+      - lambda: id(stoper_dziala) = false; id(stoper_start) = 0;
+  - platform: template
     id: budzik_stop
     name: "⏰ Wyłącz budzik teraz"
     icon: mdi:alarm-off
@@ -369,6 +425,11 @@ time:
               }
 
 script:
+  - id: minutnik_graj
+    mode: restart
+    then:
+      - delay: !lambda return (uint32_t) id(minutnik_min).state * 60000;
+      - switch.turn_on: timer_ringing
   - id: budzik_dzwon
     mode: restart
     then:
@@ -465,3 +526,9 @@ binary_sensor:
     id: polaczenie_ha
     name: "🔌 Połączenie z HA"
     entity_category: diagnostic
+
+# Strona urządzenia w przeglądarce: http://192.168.50.30 (działa też bez HA)
+web_server:
+  port: 80
+  version: 3
+  local: true
