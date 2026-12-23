@@ -7,7 +7,7 @@
   "trained_languages": [
     "pl"
   ],
-  "version": 1,
+  "version": 2,
   "micro": {
     "probability_cutoff": 0.97,
     "feature_step_size": 10,
