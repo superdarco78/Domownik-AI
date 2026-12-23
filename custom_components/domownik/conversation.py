@@ -133,7 +133,7 @@ _SLUCH = (
 
 _DOPYTUJE = re.compile(
     r"(urwa[lł]o ci si[eę]|nie (kumam|[lł]api[eę]|zrozumia[lł]em|dos[lł]ysza[lł]em|rozumiem)|co masz na my[sś]li|"
-    r"mo[zż]esz (to )?powt[oó]rzy|powt[oó]rz|doprecyzuj|o co (ci )?chodzi|co (dok[lł]adnie )?mam zrobi[cć]|"
+    r"mo[zż]esz (to )?powt[oó]rzy|powt[oó]rz|doprecyzuj|nie wynika jednoznacznie|o co (ci )?chodzi|co (dok[lł]adnie )?mam zrobi[cć]|"
     r"po polsku albo|nie s[lł]ysza[lł]em)",
     re.I,
 )
