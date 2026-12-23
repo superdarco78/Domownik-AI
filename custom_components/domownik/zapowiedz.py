@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
 
-# Domyślnie tyle czeka akcja: mniej więcej tyle, ile głos potrzebuje na pierwszy dźwięk.
+# Zapas: gdy głośnik nie da znaku, że mówi, akcja i tak rusza najpóźniej po tylu sekundach (+3 s).
 OPOZNIENIE_S = 1.8
 
 _AKCJE = {
@@ -108,11 +108,42 @@ async def rozpoznaj(hass: HomeAssistant, user_input) -> bool:
     return getattr(getattr(wynik, "intent", None), "name", "") in _AKCJE
 
 
+# Od chwili, gdy głośnik zaczyna „odpowiadać”, do pierwszego słyszalnego dźwięku mija ułamek sekundy.
+DO_DZWIEKU_S = 0.35
+
+
+async def _na_start_glosu(hass: HomeAssistant, satelita: str | None, zapas: float) -> None:
+    """Czeka, aż głośnik zacznie mówić (stan „responding”), żeby akcja trafiła w środek zdania.
+    Telefon (bez głośnika) – od razu. Gdy głośnik nie da znaku, po czasie zapasowym."""
+    if not satelita or hass.states.get(satelita) is None:
+        return
+    if hass.states.get(satelita).state == "responding":
+        await asyncio.sleep(DO_DZWIEKU_S)
+        return
+    from homeassistant.helpers.event import async_track_state_change_event  # noqa: PLC0415
+
+    mowi = asyncio.Event()
+
+    def _zmiana(ev) -> None:
+        nowy = ev.data.get("new_state")
+        if nowy is not None and nowy.state == "responding":
+            mowi.set()
+
+    stop = async_track_state_change_event(hass, [satelita], _zmiana)
+    try:
+        await asyncio.wait_for(mowi.wait(), timeout=max(zapas, 1.0) + 3.0)
+        await asyncio.sleep(DO_DZWIEKU_S)
+    except TimeoutError:
+        pass
+    finally:
+        stop()
+
+
 def wykonaj_w_tle(hass: HomeAssistant, user_input, opoznienie: float = OPOZNIENIE_S) -> None:
     """Puszcza wykonanie przez Assist po chwili, równo z głosem."""
 
     async def _rob() -> None:
-        await asyncio.sleep(max(0.0, opoznienie))
+        await _na_start_glosu(hass, user_input.satellite_id, opoznienie)
         try:
             wynik = await conversation.async_converse(
                 hass,
