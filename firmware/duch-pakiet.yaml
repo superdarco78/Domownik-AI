@@ -25,6 +25,18 @@ micro_wake_word:
       probability_cutoff: 0.85
 
 globals:
+  - id: pomodoro_faza
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: pomodoro_koniec
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: wynik_zabawy
+    type: std::string
+    restore_value: false
+    initial_value: '"–"'
   - id: stoper_start
     type: uint32_t
     restore_value: false
@@ -67,6 +79,51 @@ globals:
     initial_value: "0"
 
 number:
+  - platform: template
+    id: lampka_jasnosc
+    name: "🕯️ Lampka nocna – jasność"
+    icon: mdi:brightness-6
+    entity_category: config
+    unit_of_measurement: "%"
+    min_value: 5
+    max_value: 100
+    step: 5
+    initial_value: 20
+    restore_value: true
+    optimistic: true
+  - platform: template
+    id: lampka_minut
+    name: "🕯️ Lampka nocna – wyłącz po (min, 0 = nie)"
+    icon: mdi:timer-outline
+    entity_category: config
+    min_value: 0
+    max_value: 240
+    step: 5
+    initial_value: 30
+    restore_value: true
+    optimistic: true
+  - platform: template
+    id: pomodoro_praca
+    name: "🍅 Pomodoro – praca (min)"
+    icon: mdi:briefcase-clock
+    entity_category: config
+    min_value: 5
+    max_value: 90
+    step: 5
+    initial_value: 25
+    restore_value: true
+    optimistic: true
+  - platform: template
+    id: pomodoro_przerwa
+    name: "🍅 Pomodoro – przerwa (min)"
+    icon: mdi:coffee
+    entity_category: config
+    min_value: 1
+    max_value: 30
+    step: 1
+    initial_value: 5
+    restore_value: true
+    optimistic: true
   - platform: template
     id: minutnik_min
     name: "⏲️ Minutnik – minuty"
@@ -136,6 +193,31 @@ number:
       - lambda: id(duch_poziom_v) = x;
 
 switch:
+  - platform: template
+    id: lampka_nocna
+    name: "🕯️ Lampka nocna (pierścień, ciepłe światło)"
+    icon: mdi:lamp
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    turn_on_action:
+      - light.turn_on:
+          id: led_ring
+          brightness: !lambda return id(lampka_jasnosc).state / 100.0f;
+          red: 100%
+          green: 55%
+          blue: 15%
+          effect: "None"
+      - script.execute: lampka_licznik
+    turn_off_action:
+      - script.stop: lampka_licznik
+      - light.turn_off: led_ring
+  - platform: template
+    id: nocny_restart
+    name: "🔁 Nocny restart o 4:00 (samonaprawa)"
+    icon: mdi:restart
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
   - platform: template
     id: slowo_okej_duchu
     name: "👂 Słowo: Okej Duchu"
@@ -335,6 +417,31 @@ datetime:
 
 select:
   - platform: template
+    id: dzwiek_budzenia
+    name: "🔔 Dźwięk po słowie budzenia – rodzaj"
+    icon: mdi:bell-ring
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options: ["Oryginalny", "Duszek", "Dzwoneczek", "Krótki ton", "Klik", "Brak"]
+    initial_option: "Oryginalny"
+  - id: !extend wake_word_sensitivity
+    initial_option: "Średnio czuły"
+    options: ["Mało czuły (mniej pomyłek)", "Średnio czuły", "Bardzo czuły"]
+    on_value:
+      lambda: |-
+        // fabryczne słowa + słowa Ducha (progi 0–255)
+        if (x.rfind("Mało", 0) == 0) {
+          id(okay_nabu).set_probability_cutoff(217); id(hey_jarvis).set_probability_cutoff(247); id(hey_mycroft).set_probability_cutoff(253);
+          id(okej_duchu).set_probability_cutoff(253); id(okej_echo).set_probability_cutoff(235);
+        } else if (x.rfind("Bardzo", 0) == 0) {
+          id(okay_nabu).set_probability_cutoff(143); id(hey_jarvis).set_probability_cutoff(212); id(hey_mycroft).set_probability_cutoff(237);
+          id(okej_duchu).set_probability_cutoff(240); id(okej_echo).set_probability_cutoff(191);
+        } else {
+          id(okay_nabu).set_probability_cutoff(176); id(hey_jarvis).set_probability_cutoff(235); id(hey_mycroft).set_probability_cutoff(242);
+          id(okej_duchu).set_probability_cutoff(247); id(okej_echo).set_probability_cutoff(217);
+        }
+  - platform: template
     id: budzik_dni
     name: "⏰ Budzik – dni"
     icon: mdi:calendar-week
@@ -349,7 +456,7 @@ select:
     entity_category: config
     optimistic: true
     restore_value: true
-    options: ["Brązowy (głęboki)", "Różowy (miękki)", "Deszcz"]
+    options: ["Brązowy (głęboki)", "Różowy (miękki)", "Deszcz", "Morze", "Wiatrak"]
     initial_option: "Brązowy (głęboki)"
   - platform: template
     id: gest_2x
@@ -371,6 +478,44 @@ select:
     initial_option: "Duch (wg sytuacji)"
 
 button:
+  - platform: template
+    name: "🍅 Pomodoro – start"
+    icon: mdi:play-circle
+    on_press:
+      - lambda: id(pomodoro_faza) = 0;
+      - script.execute: pomodoro
+  - platform: template
+    name: "🍅 Pomodoro – stop"
+    icon: mdi:stop-circle
+    on_press:
+      - script.stop: pomodoro
+      - lambda: id(pomodoro_faza) = 0;
+  - platform: template
+    name: "🎲 Rzuć kostką (wynik na pierścieniu)"
+    icon: mdi:dice-multiple
+    on_press:
+      - lambda: |-
+          int n = 1 + (esp_random() % 6);
+          id(wynik_zabawy) = "Kostka: " + std::to_string(n);
+          id(duch_poziom_v) = n * 100.0f / 6.0f;
+      - script.execute:
+          id: pokaz_na_pierscieniu
+          r: 0.6
+          g: 0.3
+          b: 1.0
+  - platform: template
+    name: "🪙 Orzeł czy reszka"
+    icon: mdi:circle-multiple
+    on_press:
+      - lambda: |-
+          bool orzel = esp_random() % 2;
+          id(wynik_zabawy) = orzel ? "Orzeł (złoty)" : "Reszka (niebieski)";
+          id(duch_poziom_v) = 100.0f;
+      - script.execute:
+          id: pokaz_na_pierscieniu
+          r: !lambda 'return id(wynik_zabawy).rfind("Orzeł", 0) == 0 ? 1.0f : 0.1f;'
+          g: !lambda 'return id(wynik_zabawy).rfind("Orzeł", 0) == 0 ? 0.75f : 0.4f;'
+          b: !lambda 'return id(wynik_zabawy).rfind("Orzeł", 0) == 0 ? 0.0f : 1.0f;'
   - platform: template
     name: "⏲️ Start minutnika"
     icon: mdi:timer-play-outline
@@ -409,6 +554,21 @@ button:
 
 text_sensor:
   - platform: template
+    name: "🍅 Pomodoro – stan"
+    icon: mdi:timer-cog
+    update_interval: 5s
+    lambda: |-
+      if (id(pomodoro_faza) == 0) return {"wyłączone"};
+      int zost = (int) (((int32_t) (id(pomodoro_koniec) - millis())) / 60000) + 1;
+      if (zost < 0) zost = 0;
+      std::string f = id(pomodoro_faza) % 2 == 1 ? "praca" : "przerwa";
+      return {f + " " + std::to_string((id(pomodoro_faza) + 1) / 2) + "/4, zostało " + std::to_string(zost) + " min"};
+  - platform: template
+    name: "🎲 Wynik zabawy"
+    icon: mdi:dice-5
+    update_interval: 2s
+    lambda: return {id(wynik_zabawy)};
+  - platform: template
     id: budzik_nastepny
     name: "⏰ Następny budzik"
     icon: mdi:alarm-check
@@ -428,6 +588,8 @@ time:
           - lambda: |-
               auto t = id(czas).now();
               if (!t.is_valid()) return;
+              // samonaprawa: nocny restart (nie częściej niż raz – po starcie czeka 10 min)
+              if (id(nocny_restart).state && t.hour == 4 && t.minute == 0 && millis() > 600000) App.safe_reboot();
               // budzik
               if (id(budzik_wlaczony).state && t.hour == id(budzik_godzina).hour && t.minute == id(budzik_godzina).minute) {
                 std::string d = id(budzik_dni).current_option();
@@ -452,6 +614,77 @@ time:
               }
 
 script:
+  # Dźwięk po słowie budzenia do wyboru (reszta dźwięków bez zmian).
+  - id: !extend play_sound
+    then:
+      - if:
+          condition:
+            lambda: return priority;
+          then:
+            - media_player.stop:
+                id: external_media_player
+                announcement: true
+      - lambda: |-
+          std::string f = sound_file;
+          if (f == "wake_word_triggered_sound") {
+            std::string o = id(dzwiek_budzenia).current_option();
+            if (o == "Brak") return;
+            if (o == "Duszek") f = "budzenie_duszek";
+            else if (o == "Dzwoneczek") f = "budzenie_dzwoneczek";
+            else if (o == "Krótki ton") f = "budzenie_ton";
+            else if (o == "Klik") f = "budzenie_klik";
+          }
+          if ((id(external_media_player).state != media_player::MediaPlayerState::MEDIA_PLAYER_STATE_ANNOUNCING) || priority) {
+            id(external_media_player)->make_call().set_media_url("audio-file://" + f).set_announcement(true).perform();
+          }
+  - id: lampka_licznik
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(lampka_minut).state > 0;
+          then:
+            - delay: !lambda return (uint32_t) id(lampka_minut).state * 60000;
+            - switch.turn_off: lampka_nocna
+  - id: pokaz_na_pierscieniu
+    mode: restart
+    parameters:
+      r: float
+      g: float
+      b: float
+    then:
+      - light.turn_on:
+          id: led_ring
+          brightness: 70%
+          red: !lambda return r;
+          green: !lambda return g;
+          blue: !lambda return b;
+          effect: "Wskaźnik Ducha"
+      - delay: 5s
+      - light.turn_off: led_ring
+  - id: pomodoro
+    mode: restart
+    then:
+      - repeat:
+          count: 4
+          then:
+            - lambda: |-
+                id(pomodoro_faza) = id(pomodoro_faza) + 1;
+                id(pomodoro_koniec) = millis() + (uint32_t) id(pomodoro_praca).state * 60000;
+            - delay: !lambda return (uint32_t) id(pomodoro_praca).state * 60000;
+            - script.execute:
+                id: play_sound
+                priority: true
+                sound_file: "timer_finished_sound"
+            - lambda: |-
+                id(pomodoro_faza) = id(pomodoro_faza) + 1;
+                id(pomodoro_koniec) = millis() + (uint32_t) id(pomodoro_przerwa).state * 60000;
+            - delay: !lambda return (uint32_t) id(pomodoro_przerwa).state * 60000;
+            - script.execute:
+                id: play_sound
+                priority: true
+                sound_file: "center_button_double_press_sound"
+      - lambda: id(pomodoro_faza) = 0;
   - id: minutnik_graj
     mode: restart
     then:
@@ -485,7 +718,8 @@ script:
       - script.execute: enable_repeat_one
       - lambda: |-
           std::string r = id(szum_rodzaj).current_option();
-          std::string f = r.rfind("Różowy", 0) == 0 ? "szum_rozowy" : (r == "Deszcz" ? "szum_deszcz" : "szum_brazowy");
+          std::string f = r.rfind("Różowy", 0) == 0 ? "szum_rozowy" : (r == "Deszcz" ? "szum_deszcz" :
+                          (r == "Morze" ? "szum_morze" : (r == "Wiatrak" ? "szum_wiatrak" : "szum_brazowy")));
           id(external_media_player).make_call().set_media_url("audio-file://" + f).set_announcement(true).perform();
       - if:
           condition:
@@ -513,6 +747,18 @@ audio_file:
     file: ${duch_url}/firmware/dzwieki/szum_rozowy.flac
   - id: szum_deszcz
     file: ${duch_url}/firmware/dzwieki/szum_deszcz.flac
+  - id: szum_morze
+    file: ${duch_url}/firmware/dzwieki/szum_morze.flac
+  - id: szum_wiatrak
+    file: ${duch_url}/firmware/dzwieki/szum_wiatrak.flac
+  - id: budzenie_duszek
+    file: ${duch_url}/firmware/dzwieki/budzenie_duszek.flac
+  - id: budzenie_dzwoneczek
+    file: ${duch_url}/firmware/dzwieki/budzenie_dzwoneczek.flac
+  - id: budzenie_ton
+    file: ${duch_url}/firmware/dzwieki/budzenie_ton.flac
+  - id: budzenie_klik
+    file: ${duch_url}/firmware/dzwieki/budzenie_klik.flac
 
 binary_sensor:
   # Przytrzymanie przycisku przy dzwoniącym budziku = wyłącz (bez drzemki).
