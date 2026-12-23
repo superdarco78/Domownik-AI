@@ -336,6 +336,60 @@ _NIEZROZUMIAL = re.compile(
 )
 
 
+_FORMULKA = re.compile(
+    r"^\s*(jasne|oczywiście|oczywiscie|pewnie|pewna sprawa|dobra|okej|ok|super|świetnie|swietnie|spoko|"
+    r"no jasne|się robi|sie robi|już się robi|gotowe|zrobione|rozumiem|hmm|no)\s*[!,.…]+\s*", re.I)
+
+
+def bez_powtorek(hass, tekst: str) -> str:
+    """Strażnik powtórek: to samo otwarcie („Jasne!”) co w jednej z 6 ostatnich odpowiedzi – wycina je.
+    Ludzie nie zaczynają każdego zdania tak samo."""
+    ost = hass.data.setdefault(f"{DOMAIN}_otwarcia", [])
+    m = _FORMULKA.match(tekst or "")
+    if not m:
+        ost.append("")
+        del ost[:-6]
+        return tekst
+    otw = m.group(1).lower()
+    reszta = tekst[m.end():]
+    if otw in ost and len(reszta.split()) >= 2:
+        ost.append("")
+        del ost[:-6]
+        return reszta[:1].upper() + reszta[1:]
+    ost.append(otw)
+    del ost[:-6]
+    return tekst
+
+
+_CZASOWNIK = {
+    "turn_on": "włączone", "turn_off": "wyłączone", "toggle": "przełączone", "open_cover": "otwarte",
+    "close_cover": "zamknięte", "set_cover_position": "ustawione", "set_temperature": "temperatura ustawiona",
+    "volume_set": "głośność", "volume_up": "głośniej", "volume_down": "ciszej", "media_pause": "pauza",
+    "media_play": "gra", "play_media": "gra", "select_option": "wybrane", "set_value": "ustawione",
+    "press": "naciśnięte", "trigger": "uruchomione", "announce": "ogłoszone", "speak": "powiedziane",
+    "add_item": "dopisane", "create": "zapisane",
+}
+
+
+def co_zrobione(hass, wpisy: list[dict]) -> str:
+    """„✓ włączone: Lampa w kuchni · ✓ zamknięte: Rolety salon” – z prawdziwych wywołań usług tej tury."""
+    grupy: dict[str, list[str]] = {}
+    for w in wpisy[-8:]:
+        domena, _, usl = str(w.get("usluga", "")).partition(".")
+        if domena in ("persistent_notification", "notify", "logbook", "system_log", "tts", "conversation"):
+            continue
+        nazwy = []
+        for eid in re.findall(r"[a-z_]+\.[a-z0-9_]+", str(w.get("encja", ""))):
+            st = hass.states.get(eid)
+            nazwy.append(st.name if st else eid)
+        kl = _CZASOWNIK.get(usl, usl.replace("_", " "))
+        grupy.setdefault(kl, [])
+        for n in nazwy or [domena]:
+            if n not in grupy[kl]:
+                grupy[kl].append(n)
+    return " · ".join(f"✓ {k}: {', '.join(v[:4])}" for k, v in grupy.items())[:300]
+
+
 def dziennik_polecen(hass, wpis: dict) -> None:
     """Dziennik każdego polecenia: co powiedział, którą drogą poszło, ile trwało i czy się udało."""
     try:
@@ -486,13 +540,20 @@ class DomownikAgent(conversation.ConversationEntity):
                 await nabu.glosnosc_do_mowy(self.hass, user_input.satellite_id)
                 self.hass.async_create_task(nabu.odpowiedz_na_glosniku(self.hass, user_input.satellite_id, mowa))
                 return result
-            if not mowa or not self._engine.options.get("nabu_pierscien", True):
+            if not mowa:
                 return result
             from . import nabu  # noqa: PLC0415
 
-            wpisy = (self.hass.data.get(f"{DOMAIN}_tura_uslugi") or [])
-            wpisy = wpisy[przed:] if len(wpisy) >= przed else wpisy
-            wpisy = [w for w in wpisy if w["usluga"].split(".")[0] in nabu.KOLOR]
+            wszystkie = (self.hass.data.get(f"{DOMAIN}_tura_uslugi") or [])
+            wszystkie = wszystkie[przed:] if len(wszystkie) >= przed else wszystkie
+            if wszystkie and self._engine.options.get("lista_zrobionego", True):
+                # telefon: widoczna linijka, co naprawdę zrobił (głos jej nie czyta)
+                if linia := co_zrobione(self.hass, wszystkie):
+                    mowa = mowa.rstrip() + "\n" + linia
+                    result.response.async_set_speech(mowa)
+            if not self._engine.options.get("nabu_pierscien", True):
+                return result
+            wpisy = [w for w in wszystkie if w["usluga"].split(".")[0] in nabu.KOLOR]
             if not wpisy:
                 return result
             import asyncio  # noqa: PLC0415
@@ -1082,6 +1143,10 @@ class DomownikAgent(conversation.ConversationEntity):
         except Exception:  # noqa: BLE001
             pass
         czysta = _na_mowe(_tylko_koniec(answer), text)
+        try:
+            czysta = bez_powtorek(self.hass, czysta)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Duch: strażnik powtórek", exc_info=True)
         if czysta != answer:
             result.response.async_set_speech(czysta)
             answer = czysta

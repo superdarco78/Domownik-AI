@@ -70,6 +70,14 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.10.0": [
+        "🙋 Duch sam zagaduje – z wyczuciem: po powrocie do domu, w spokojny wieczór; nigdy w nocy ani przy filmie",
+        "💬 Odpisz z powiadomienia: rozmowa z Duchem przez telefon poza domem, bez otwierania aplikacji",
+        "📈 Uczy się, kiedy zagadywać: odpowiadasz = częściej o tej porze, cisza albo „nie teraz” = rzadziej",
+        "🗣️ Rozmowa w obie strony: nawiązuje do wcześniejszych spraw, dorzuca coś od siebie, pyta – nie po każdym zdaniu",
+        "✓ W telefonie pod odpowiedzią linijka, co naprawdę zrobił (głos jej nie czyta)",
+        "🔁 Strażnik powtórek: nie zaczyna każdej odpowiedzi tym samym „Jasne!”",
+    ],
     "0.9.9": [
         "🌧️ Zaraz deszcz, a okno otwarte – Duch ostrzega z wyprzedzeniem (prognoza co 15 minut, tylko przy otwartym oknie)",
         "🧺 Pranie czeka w bębnie – przypomina, aż ktoś otworzy pralkę (nie w nocy)",

@@ -169,7 +169,7 @@ KOLOR = {"light": (255, 190, 70), "climate": (255, 70, 40), "media_player": (60,
 
 
 IKONA = {"light": "💡", "climate": "🔥", "media_player": "🔊", "cover": "🪟", "fan": "🌀", "humidifier": "💧"}
-PASEK_ZNAKI = "▰▱"
+PASEK_ZNAKI = "▰▱✓"
 
 
 def pasek(domena: str, poziom: int) -> str:

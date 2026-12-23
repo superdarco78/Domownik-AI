@@ -108,6 +108,8 @@ OPCJE = (
     ("dom_pranie", "🧺 Przypomina o praniu w bębnie", "mdi:washing-machine-alert"),
     ("dom_ups", "⚡ Mówi, gdy padnie prąd (UPS)", "mdi:power-plug-battery"),
     ("dom_baterie", "🔋 Tygodniowy przegląd baterii", "mdi:battery-alert-variant"),
+    ("zagaduje", "🙋 Sam zagaduje (z wyczuciem, uczy się z reakcji)", "mdi:chat-processing"),
+    ("lista_zrobionego", "✓ W telefonie linijka, co zrobił", "mdi:format-list-checks"),
     ("odkrywca", "💡 Szuka w nocy pomysłów i rozwiązań w internecie", "mdi:lightbulb-on"),
 )
 

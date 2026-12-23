@@ -636,10 +636,10 @@ def async_register(hass: HomeAssistant) -> None:
     if hass.data.get(f"{DOMAIN}_rece"):
         return
 
-    from . import dom, kronika, muzyka, nabu, nauka, polszczyzna, rzeczy, straz, uczenie  # noqa: PLC0415
+    from . import dom, kronika, muzyka, nabu, nauka, polszczyzna, rzeczy, straz, uczenie, zagadaj  # noqa: PLC0415
 
     for _n in (*nauka.NARZEDZIA, *rzeczy.NARZEDZIA, *muzyka.NARZEDZIA, *straz.NARZEDZIA, *nabu.NARZEDZIA, *kronika.NARZEDZIA,
-               *polszczyzna.NARZEDZIA, *dom.NARZEDZIA, *uczenie.NARZEDZIA, CoZrobilem, Internet):
+               *polszczyzna.NARZEDZIA, *dom.NARZEDZIA, *uczenie.NARZEDZIA, *zagadaj.NARZEDZIA, CoZrobilem, Internet):
         _oslon(_n)
 
     class Rece(llm.API):
@@ -659,7 +659,7 @@ def async_register(hass: HomeAssistant) -> None:
                        CoWiedziec(), EkranTv(), CoZrobilem(), *(n() for n in nauka.NARZEDZIA),
                        *(n() for n in rzeczy.NARZEDZIA), *(n() for n in muzyka.NARZEDZIA),
                        *(n() for n in straz.NARZEDZIA), *(n() for n in nabu.NARZEDZIA),
-                       *(n() for n in kronika.NARZEDZIA), *(n() for n in polszczyzna.NARZEDZIA), *(n() for n in dom.NARZEDZIA), *(n() for n in uczenie.NARZEDZIA)],
+                       *(n() for n in kronika.NARZEDZIA), *(n() for n in polszczyzna.NARZEDZIA), *(n() for n in dom.NARZEDZIA), *(n() for n in uczenie.NARZEDZIA), *(n() for n in zagadaj.NARZEDZIA)],
             )
 
     _sluchaj_wlasnych_dzialan(hass)
@@ -674,6 +674,7 @@ def async_register(hass: HomeAssistant) -> None:
     from . import uczenie  # noqa: PLC0415
 
     uczenie.async_start(hass)
+    zagadaj.async_start(hass)
     try:
         hass.data[f"{DOMAIN}_rece"] = llm.async_register_api(hass, Rece(hass=hass, id=API_ID, name=API_NAME))
     except Exception:  # noqa: BLE001 – np. już zarejestrowane
@@ -806,6 +807,9 @@ def async_unregister(hass: HomeAssistant) -> None:
     from . import uczenie  # noqa: PLC0415
 
     uczenie.async_stop(hass)
+    from . import zagadaj  # noqa: PLC0415
+
+    zagadaj.async_stop(hass)
     if unsub := hass.data.pop(f"{DOMAIN}_rzeczy_unsub", None):
         unsub()
     if unreg := hass.data.pop(f"{DOMAIN}_rece", None):
