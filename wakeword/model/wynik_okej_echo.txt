@@ -1,60 +1,60 @@
-  139920108462800: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108458768: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108469712: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108467600: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108463568: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108460880: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108454544: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108470096: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108467024: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108469328: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108463952: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108464336: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108466064: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108468560: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108464528: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108466832: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108469904: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108467216: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108459728: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108463760: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108465296: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108468752: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108453968: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108468176: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108460496: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108456656: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108461264: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108465872: TensorSpec(shape=(), dtype=tf.resource, name=None)
-  139920108458384: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335037456: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335043792: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335050128: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335048784: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335040912: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335048208: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335047440: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335052240: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335041104: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335047056: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335044752: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335039952: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335045328: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335043408: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335049744: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335051856: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335047824: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335042064: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335046672: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335050320: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335050512: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335051088: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064463080720: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335038224: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064335052432: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064463089936: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064463078416: TensorSpec(shape=(), dtype=tf.resource, name=None)
+  140064463093200: TensorSpec(shape=(), dtype=tf.resource, name=None)
 INFO:absl:Converting quantized streaming model to TFLite
-W0000 00:00:1798026658.637651    3282 tf_tfl_flatbuffer_helpers.cc:425] Ignored output_format.
-W0000 00:00:1798026658.638190    3282 tf_tfl_flatbuffer_helpers.cc:428] Ignored drop_control_dependency.
-I0000 00:00:1798026658.645198    3282 reader.cc:83] Reading SavedModel from: trained_models/okej_echo/stream_state_internal
-I0000 00:00:1798026658.646415    3282 reader.cc:52] Reading meta graph with tags { serve }
-I0000 00:00:1798026658.646432    3282 reader.cc:147] Reading SavedModel debug info (if present) from: trained_models/okej_echo/stream_state_internal
-I0000 00:00:1798026658.661336    3282 mlir_graph_optimization_pass.cc:437] MLIR V1 optimization pass is not enabled
-I0000 00:00:1798026658.662792    3282 loader.cc:237] Restoring SavedModel bundle.
-I0000 00:00:1798026658.717617    3282 loader.cc:221] Running initialization op on SavedModel bundle at path: trained_models/okej_echo/stream_state_internal
-I0000 00:00:1798026658.732972    3282 loader.cc:484] SavedModel load for tags { serve }; Status: success: OK. Took 87779 microseconds.
-I0000 00:00:1798026658.805019    3282 dump_mlir_util.cc:269] disabling MLIR crash reproducer, set env var `MLIR_CRASH_REPRODUCER_DIRECTORY` to enable.
-I0000 00:00:1798026659.051267    3282 flatbuffer_export.cc:4615] Estimated count of arithmetic ops: 0.050 M  ops, equivalently 0.025 M  MACs
+W0000 00:00:1798039346.869516    3468 tf_tfl_flatbuffer_helpers.cc:425] Ignored output_format.
+W0000 00:00:1798039346.869700    3468 tf_tfl_flatbuffer_helpers.cc:428] Ignored drop_control_dependency.
+I0000 00:00:1798039346.873790    3468 reader.cc:83] Reading SavedModel from: trained_models/okej_echo/stream_state_internal
+I0000 00:00:1798039346.874848    3468 reader.cc:52] Reading meta graph with tags { serve }
+I0000 00:00:1798039346.874858    3468 reader.cc:147] Reading SavedModel debug info (if present) from: trained_models/okej_echo/stream_state_internal
+I0000 00:00:1798039346.888002    3468 mlir_graph_optimization_pass.cc:437] MLIR V1 optimization pass is not enabled
+I0000 00:00:1798039346.889567    3468 loader.cc:237] Restoring SavedModel bundle.
+I0000 00:00:1798039346.942532    3468 loader.cc:221] Running initialization op on SavedModel bundle at path: trained_models/okej_echo/stream_state_internal
+I0000 00:00:1798039346.958139    3468 loader.cc:484] SavedModel load for tags { serve }; Status: success: OK. Took 84355 microseconds.
+I0000 00:00:1798039347.008539    3468 dump_mlir_util.cc:269] disabling MLIR crash reproducer, set env var `MLIR_CRASH_REPRODUCER_DIRECTORY` to enable.
+I0000 00:00:1798039347.186138    3468 flatbuffer_export.cc:4615] Estimated count of arithmetic ops: 0.050 M  ops, equivalently 0.025 M  MACs
 fully_quantize: 0, inference_type: 6, input_inference_type: INT8, output_inference_type: UINT8
-I0000 00:00:1798026665.125398    3282 flatbuffer_export.cc:4615] Estimated count of arithmetic ops: 0.050 M  ops, equivalently 0.025 M  MACs
-W0000 00:00:1798026665.125423    3282 flatbuffer_export.cc:4171] Skipping runtime version metadata in the model. This will be generated by the exporter.
+I0000 00:00:1798039352.730826    3468 flatbuffer_export.cc:4615] Estimated count of arithmetic ops: 0.050 M  ops, equivalently 0.025 M  MACs
+W0000 00:00:1798039352.730855    3468 flatbuffer_export.cc:4171] Skipping runtime version metadata in the model. This will be generated by the exporter.
 INFO:absl:Testing the TFLite quantized streaming model false accept per hour and false rejection rates at various cutoffs.
 INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
 INFO:absl:Testing the testing_ambient set.
 INFO:absl:Testing the testing set.
-INFO:absl:AUC 0.31256
-INFO:absl:Cutoff 0.50: frr=0.1740; faph=0.000
-INFO:absl:Cutoff 0.47: frr=0.1720; faph=0.187
-INFO:absl:Cutoff 0.45: frr=0.1720; faph=0.375
-INFO:absl:Cutoff 0.36: frr=0.1620; faph=0.562
-INFO:absl:Cutoff 0.31: frr=0.1540; faph=0.750
-INFO:absl:Cutoff 0.29: frr=0.1500; faph=1.125
-INFO:absl:Cutoff 0.28: frr=0.1500; faph=1.312
-INFO:absl:Cutoff 0.25: frr=0.1480; faph=1.500
-INFO:absl:Cutoff 0.24: frr=0.1480; faph=1.687
-INFO:absl:Cutoff 0.23: frr=0.1480; faph=1.875
-INFO:absl:Cutoff 0.23: frr=0.1460; faph=2.000
+INFO:absl:AUC 0.56283
+INFO:absl:Cutoff 1.00: frr=1.0000; faph=0.000
+INFO:absl:Cutoff 0.99: frr=0.3660; faph=0.187
+INFO:absl:Cutoff 0.98: frr=0.3260; faph=0.375
+INFO:absl:Cutoff 0.97: frr=0.3060; faph=0.562
+INFO:absl:Cutoff 0.93: frr=0.2700; faph=0.750
+INFO:absl:Cutoff 0.89: frr=0.2480; faph=0.937
+INFO:absl:Cutoff 0.86: frr=0.2300; faph=1.125
+INFO:absl:Cutoff 0.79: frr=0.2040; faph=1.312
+INFO:absl:Cutoff 0.67: frr=0.1800; faph=1.500
+INFO:absl:Cutoff 0.63: frr=0.1720; faph=1.687
+INFO:absl:Cutoff 0.62: frr=0.1720; faph=1.875
+INFO:absl:Cutoff 0.61: frr=0.1700; faph=2.000
