@@ -47,7 +47,19 @@
   .d-btn{background:var(--kaf);color:var(--txt);border:1px solid #ffffff22;border-radius:12px;padding:8px 12px;cursor:pointer;font-size:13px}
   .d-ring{width:64px;height:64px;border-radius:50%;margin:auto;background:conic-gradient(var(--k) var(--p),#ffffff15 0)}
   `;
-  function nazwa(e) { return (e.name || (e.id || "").split("/").pop()).replace(/^Nabu\s*/, ""); }
+  // Prostsze nazwy (te same co w HA). Nazw w firmware nie zmieniamy, bo od nich zależą identyfikatory encji.
+  const PROSTE = {
+    "🍅 Pomodoro – start": "🍅 Praca z przerwami – start", "🍅 Pomodoro – stop": "🍅 Praca z przerwami – stop",
+    "🍅 Pomodoro – praca (min)": "🍅 Praca z przerwami – ile pracy (min)", "🍅 Pomodoro – przerwa (min)": "🍅 Praca z przerwami – ile przerwy (min)",
+    "🍅 Pomodoro – stan": "🍅 Praca z przerwami – co teraz", "⏱️ Stoper start ⁄ stop": "⏱️ Stoper – start lub stop",
+    "⏱️ Stoper zeruj": "⏱️ Stoper – od zera", "🎲 Wynik zabawy": "🎲 Wynik losowania",
+    "🕯️ Lampka nocna – wyłącz po (min, 0 = nie)": "🕯️ Lampka nocna – zgaś sama po (min, 0 = nie gaś)",
+    "🌫️ Szum – ile minut (0 = bez końca)": "🌫️ Szum – wyłącz po (min, 0 = gra cały czas)",
+    "🔁 Nocny restart o 4:00 (samonaprawa)": "🔁 Samonaprawa: restart o 4:00", "🌡️ Temperatura układu": "🌡️ Temperatura w środku głośnika",
+    "⏳ Czas pracy od włączenia": "⏳ Działa bez przerwy od", "Pokrętło dla Ducha": "🎛️ Pokrętło steruje domem (przez Ducha)",
+    "Wake word sensitivity": "🎚️ Czułość słowa budzenia", "Mute": "🔇 Wycisz mikrofon", "Button press": "👆 Naciśnięcie przycisku",
+  };
+  function nazwa(e) { const n = (e.name || (e.id || "").split("/").pop()).replace(/^Nabu\s*/, ""); return PROSTE[n] || n; }
   function slug(e) { return ((e.name || "") + " " + (e.id || "")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/[\u2011_]/g, "-"); }
   function domena(e) { return (e.domain || (e.id || "").split("/")[0] || "").toLowerCase(); }
   function sekcja(e) {
