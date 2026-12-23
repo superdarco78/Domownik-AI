@@ -1,0 +1,27 @@
+# 👻 Słowa budzenia Ducha dla KAŻDEGO głośnika ESPHome z asystentem głosowym (ESP32-S3 z PSRAM,
+# np. Voice PE, ESP32-S3-Box, M5Stack Atom Echo S3R, własne konstrukcje z micro_wake_word).
+# Dodaj w pliku urządzenia w ESPHome Device Builder:
+#
+# packages:
+#   slowa_ducha:
+#     url: https://github.com/superdarco78/Domownik-AI
+#     ref: claude/project-thread-qd6tzb
+#     files: [firmware/slowa-ducha.yaml]
+#     refresh: 1d
+#
+# Urządzenie musi mieć już voice_assistant i micro_wake_word (z on_wake_word_detected → voice_assistant.start).
+# Progi z treningu 23.12 (polska mowa z TV jako negatywy) = 0 fałszywych budzeń na godzinę w teście.
+micro_wake_word:
+  models:
+    - model: https://raw.githubusercontent.com/superdarco78/Domownik-AI/claude/project-thread-qd6tzb/wakeword/model/okej_duchu.json
+      id: okej_duchu
+      probability_cutoff: 0.98
+    - model: https://raw.githubusercontent.com/superdarco78/Domownik-AI/claude/project-thread-qd6tzb/wakeword/model/okej_duszku.json
+      id: okej_duszku
+      probability_cutoff: 0.73
+    - model: https://raw.githubusercontent.com/superdarco78/Domownik-AI/claude/project-thread-qd6tzb/wakeword/model/sluchaj_duszku.json
+      id: sluchaj_duszku
+      probability_cutoff: 0.93
+    - model: https://raw.githubusercontent.com/superdarco78/Domownik-AI/claude/project-thread-qd6tzb/wakeword/model/okej_domku.json
+      id: okej_domku
+      probability_cutoff: 0.58
