@@ -18,7 +18,7 @@ aug = Augmentation(
     augmentation_probabilities={"SevenBandParametricEQ": 0.1, "TanhDistortion": 0.1, "PitchShift": 0.2,
                                 "BandStopFilter": 0.1, "AddColorNoise": 0.1, "AddBackgroundNoise": 0.75,
                                 "Gain": 1.0, "RIR": 0.5},
-    impulse_paths=["mit_rirs"], background_paths=["fma_16k", "audioset_16k"],
+    impulse_paths=["mit_rirs"], background_paths=[d for d in ("fma_16k", "audioset_16k") if os.path.isdir(d) and os.listdir(d)],
     background_min_snr_db=-5, background_max_snr_db=10, min_jitter_s=0.195, max_jitter_s=0.205)
 for split, nazwa, powt, slide in (("training", "train", rep, 10), ("validation", "validation", 1, 10),
                                   ("testing", "test", 1, 1)):

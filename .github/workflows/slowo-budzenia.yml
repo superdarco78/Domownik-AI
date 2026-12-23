@@ -56,10 +56,9 @@ jobs:
       - name: Tła do augmentacji
         run: |
           mkdir -p audioset fma
-          wget -q -O audioset/bal_train09.tar https://huggingface.co/datasets/agkphysics/AudioSet/resolve/main/data/bal_train09.tar
-          (cd audioset && tar -xf bal_train09.tar && rm bal_train09.tar)
-          wget -q -O fma/fma_xs.zip https://huggingface.co/datasets/mchl914/fma_xsmall/resolve/main/fma_xs.zip
-          (cd fma && unzip -q fma_xs.zip && rm fma_xs.zip)
+          pobierz() { for i in 1 2 3 4; do wget -q --tries=3 -O "$1" "$2" && return 0; echo "ponawiam $2"; sleep $((i*20)); done; rm -f "$1"; return 1; }
+          pobierz audioset/a.tar https://huggingface.co/datasets/agkphysics/AudioSet/resolve/main/data/bal_train09.tar && (cd audioset && tar -xf a.tar && rm a.tar) || echo "AudioSet niedostępny – trenuję bez niego"
+          pobierz fma/f.zip https://huggingface.co/datasets/mchl914/fma_xsmall/resolve/main/fma_xs.zip && (cd fma && unzip -q f.zip && rm f.zip) || echo "FMA niedostępne – trenuję bez niego"
           python wakeword/szum.py
           rm -rf audioset fma
       - name: Cechy

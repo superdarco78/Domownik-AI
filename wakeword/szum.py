@@ -13,7 +13,11 @@ for row in datasets.load_dataset("davidscripka/MIT_environmental_impulse_respons
 for src, dst, pat, ext in (("audioset/audio", "audioset_16k", "**/*.flac", ".flac"),
                            ("fma/fma_small", "fma_16k", "**/*.mp3", ".mp3")):
     os.makedirs(dst, exist_ok=True)
-    ds = datasets.Dataset.from_dict({"audio": [str(i) for i in Path(src).glob(pat)]})
+    pliki = [str(i) for i in Path(src).glob(pat)]
+    if not pliki:
+        print("brak tła:", src)
+        continue
+    ds = datasets.Dataset.from_dict({"audio": pliki})
     ds = ds.cast_column("audio", datasets.Audio(sampling_rate=16000))
     for row in ds:
         scipy.io.wavfile.write(os.path.join(dst, row["audio"]["path"].split("/")[-1].replace(ext, ".wav")), 16000,
