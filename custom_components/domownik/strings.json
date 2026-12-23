@@ -103,7 +103,8 @@
           "szybkie_ucho": "Fast hearing for simple commands",
           "filtr_telewizora": "Ignore speech from the TV",
           "internet": "Fresh facts from the internet",
-          "proactive": "Speaks up on its own"
+          "proactive": "Speaks up on its own",
+          "filtr_glosu_tv": "With TV on, listen only to known voices"
         }
       },
       "bezpieczenstwo": {
