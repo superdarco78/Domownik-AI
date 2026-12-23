@@ -74,6 +74,7 @@ NOWOSCI = {
         "📱 Telefon: tekst i głos dostają to samo gotowe zdanie naraz (bez surowego tekstu na żywo i znaczników)",
         "🗣️ Telefon słucha dalej po odpowiedzi; powtórzone „Okej Nabu” w trakcie rozmowy = „Słucham.”",
         "🐟 Domyślny głos nie wymusza wolnego Gemini – najpierw szybki Fish",
+        "💡 Telefon: „Włącz światło” – światło zapala się razem z głosem „Włączam…”, nie przed nim",
     ],
     "0.10.0": [
         "🙋 Duch sam zagaduje – z wyczuciem: po powrocie do domu, w spokojny wieczór; nigdy w nocy ani przy filmie",

@@ -166,6 +166,14 @@ async def async_setup_entry(
     async_add_entities([GlosDucha(hass)])
 
 
+
+def _glos_rusza(hass) -> None:
+    """Pierwszy dźwięk gotowy – telefon zaraz zagra. Zapowiedziana akcja (zapowiedz.py) czeka na ten znak,
+    żeby światło zapaliło się razem z „Włączam…”, a nie kilka sekund przed głosem."""
+    ev = hass.data.get("domownik_glos_start")
+    if ev is not None:
+        ev.set()
+
 class GlosDucha(TextToSpeechEntity):
     _attr_name = "Głos Ducha"
     _attr_unique_id = "domownik_glos_ducha"
@@ -221,7 +229,9 @@ class GlosDucha(TextToSpeechEntity):
 
         from .polszczyzna import oczysc_dla  # noqa: PLC0415
 
-        return await self._kawalek(oczysc_dla(self.hass, bez_paska(message) or message), language, options)
+        wynik = await self._kawalek(oczysc_dla(self.hass, bez_paska(message) or message), language, options)
+        _glos_rusza(self.hass)
+        return wynik
 
     async def async_stream_tts_audio(self, request: TTSAudioRequest) -> TTSAudioResponse:
         """Mówi zdanie po zdaniu: pierwsze leci od razu, kolejne liczą się w tle równolegle.
@@ -251,6 +261,7 @@ class GlosDucha(TextToSpeechEntity):
                     ext, d = await z
                     if i == 0:
                         _stan(self.hass)["pierwszy_dzwiek_s"] = round(time.monotonic() - t0, 2)
+                        _glos_rusza(self.hass)
                     if ext != "mp3" and len(zadania) > 1:
                         _LOGGER.debug("Kawałek %s nie w mp3 (%s) – pomijam sklejanie", i, ext)
                     yield d

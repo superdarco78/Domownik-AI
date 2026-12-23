@@ -116,6 +116,16 @@ async def _na_start_glosu(hass: HomeAssistant, satelita: str | None, zapas: floa
     """Czeka, aż głośnik zacznie mówić (stan „responding”), żeby akcja trafiła w środek zdania.
     Telefon (bez głośnika) – od razu. Gdy głośnik nie da znaku, po czasie zapasowym."""
     if not satelita or hass.states.get(satelita) is None:
+        # Telefon: czekamy na znak z Głosu Ducha, że pierwszy dźwięk jest gotowy (zwykle 1–2 s).
+        ev = hass.data.get("domownik_glos_start")
+        if ev is not None:
+            try:
+                await asyncio.wait_for(ev.wait(), timeout=3.0)
+                await asyncio.sleep(DO_DZWIEKU_S)
+            except TimeoutError:
+                pass
+            finally:
+                hass.data.pop("domownik_glos_start", None)
         return
     if hass.states.get(satelita).state == "responding":
         await asyncio.sleep(DO_DZWIEKU_S)
@@ -141,6 +151,9 @@ async def _na_start_glosu(hass: HomeAssistant, satelita: str | None, zapas: floa
 
 def wykonaj_w_tle(hass: HomeAssistant, user_input, opoznienie: float = OPOZNIENIE_S) -> None:
     """Puszcza wykonanie przez Assist po chwili, równo z głosem."""
+
+    if not user_input.satellite_id:
+        hass.data["domownik_glos_start"] = asyncio.Event()
 
     async def _rob() -> None:
         await _na_start_glosu(hass, user_input.satellite_id, opoznienie)
