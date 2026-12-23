@@ -1,0 +1,483 @@
+"""🔵 Nabu (Home Assistant Voice PE) jako ciało Ducha.
+
+Duch sam znajduje każdy głośnik Voice PE w HA (po encjach urządzenia) i daje mu:
+- gesty przycisku: 2× światło w pokoju, 3× „dobranoc”, długo = cisza w całym domu,
+- ściszanie muzyki i TV w pokoju, gdy Nabu słucha (potem przywraca),
+- alarm: czerwony pierścień i dzwonek przy dymie, zalaniu, gazie, alarmie (zawsze, także nocą),
+- budzik i przypomnienie dzwoniące na samym Nabu,
+- pokrętło z trybami (głośność / światło / grzanie) – gdy firmware Ducha ma zdarzenie „Pokrętło”,
+- głosem: wycisz mikrofon, blokada przed dziećmi, czułość słowa budzenia, tryb pokrętła, znajdź telefon.
+
+Pomysły (bez kodu): Pivot (A. Merritt) – tryby pokrętła i blokada; VoicePort (ringind) i
+HowlingCoder voice-pe-blueprints – ściszanie i „znajdź telefon”; pockleberry-alarms – budzik na
+urządzeniu. Wykonanie własne.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+
+import voluptuous as vol
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import llm
+
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+_KLUCZ = f"{DOMAIN}_nabu"
+TRYBY = ("głośność", "światło", "grzanie")
+KOLOR_TRYBU = {"światło": (255, 190, 70), "grzanie": (255, 70, 40), "głośność": (60, 140, 255)}
+ALARMOWE_KLASY = {"smoke", "gas", "carbon_monoxide", "moisture"}
+SCISZ_DO = 0.3
+
+# nazwy encji z oficjalnego firmware Voice PE (original_name) → nasza rola
+ROLE = {
+    "button press": "przycisk", "led ring": "pierscien", "mute": "mute", "timer ringing": "dzwonek",
+    "disable physical controls": "blokada", "wake word sensitivity": "czulosc",
+    "pokrętło": "pokretlo", "pokretlo": "pokretlo", "pokrętło dla ducha": "tryb_pokretla", "poziom ducha": "poziom",
+}
+
+
+def _st(hass) -> dict:
+    return hass.data.setdefault(_KLUCZ, {"glosniki": {}, "sciszone": {}, "unsub": [], "tryb": {}, "alarm": False})
+
+
+def znajdz(hass: HomeAssistant) -> dict[str, dict]:
+    """satelita → {rola: encja, 'media': …, 'pokoj': area_id}."""
+    ent, dev = er.async_get(hass), dr.async_get(hass)
+    out: dict[str, dict] = {}
+    for st in hass.states.async_all("assist_satellite"):
+        e = ent.async_get(st.entity_id)
+        if not e or not e.device_id:
+            continue
+        d = dev.async_get(e.device_id)
+        g = {"satelita": st.entity_id, "pokoj": e.area_id or (d.area_id if d else None), "device_id": e.device_id}
+        for x in er.async_entries_for_device(ent, e.device_id, include_disabled_entities=True):
+            nazwa = (x.original_name or x.name or "").strip().lower()
+            if x.domain == "media_player":
+                g["media"] = x.entity_id
+            if (rola := ROLE.get(nazwa)) and x.entity_id.split(".")[0] in (
+                    {"przycisk": "event", "pokretlo": "event", "pierscien": "light", "czulosc": "select", "poziom": "number"}.get(rola, "switch"),):
+                g[rola] = x.entity_id
+                if x.disabled_by:
+                    g.setdefault("wylaczone", []).append(x.entity_id)
+        if "przycisk" in g or "pierscien" in g:
+            out[st.entity_id] = g
+    return out
+
+
+def _pokoj(hass, eid: str) -> str | None:
+    ent, dev = er.async_get(hass), dr.async_get(hass)
+    e = ent.async_get(eid)
+    if not e:
+        return None
+    if e.area_id:
+        return e.area_id
+    d = dev.async_get(e.device_id) if e.device_id else None
+    return d.area_id if d else None
+
+
+def _w_pokoju(hass, domena: str, pokoj: str | None, bez: set[str] = frozenset()) -> list[str]:
+    if not pokoj:
+        return []
+    return [s.entity_id for s in hass.states.async_all(domena)
+            if s.entity_id not in bez and s.state not in ("unavailable", "unknown") and _pokoj(hass, s.entity_id) == pokoj]
+
+
+async def _usluga(hass, domena, usluga, dane) -> None:
+    try:
+        await hass.services.async_call(domena, usluga, dane, blocking=False)
+    except Exception:
+        _LOGGER.debug("Nabu: %s.%s nie wyszło", domena, usluga, exc_info=True)
+
+
+async def _blysk(hass, g: dict, kolor, poziom=100, na_s: float = 2.0) -> None:
+    """Pokazuje kolor funkcji i poziom na pierścieniu, potem wraca do poprzedniego koloru (nim Nabu
+    rysuje też animacje słuchania, więc trzeba go oddać). Z firmware Ducha: wskaźnik z N diod."""
+    if not (p := g.get("pierscien")) or _st(hass)["alarm"]:
+        return
+    przed = hass.states.get(p)
+    stare = {k: przed.attributes[k] for k in ("rgb_color", "brightness") if przed and przed.attributes.get(k) is not None}
+    poziom = int(max(0, min(100, poziom)))
+    if n := g.get("poziom"):
+        await _usluga(hass, "number", "set_value", {"entity_id": n, "value": poziom})
+        await _usluga(hass, "light", "turn_on", {"entity_id": p, "rgb_color": list(kolor), "brightness_pct": 100,
+                                                 "effect": "Wskaźnik Ducha"})
+    else:
+        await _usluga(hass, "light", "turn_on", {"entity_id": p, "rgb_color": list(kolor), "brightness_pct": max(5, poziom)})
+    await asyncio.sleep(na_s)
+    if _st(hass)["alarm"]:
+        return
+    if stare:
+        await _usluga(hass, "light", "turn_on", {"entity_id": p, **stare, "effect": "None"} if g.get("poziom") else {"entity_id": p, **stare})
+    if not przed or przed.state != "on":
+        await _usluga(hass, "light", "turn_off", {"entity_id": p})
+
+
+def pokaz(hass, kolor, poziom, satelita: str | None = None) -> None:
+    """Dla innych modułów: pokaż kolor+poziom na Nabu, który rozmawiał ostatnio (albo wszystkich)."""
+    gl = znajdz(hass)
+    sat = satelita or hass.data.get(f"{DOMAIN}_nabu_rozmowa")
+    for g in ([gl[sat]] if sat in gl else list(gl.values())):
+        if (st := hass.states.get(g["satelita"])) and st.state != "unavailable":
+            hass.async_create_task(_blysk(hass, g, kolor, poziom))
+
+
+KOLOR = {"light": (255, 190, 70), "climate": (255, 70, 40), "media_player": (60, 140, 255),
+         "cover": (90, 200, 120), "fan": (120, 220, 255), "humidifier": (120, 220, 255)}
+
+
+def poziom_po_akcji(hass, domena: str, usluga: str, dane: dict) -> int | None:
+    """Jaki poziom pokazać po akcji Ducha (czysta logika na danych z usługi i stanach)."""
+    eids = dane.get("entity_id") or []
+    if isinstance(eids, str):
+        eids = [e.strip() for e in eids.split(",")]
+    st = [hass.states.get(e) for e in eids if hass.states.get(e)]
+    if domena == "light":
+        if usluga == "turn_off":
+            return 0
+        if "brightness_pct" in dane:
+            return int(dane["brightness_pct"])
+        if "brightness" in dane:
+            return round(int(dane["brightness"]) / 2.55)
+        jas = [s.attributes.get("brightness") for s in st if s.attributes.get("brightness") is not None]
+        return round(max(jas) / 2.55) if jas else 100
+    if domena == "climate" and "temperature" in dane:
+        return round(min(1, max(0, (float(dane["temperature"]) - 15) / 10)) * 100)
+    if domena == "media_player" and "volume_level" in dane:
+        return round(float(dane["volume_level"]) * 100)
+    if domena == "media_player" and usluga in ("volume_up", "volume_down"):
+        v = [s.attributes.get("volume_level") for s in st if s.attributes.get("volume_level") is not None]
+        return round(v[0] * 100) if v else None
+    if domena == "cover":
+        if "position" in dane:
+            return int(dane["position"])
+        return {"open_cover": 100, "close_cover": 0}.get(usluga)
+    if domena == "fan" and "percentage" in dane:
+        return int(dane["percentage"])
+    return None
+
+
+# ---------- gesty przycisku ----------
+async def gest(hass: HomeAssistant, g: dict, rodzaj: str) -> str | None:
+    from .rece import _engine
+
+    o = (_engine(hass).options if _engine(hass) else {}) or {}
+    if not o.get("nabu_gesty", True):
+        return None
+    if _st(hass)["alarm"] or (g.get("dzwonek") and (s := hass.states.get(g["dzwonek"])) and s.state == "on"):
+        await alarm_stop(hass)
+        return "alarm wyciszony"
+    if rodzaj == "double_press":
+        swiatla = [e for e in _w_pokoju(hass, "light", g.get("pokoj"), {g.get("pierscien", "")})]
+        if not swiatla:
+            return None
+        wlaczone = any(hass.states.get(e).state == "on" for e in swiatla)
+        await _usluga(hass, "light", "turn_off" if wlaczone else "turn_on", {"entity_id": swiatla})
+        return "światło " + ("zgaszone" if wlaczone else "zapalone")
+    if rodzaj == "triple_press":
+        bez = {x.get("pierscien") for x in znajdz(hass).values()}
+        swiatla = [s.entity_id for s in hass.states.async_all("light") if s.state == "on" and s.entity_id not in bez]
+        if swiatla:
+            await _usluga(hass, "light", "turn_off", {"entity_id": swiatla})
+        if rolety := _w_pokoju(hass, "cover", g.get("pokoj")):
+            await _usluga(hass, "cover", "close_cover", {"entity_id": rolety})
+        await _cisza_w_domu(hass, g)
+        return "dobranoc: zgaszone" + (", rolety w dół" if rolety else "")
+    if rodzaj == "long_press":
+        n = await _cisza_w_domu(hass, g)
+        return f"cisza w domu ({n})" if n else None
+    return None
+
+
+async def _cisza_w_domu(hass, g: dict) -> int:
+    grajace = [s.entity_id for s in hass.states.async_all("media_player")
+               if s.state == "playing" and s.entity_id != g.get("media")]
+    if grajace:
+        await _usluga(hass, "media_player", "media_pause", {"entity_id": grajace})
+    return len(grajace)
+
+
+# ---------- ściszanie, gdy Nabu słucha ----------
+async def _scisz(hass, g: dict) -> None:
+    from .rece import _engine
+
+    if _engine(hass) and not _engine(hass).options.get("przyciszanie", True):
+        return
+    zap = _st(hass)["sciszone"].setdefault(g["satelita"], {})
+    for eid in _w_pokoju(hass, "media_player", g.get("pokoj"), {g.get("media", "")}):
+        s = hass.states.get(eid)
+        v = s.attributes.get("volume_level")
+        if s.state != "playing" or v is None or eid in zap or v <= 0.05:
+            continue
+        zap[eid] = v
+        await _usluga(hass, "media_player", "volume_set", {"entity_id": eid, "volume_level": round(v * SCISZ_DO, 2)})
+
+
+async def _przywroc(hass, g: dict) -> None:
+    for eid, v in (_st(hass)["sciszone"].pop(g["satelita"], {}) or {}).items():
+        await _usluga(hass, "media_player", "volume_set", {"entity_id": eid, "volume_level": v})
+
+
+# ---------- alarm ----------
+async def alarm_start(hass, powod: str) -> None:
+    s = _st(hass)
+    from .rece import _engine
+
+    if s["alarm"] or (_engine(hass) and not _engine(hass).options.get("nabu_alarm", True)):
+        return
+    s["alarm"] = True
+    _LOGGER.info("Domowy Duch: alarm na Nabu – %s", powod)
+    for g in znajdz(hass).values():
+        if p := g.get("pierscien"):
+            await _usluga(hass, "light", "turn_on", {"entity_id": p, "rgb_color": [255, 20, 20], "brightness_pct": 100})
+        if d := g.get("dzwonek"):
+            await _usluga(hass, "switch", "turn_on", {"entity_id": d})
+
+
+async def alarm_stop(hass) -> None:
+    s = _st(hass)
+    s["alarm"] = False
+    for g in znajdz(hass).values():
+        if p := g.get("pierscien"):
+            await _usluga(hass, "light", "turn_off", {"entity_id": p})
+        if d := g.get("dzwonek"):
+            await _usluga(hass, "switch", "turn_off", {"entity_id": d})
+
+
+def czy_alarmowe(hass, eid: str, stan: str) -> bool:
+    if eid.startswith("alarm_control_panel."):
+        return stan == "triggered"
+    if eid.startswith("binary_sensor.") and stan == "on":
+        s = hass.states.get(eid)
+        return bool(s and s.attributes.get("device_class") in ALARMOWE_KLASY)
+    return False
+
+
+# ---------- budzik na Nabu ----------
+async def zadzwon(hass, satelita: str | None = None) -> bool:
+    gl = znajdz(hass)
+    cele = [gl[satelita]] if satelita in gl else list(gl.values())
+    ok = False
+    for g in cele:
+        if d := g.get("dzwonek"):
+            await _usluga(hass, "switch", "turn_on", {"entity_id": d})
+            ok = True
+    return ok
+
+
+# ---------- pokrętło z trybami ----------
+_KROK = {"światło": 6, "grzanie": 0.5}
+
+
+async def obrot(hass, g: dict, kierunek: int) -> None:
+    tryb = _st(hass)["tryb"].get(g["satelita"], "głośność")
+    if tryb == "światło":
+        if sw := _w_pokoju(hass, "light", g.get("pokoj"), {g.get("pierscien", "")}):
+            await _usluga(hass, "light", "turn_on", {"entity_id": sw, "brightness_step_pct": kierunek * _KROK["światło"]})
+            jas = max((hass.states.get(e).attributes.get("brightness") or 0) for e in sw) / 255
+            hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], round(jas * 100), 1.2))
+    elif tryb == "grzanie":
+        for c in _w_pokoju(hass, "climate", g.get("pokoj")):
+            t = hass.states.get(c).attributes.get("temperature")
+            if t is None:
+                continue
+            nowa = round(float(t) + kierunek * _KROK["grzanie"], 1)
+            await _usluga(hass, "climate", "set_temperature", {"entity_id": c, "temperature": nowa})
+            hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], round(min(1, max(0, (nowa - 15) / 10)) * 100), 1.2))
+            break
+
+
+async def ustaw_tryb(hass, g: dict, tryb: str) -> str:
+    tryb = tryb if tryb in TRYBY else "głośność"
+    _st(hass)["tryb"][g["satelita"]] = tryb
+    if t := g.get("tryb_pokretla"):
+        await _usluga(hass, "switch", "turn_off" if tryb == "głośność" else "turn_on", {"entity_id": t})
+    hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], 80, 1.5))
+    return tryb
+
+
+# ---------- start / stop ----------
+@callback
+def async_start(hass: HomeAssistant) -> None:
+    s = _st(hass)
+    if s["unsub"]:
+        return
+
+    def _po_encji(eid: str):
+        for g in znajdz(hass).values():
+            if eid in (g.get("przycisk"), g.get("pokretlo"), g["satelita"]):
+                return g
+        return None
+
+    @callback
+    def _zmiana(ev: Event) -> None:
+        eid = ev.data["entity_id"]
+        nowy, stary = ev.data.get("new_state"), ev.data.get("old_state")
+        if nowy is None:
+            return
+        if czy_alarmowe(hass, eid, nowy.state) and not (stary and czy_alarmowe(hass, eid, stary.state)):
+            hass.async_create_task(alarm_start(hass, eid))
+            return
+        if s["alarm"] and stary and czy_alarmowe(hass, eid, stary.state) and not czy_alarmowe(hass, eid, nowy.state):
+            hass.async_create_task(alarm_stop(hass))
+            return
+        g = _po_encji(eid)
+        if not g:
+            return
+        if eid.startswith("assist_satellite."):
+            if nowy.state == "listening":
+                hass.data[f"{DOMAIN}_nabu_rozmowa"] = g["satelita"]
+                hass.async_create_task(_scisz(hass, g))
+            elif nowy.state == "idle" and (not stary or stary.state != "idle"):
+                hass.async_create_task(_przywroc(hass, g))
+            return
+        if not stary or stary.state in ("unavailable", "unknown") or nowy.state == stary.state:
+            return
+        rodzaj = nowy.attributes.get("event_type")
+        if eid == g.get("pokretlo"):
+            hass.async_create_task(obrot(hass, g, 1 if rodzaj in ("w_prawo", "clockwise") else -1))
+        elif eid == g.get("przycisk"):
+            async def _g() -> None:
+                if wynik := await gest(hass, g, rodzaj):
+                    hass.data.setdefault(f"{DOMAIN}_nabu_ostatni", []).append((time.time(), wynik))
+            hass.async_create_task(_g())
+
+    @callback
+    def _wszystkie(ev: Event) -> None:
+        eid = ev.data.get("entity_id", "")
+        if eid.split(".")[0] in ("assist_satellite", "event", "binary_sensor", "alarm_control_panel"):
+            _zmiana(ev)
+
+    from homeassistant.const import EVENT_STATE_CHANGED
+
+    s["unsub"].append(hass.bus.async_listen(EVENT_STATE_CHANGED, _wszystkie))
+
+    from homeassistant.const import EVENT_CALL_SERVICE
+
+    @callback
+    def _akcja(ev: Event) -> None:
+        """Gdy Duch (rozmowa) zmieni światło, grzanie, głośność, rolety – pierścień pokazuje kolor i poziom."""
+        d = ev.data
+        if d.get("domain") not in KOLOR or ev.context.id not in (hass.data.get(f"{DOMAIN}_konteksty") or set()):
+            return
+        from .rece import _engine
+
+        if _engine(hass) and not _engine(hass).options.get("nabu_pierscien", True):
+            return
+        dane = d.get("service_data") or {}
+        pierscienie = {g.get("pierscien") for g in znajdz(hass).values()}
+        eids = dane.get("entity_id")
+        if isinstance(eids, str) and eids in pierscienie or isinstance(eids, list) and set(eids) <= pierscienie:
+            return
+
+        async def _po() -> None:
+            await asyncio.sleep(1.2)  # stan po akcji
+            if (p := poziom_po_akcji(hass, d["domain"], d.get("service", ""), dane)) is not None:
+                pokaz(hass, KOLOR[d["domain"]], p)
+
+        hass.async_create_task(_po())
+
+    s["unsub"].append(hass.bus.async_listen(EVENT_CALL_SERVICE, _akcja))
+
+
+@callback
+def async_stop(hass: HomeAssistant) -> None:
+    s = _st(hass)
+    for u in s["unsub"]:
+        u()
+    s["unsub"].clear()
+
+
+# ---------- narzędzia głosowe ----------
+def _ktory(hass, llm_context) -> dict | None:
+    gl = znajdz(hass)
+    if not gl:
+        return None
+    dev = getattr(llm_context, "device_id", None)
+    for g in gl.values():
+        if dev and g.get("device_id") == dev:
+            return g
+    return next(iter(gl.values()))
+
+
+class Glosnik(llm.Tool):
+    name = "duch_nabu"
+    description = (
+        "Głośnik Nabu (Voice PE): akcja = wycisz_mikrofon | wlacz_mikrofon | zablokuj_przyciski | odblokuj_przyciski | "
+        "czulosc (wartosc: mniej | domyślnie | bardziej) | tryb_pokretla (wartosc: głośność | światło | grzanie) | "
+        "zadzwon (dzwonek budzika teraz) | stop (wycisza dzwonek/alarm)."
+    )
+    parameters = vol.Schema({vol.Required("akcja"): str, vol.Optional("wartosc"): str})
+
+    async def async_call(self, hass, tool_input, llm_context):
+        a, w = tool_input.tool_args["akcja"], str(tool_input.tool_args.get("wartosc") or "")
+        g = _ktory(hass, llm_context)
+        if not g:
+            return {"nie_wyszlo": "nie widzę żadnego głośnika Voice PE"}
+        if g["satelita"] and (s := hass.states.get(g["satelita"])) and s.state == "unavailable":
+            return {"nie_wyszlo": "Nabu jest offline – trzeba go odłączyć i podłączyć do prądu"}
+
+        async def _sw(rola, on):
+            if not (e := g.get(rola)):
+                return {"nie_wyszlo": "tej funkcji nie ma w tym firmware"}
+            if e in g.get("wylaczone", []):
+                er.async_get(hass).async_update_entity(e, disabled_by=None)
+                return {"chwila": "włączyłem tę opcję w HA, zadziała za pół minuty – powtórz wtedy"}
+            await _usluga(hass, "switch", "turn_on" if on else "turn_off", {"entity_id": e})
+            return {"zrobione": a}
+
+        if a == "wycisz_mikrofon":
+            return await _sw("mute", True)
+        if a == "wlacz_mikrofon":
+            return await _sw("mute", False)
+        if a == "zablokuj_przyciski":
+            return await _sw("blokada", True)
+        if a == "odblokuj_przyciski":
+            return await _sw("blokada", False)
+        if a == "zadzwon":
+            return {"zrobione": "dzwoni"} if await zadzwon(hass, g["satelita"]) else {"nie_wyszlo": "brak dzwonka"}
+        if a == "stop":
+            await alarm_stop(hass)
+            return {"zrobione": "cisza"}
+        if a == "tryb_pokretla":
+            if not g.get("pokretlo") and w and w != "głośność":
+                return {"nie_wyszlo": "pokrętło z trybami zadziała po wgraniu firmware Ducha"}
+            return {"tryb": await ustaw_tryb(hass, g, w.lower())}
+        if a == "czulosc" and (e := g.get("czulosc")):
+            s = hass.states.get(e)
+            opcje = (s.attributes.get("options") if s else None) or []
+            idx = {"mniej": 0, "domyślnie": 1, "domyslnie": 1, "bardziej": 2}.get(w.lower(), 1)
+            if opcje:
+                await _usluga(hass, "select", "select_option", {"entity_id": e, "option": opcje[min(idx, len(opcje) - 1)]})
+                return {"czulosc": opcje[min(idx, len(opcje) - 1)]}
+        return {"nie_wyszlo": f"nie znam akcji {a}"}
+
+
+class ZnajdzTelefon(llm.Tool):
+    name = "duch_znajdz_telefon"
+    description = "„Gdzie mój telefon?”, „znajdź telefon Kuby” – telefon głośno mówi i dzwoni, nawet wyciszony. kto = imię (puste = mówiący)."
+    parameters = vol.Schema({vol.Optional("kto"): str})
+
+    async def async_call(self, hass, tool_input, llm_context):
+        kto = str(tool_input.tool_args.get("kto") or "").lower()
+        uslugi = sorted(s for s in hass.services.async_services().get("notify", {}) if s.startswith("mobile_app_"))
+        if not uslugi:
+            return {"nie_wyszlo": "brak telefonów z aplikacją HA"}
+        from .rece import _engine
+
+        dom = ((_engine(hass).options.get("notify_service") if _engine(hass) else "") or "").removeprefix("notify.")
+        cel = next((u for u in uslugi if kto and kto[:4] in u), None) or (dom if dom in uslugi else uslugi[0])
+        await _usluga(hass, "notify", cel, {"message": "TTS", "data": {
+            "ttsText": "Tu jestem! Tu jestem!", "media_stream": "alarm_stream_max", "priority": "high", "ttl": 0}})
+        await _usluga(hass, "notify", cel, {"title": "📱 Duch szuka telefonu", "message": "Znalazłeś? Kliknij.",
+                                            "data": {"priority": "high", "ttl": 0, "tag": "duch_telefon",
+                                                     "actions": [{"action": "DUCH_TELEFON_OK", "title": "Znalazłem"}]}})
+        return {"dzwonie_do": cel.removeprefix("mobile_app_"), "jak_mowic": "krótko: dzwonię, słuchaj"}
+
+
+NARZEDZIA = (Glosnik, ZnajdzTelefon)

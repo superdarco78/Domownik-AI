@@ -1,0 +1,63 @@
+name: Firmware Nabu (Voice PE) dla Ducha
+
+on:
+  push:
+    branches: [claude/project-thread-qd6tzb]
+    paths: [firmware/*.yaml, firmware/dzwieki/**, wakeword/model/*.json, .github/workflows/firmware-nabu.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: firmware-nabu
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Są modele słów?
+        id: modele
+        run: |
+          if [ -f wakeword/model/okej_duchu.tflite ] && [ -f wakeword/model/okej_echo.tflite ]; then echo "ok=1" >> $GITHUB_OUTPUT
+          else echo "Modele słów jeszcze się trenują – buduję bez nich (próbna kompilacja)"; echo "ok=0" >> $GITHUB_OUTPUT; fi
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: ESPHome
+        run: pip install -q esphome
+      - name: Przygotuj konfigurację
+        run: |
+          TAG=$(curl -s https://api.github.com/repos/esphome/home-assistant-voice-pe/releases/latest | python -c "import json,sys;print(json.load(sys.stdin)['tag_name'])")
+          WER="1.0.${{ github.run_number }}"
+          echo "TAG=$TAG WER=$WER"; echo "WER=$WER" >> $GITHUB_ENV; echo "TAG=$TAG" >> $GITHUB_ENV
+          mkdir -p build && sed -e "s/OFICJALNA_WERSJA/$TAG/" -e "s/WERSJA_DUCHA/$WER/" firmware/duch-nabu.yaml > build/duch-nabu.yaml
+          if [ "${{ steps.modele.outputs.ok }}" != "1" ]; then
+            python - <<'PY'
+          import re
+          p = "build/duch-nabu.yaml"; s = open(p).read()
+          s = re.sub(r"micro_wake_word:\n  models:\n(    .*\n)+?(?=\n)", "", s)
+          open(p, "w").write(s)
+          PY
+          fi
+      - name: Kompilacja
+        run: cd build && esphome compile duch-nabu.yaml 2>&1 | tail -60
+      - name: Manifest aktualizacji
+        if: steps.modele.outputs.ok == '1'
+        run: |
+          OTA=$(find build/.esphome -name firmware.ota.bin | head -1); FAC=$(find build/.esphome -name firmware.factory.bin | head -1)
+          [ -f "$OTA" ] || { echo "brak firmware"; exit 1; }
+          mkdir -p firmware/build && cp "$OTA" firmware/build/duch-nabu.ota.bin && cp "$FAC" firmware/build/duch-nabu.factory.bin
+          MD5=$(md5sum firmware/build/duch-nabu.ota.bin | cut -d' ' -f1)
+          cat > firmware/build/manifest.json <<JSON
+          {"name": "Domowy Duch – Nabu", "version": "$WER", "home_assistant_domain": "esphome", "new_install_prompt_erase": false,
+           "builds": [{"chipFamily": "ESP32-S3",
+             "ota": {"path": "duch-nabu.ota.bin", "md5": "$MD5", "summary": "Firmware Ducha $WER (oficjalne $TAG + Okej Duchu, Okej Echo, pokrętło, dźwięki)",
+                     "release_url": "https://github.com/superdarco78/Domownik-AI/tree/claude/project-thread-qd6tzb/firmware"},
+             "parts": [{"path": "duch-nabu.factory.bin", "offset": 0}]}]}
+          JSON
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add firmware/build && git commit -m "Firmware Nabu $WER [skip ci]" || exit 0
+          for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep 5; done

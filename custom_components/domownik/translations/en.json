@@ -98,7 +98,10 @@
           "luzna_rozmowa": "Small talk about anything",
           "rozmowa_ciagla": "Continuous conversation on speakers",
           "internet": "Fresh facts from the internet",
-          "proactive": "Speaks up on its own"
+          "proactive": "Speaks up on its own",
+          "nabu_gesty": "Voice PE button gestures (2× light, 3× good night, long = quiet house)",
+          "nabu_pierscien": "Voice PE ring shows colour and level of every change (light yellow, heating red, volume blue, blinds green)",
+          "nabu_alarm": "Voice PE red ring and bell on smoke, flood, gas, alarm"
         }
       },
       "bezpieczenstwo": {

@@ -130,6 +130,9 @@ _NOWE = {
     "odcisk_glosu": (True, sel.BooleanSelector),
     "weryfikacja": (True, sel.BooleanSelector),
     "rozmowa_ciagla": (True, sel.BooleanSelector),
+    "nabu_gesty": (True, sel.BooleanSelector),
+    "nabu_pierscien": (True, sel.BooleanSelector),
+    "nabu_alarm": (True, sel.BooleanSelector),
 }
 
 DZIALY = {
@@ -139,7 +142,7 @@ DZIALY = {
              "przyciszanie"],
     "noc": ["noc_tylko_panel", "noc_z_sytuacji", "quiet_start", "quiet_end"],
     "nauka": ["samonaprawa", "pamiec_rzeczy", "odcisk_glosu", "weryfikacja", "dopytywanie", "ai_task_entity"],
-    "internet": ["luzna_rozmowa", "rozmowa_ciagla", "internet", "proactive"],
+    "internet": ["luzna_rozmowa", "rozmowa_ciagla", "nabu_gesty", "nabu_pierscien", "nabu_alarm", "internet", "proactive"],
     "bezpieczenstwo": ["autonomy", "straznik", "goscie_prywatnosc"],
     "okazje": ["okazje", "powitanie_rano", "przypomnienia_zdarzen"],
     "mozgi": [CONF_AGENT, "agent_backup"],

@@ -617,6 +617,9 @@ class DomownikAgent(conversation.ConversationEntity):
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("Szybka temperatura pominięta", exc_info=True)
 
+        self.hass.data.setdefault(f"{DOMAIN}_konteksty", set()).add(user_input.context.id)
+        if satelita := getattr(user_input, "satellite_id", None):
+            self.hass.data[f"{DOMAIN}_nabu_rozmowa"] = satelita
         if not nauczka and (szybko := await self._szybka_sciezka(user_input, text)) is not None:
             self.hass.data[f"{DOMAIN}_droga"] = "szybka"
             return szybko

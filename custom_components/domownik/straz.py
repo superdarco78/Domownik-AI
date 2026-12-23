@@ -49,12 +49,13 @@ class Przypomnij(llm.Tool):
     description = (
         "Przypomnienie NA CZAS: za_minut (np. 20) albo o_godzinie ('17:30'). Albo CZUWANIE: encja + stan + przez_minut "
         "(„powiedz, jak piekarnik będzie włączony pół godziny”, „daj znać, jak pralka skończy” = stan 'off'). "
-        "Na wyjście/powrót użyj duch_przypomnij_przy. 'lista' – pokaż, 'anuluj' z fragmentem tekstu."
+        "Na wyjście/powrót użyj duch_przypomnij_przy. 'lista' – pokaż, 'anuluj' z fragmentem tekstu. BUDZIK („obudź mnie o 6:30”, „budzik”): dzwonek=true – zadzwoni na głośniku Nabu (stop: przycisk albo „stop”)."
     )
     parameters = vol.Schema({
         vol.Optional("tekst"): str, vol.Optional("za_minut"): vol.Coerce(float), vol.Optional("o_godzinie"): str,
         vol.Optional("encja"): str, vol.Optional("stan"): str, vol.Optional("przez_minut", default=0): vol.Coerce(float),
         vol.Optional("lista", default=False): bool, vol.Optional("anuluj"): str,
+        vol.Optional("dzwonek", default=False): bool,
     })
 
     async def async_call(self, hass, tool_input, llm_context):
@@ -83,7 +84,8 @@ class Przypomnij(llm.Tool):
         k = kiedy_z(teraz, a.get("za_minut"), a.get("o_godzinie"))
         if not k:
             return {"potrzebne": "za ile minut albo o której"}
-        lst.append({"tekst": tekst, "kiedy": k.isoformat(timespec="minutes"), "powt": 0})
+        lst.append({"tekst": tekst, "kiedy": k.isoformat(timespec="minutes"), "powt": 0,
+                    **({"dzwonek": True} if a.get("dzwonek") else {})})
         _zapisz(hass)
         return {"ustawione": k.strftime("%H:%M"), "jak_mowic": "potwierdź krótko, godzinę po ludzku"}
 
@@ -132,6 +134,15 @@ def async_start(hass: HomeAssistant) -> None:
 
         if eng := _engine(hass):
             for p in do:
+                if p.get("dzwonek"):
+                    from . import nabu  # noqa: PLC0415
+
+                    if await nabu.zadzwon(hass):
+                        p["powt"] = ILE_POWTORZEN
+                        if p in lst:
+                            lst.remove(p)
+                            _zapisz(hass)
+                        continue
                 drugi = p.get("powt", 0) >= ILE_POWTORZEN
                 await eng.deliver(("Jeszcze raz: " if drugi else "Hej, przypominam: ") + p["tekst"],
                                   tag="przypomnienie", speak=True)

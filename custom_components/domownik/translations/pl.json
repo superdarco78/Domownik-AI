@@ -98,7 +98,10 @@
           "luzna_rozmowa": "Luźna rozmowa o wszystkim (nie tylko o domu)",
           "rozmowa_ciagla": "Ciągła rozmowa na głośniku – bez powtarzania słowa budzenia",
           "internet": "Świeże fakty z internetu",
-          "proactive": "Sam z siebie zagaduje"
+          "proactive": "Sam z siebie zagaduje",
+          "nabu_gesty": "Gesty przycisku Nabu (2× światło, 3× dobranoc, długo = cisza w domu)",
+          "nabu_pierscien": "Pierścień Nabu pokazuje kolor i poziom każdej zmiany (światło żółty, grzanie czerwony, głośność niebieski, rolety zielony)",
+          "nabu_alarm": "Czerwony pierścień i dzwonek Nabu przy dymie, zalaniu, gazie, alarmie"
         }
       },
       "bezpieczenstwo": {
