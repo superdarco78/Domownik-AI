@@ -370,12 +370,17 @@ async def _scisz(hass, g: dict) -> None:
 
     if _engine(hass) and not _engine(hass).options.get("przyciszanie", True):
         return
+    o = (_engine(hass).options if _engine(hass) else {}) or {}
+    co, jak = o.get("co_sciszac", "oba"), o.get("jak_sciszac", "wycisz")
     zap = _st(hass)["sciszone"].setdefault(g["satelita"], {})
     for eid in _w_pokoju(hass, "media_player", g.get("pokoj"), {g.get("media", "")}):
         s = hass.states.get(eid)
         if not s or eid in zap or s.state not in ("playing", "on", "paused", "buffering"):
             continue
-        if s.attributes.get("is_volume_muted") is False and s.state != "paused":
+        tv = s.attributes.get("device_class") == "tv" or "tv" in eid or "soundbar" in eid
+        if (co == "tv" and not tv) or (co == "muzyka" and tv):
+            continue
+        if jak == "wycisz" and s.attributes.get("is_volume_muted") is False and s.state != "paused":
             zap[eid] = "mute"
             await _usluga(hass, "media_player", "volume_mute", {"entity_id": eid, "is_volume_muted": True})
         elif s.state == "playing" and (v := s.attributes.get("volume_level")) is not None and v > 0.05:

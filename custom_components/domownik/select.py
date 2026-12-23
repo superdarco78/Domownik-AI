@@ -11,6 +11,8 @@ _CHARAKTER = {"kumpel": "Kumpel", "luzak": "Luzak", "zadziorny": "Zadziorny", "c
               "gawedziarz": "Gawędziarz", "lokaj": "Lokaj", "konkretny": "Konkretny", "wlasny": "Własny"}
 _HUMOR = {"brak": "Bez żartów", "troche": "Trochę", "duzo": "Dużo"}
 _ODPOWIEDZ = {"nabu": "Nabu", "glosnik": "Głośnik w pokoju", "oba": "Nabu i głośnik"}
+_CO_SCISZAC = {"oba": "TV i muzyka", "tv": "Tylko TV", "muzyka": "Tylko muzyka"}
+_JAK_SCISZAC = {"wycisz": "Wycisz całkiem", "przycisz": "Przycisz (do 30%)"}
 _LICZBY = {"mieszane": "Raz tak, raz tak", "dokladnie": "Dokładnie", "po_ludzku": "Po ludzku"}
 
 
@@ -26,6 +28,10 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
     if wspolne(hass, entry.entry_id):
         e.append(Wybor(eng, "nabu_odpowiedz", "🔊 Nabu odpowiada na", "mdi:speaker-wireless", _ODPOWIEDZ,
                        domyslne="nabu"))
+        e.append(Wybor(eng, "co_sciszac", "🔇 Gdy Nabu słucha – co ściszać", "mdi:television-off", _CO_SCISZAC,
+                       domyslne="oba"))
+        e.append(Wybor(eng, "jak_sciszac", "🔇 Gdy Nabu słucha – jak ściszać", "mdi:volume-off", _JAK_SCISZAC,
+                       domyslne="wycisz"))
     async_add_entities(e)
 
 

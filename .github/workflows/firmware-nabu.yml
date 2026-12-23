@@ -1,9 +1,8 @@
 name: Firmware Nabu (Voice PE) dla Ducha
 
 on:
-  push:
-    branches: [claude/project-thread-qd6tzb]
-    paths: [firmware/duch-*.yaml, firmware/dzwieki/**, wakeword/model/*.json, .github/workflows/firmware-nabu.yml]
+  # Firmware wgrywa ESPHome Device Builder w HA (pakiet firmware/duch-pakiet.yaml) – ta próbna kompilacja
+  # na GitHubie jest już niepotrzebna i tylko na ręczne uruchomienie (nie wysyła maili „Run failed”).
   workflow_dispatch:
 
 permissions:
