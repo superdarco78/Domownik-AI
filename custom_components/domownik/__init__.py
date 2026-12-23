@@ -680,6 +680,34 @@ def _register_services(hass: HomeAssistant) -> None:
             "rozmiar_kb": len(dane) // 1024,
         }
 
+    _NABU_KLUCZE = ("pokretlo_swiatlo", "pokretlo_grzanie", "pokretlo_tv", "pokretlo_rolety", "pokretlo_sceny",
+                    "mowa_swiatlo", "mowa_grzanie", "mowa_tv", "mowa_rolety")
+
+    async def nabu_ustawienia(call: ServiceCall) -> dict:
+        """Kreator „Pokrętło Nabu” w panelu Duch: odczyt i zapis (bez przeładowania integracji)."""
+        from .rece import _engine  # noqa: PLC0415
+
+        eng = _engine(hass)
+        if eng is None:
+            return {}
+        if (k := call.data.get("klucz")) in _NABU_KLUCZE:
+            w = call.data.get("wartosc")
+            if k.startswith("pokretlo_"):
+                w = [str(x) for x in (w or []) if isinstance(x, str) and "." in x]
+            else:
+                w = str(w or "")[:120]
+            eng.ustaw(k, w)
+        from .nabu import _MOWA_DOM  # noqa: PLC0415
+
+        o = eng.options
+        return {k: o.get(k, [] if k.startswith("pokretlo_") else _MOWA_DOM.get(k[5:], "")) for k in _NABU_KLUCZE}
+
+    hass.services.async_register(
+        DOMAIN, "nabu_ustawienia", nabu_ustawienia,
+        vol.Schema({vol.Optional("klucz"): cv.string, vol.Optional("wartosc"): vol.Any(cv.string, [cv.string], None)}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+
     hass.services.async_register(
         DOMAIN,
         "test_glosu",

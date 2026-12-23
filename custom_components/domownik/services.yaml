@@ -65,3 +65,17 @@ dziennik_polecen:
         number:
           min: 1
           max: 200
+
+nabu_ustawienia:
+  name: "🎛️ Pokrętło Nabu – ustawienia"
+  description: "Odczyt i zapis urządzeń trybów pokrętła i tego, co Nabu mówi (używa kreator w panelu Duch)."
+  fields:
+    klucz:
+      name: Klucz
+      example: pokretlo_swiatlo
+      selector:
+        text:
+    wartosc:
+      name: Wartość
+      selector:
+        object:

@@ -190,7 +190,16 @@ class DomownikOptionsFlow(OptionsFlow):
         return self.async_show_menu(step_id="init", menu_options=list(DZIALY))
 
     def _obecne(self) -> dict[str, Any]:
-        return {**self.config_entry.data, **self.config_entry.options}
+        d = {**self.config_entry.data, **self.config_entry.options}
+        try:  # to, co ustawiono w kreatorze panelu Duch
+            from .rece import _engine  # noqa: PLC0415
+
+            if (eng := _engine(self.hass)) is not None:
+                d.update({k: v for k, v in eng.memory.data.get("ustawienia", {}).items()
+                          if k.startswith(("pokretlo_", "mowa_"))})
+        except Exception:  # noqa: BLE001
+            pass
+        return d
 
     async def _krok(self, dzial: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -200,6 +209,17 @@ class DomownikOptionsFlow(OptionsFlow):
             else:
                 if "gadatliwosc" in user_input:
                     user_input["gadatliwosc"] = int(user_input["gadatliwosc"])
+                try:  # zapis w Konfiguruj wygrywa z tym, co ustawiono w panelu/przełącznikach
+                    from .rece import _engine  # noqa: PLC0415
+
+                    if (eng := _engine(self.hass)) is not None:
+                        ust = eng.memory.data.get("ustawienia", {})
+                        for k in user_input:
+                            if k.startswith(("pokretlo_", "mowa_")):
+                                ust.pop(k, None)
+                        eng.memory.save()
+                except Exception:  # noqa: BLE001
+                    pass
                 return self.async_create_entry(data={**self.config_entry.options, **user_input})
         return self.async_show_form(step_id=dzial, data_schema=_dzial(self.hass, self._obecne(), DZIALY[dzial]),
                                     errors=errors)
