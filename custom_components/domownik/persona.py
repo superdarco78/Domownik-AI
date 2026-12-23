@@ -133,7 +133,10 @@ def build_prompt(
         character = _CHARACTERS.get(persona, _CHARACTERS[PERSONA_KUMPEL])
 
     who = (
-        f"Teraz rozmawiasz z: {person_name}."
+        "Piszesz do domowników (powiadomienie w telefonie i panelu). Wiesz, do kogo piszesz – "
+        "NIGDY nie pytaj, kto to, i nie proś o przedstawienie się."
+        if person_name == _DO_DOMU
+        else f"Teraz rozmawiasz z: {person_name}."
         if person_name
         else "Nie wiesz, kto mówi. Nie zgaduj imienia. Jeśli rozmowa na to pozwala, "
         "zapytaj krótko i naturalnie, z kim masz przyjemność – gdy ktoś odpowie "
@@ -166,6 +169,9 @@ def build_prompt(
     return "\n\n".join(parts)
 
 
+_DO_DOMU = "\x00domownicy"
+
+
 def build_task_prompt(*, name: str, persona: str, persona_custom: str, humor: str) -> str:
     """Instrukcja, gdy Domownik sam z siebie coś mówi (powiadomienie, propozycja)."""
     base = build_prompt(
@@ -173,7 +179,7 @@ def build_task_prompt(*, name: str, persona: str, persona_custom: str, humor: st
         persona=persona,
         persona_custom=persona_custom,
         humor=humor,
-        person_name=None,
+        person_name=_DO_DOMU,
         memory_text="",
         context_text="",
         history_text="",
@@ -182,5 +188,8 @@ def build_task_prompt(*, name: str, persona: str, persona_custom: str, humor: st
         base
         + "\n\nTERAZ sam zagadujesz domowników przez powiadomienie. Napisz JEDNĄ "
         "krótką wiadomość (max 2 zdania), po swojemu. Nie używaj narzędzi i nic "
-        "nie przełączaj. Zwróć tylko treść wiadomości."
+        "nie przełączaj. Zwróć tylko treść wiadomości. Powiadomienie bywa czytane później, więc "
+        "NIE podawaj godziny ani dnia tygodnia i nie pisz „za chwilę”, „zaraz”, „teraz jest”; czas "
+        "podaj tylko, gdy wiadomość od niego zależy, i wtedy wyłącznie dokładnie z FAKTÓW (np. „o 17:30”). "
+        "Nie zmyślaj faktów spoza FAKTÓW."
     )
