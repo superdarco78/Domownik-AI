@@ -1,4 +1,4 @@
-name: 🗣️ Słowo budzenia „Okej Duchu”
+name: 🗣️ Słowa budzenia „Okej Duchu” i „Okej Echo”
 
 on:
   push:
@@ -11,6 +11,16 @@ permissions:
 
 jobs:
   trening:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - slowo: okej_duchu
+            en1: "okay doohoo"
+            en2: "okej dookhoo"
+          - slowo: okej_echo
+            en1: "okay echo"
+            en2: "okey ekho"
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -40,11 +50,11 @@ jobs:
           done
           ls -la glosy
       - name: Próbki PL (słowo + trudne podobne słowa)
-        run: python wakeword/generuj_pl.py glosy poz_pl neg_pl 3000 2000 && ls poz_pl | wc -l && ls neg_pl | wc -l
+        run: python wakeword/generuj_pl.py glosy poz_pl neg_pl 3000 2000 ${{ matrix.slowo }} && ls poz_pl | wc -l && ls neg_pl | wc -l
       - name: Próbki z wielu głosów (angielski generator, polska wymowa w przybliżeniu)
         run: |
-          python -m piper_sample_generator "okay doohoo" --model gen/en_US-libritts_r-medium.pt --max-samples 1000 --batch-size 50 --output-dir poz_en
-          python -m piper_sample_generator "okej dookhoo" --model gen/en_US-libritts_r-medium.pt --max-samples 1000 --batch-size 50 --output-dir poz_en2
+          python -m piper_sample_generator "${{ matrix.en1 }}" --model gen/en_US-libritts_r-medium.pt --max-samples 1000 --batch-size 50 --output-dir poz_en
+          python -m piper_sample_generator "${{ matrix.en2 }}" --model gen/en_US-libritts_r-medium.pt --max-samples 1000 --batch-size 50 --output-dir poz_en2
           for f in poz_en2/*.wav; do mv "$f" "poz_en/b_$(basename $f)"; done
           python wakeword/do16k.py poz_en
           ls poz_en | wc -l
@@ -73,7 +83,7 @@ jobs:
           df -h /
       - name: Trening
         run: |
-          python wakeword/konfig.py
+          python wakeword/konfig.py ${{ matrix.slowo }}
           python -m microwakeword.model_train_eval --training_config=training_parameters.yaml --train 1 \
             --restore_checkpoint 1 --test_tf_nonstreaming 0 --test_tflite_nonstreaming 0 \
             --test_tflite_nonstreaming_quantized 0 --test_tflite_streaming 0 --test_tflite_streaming_quantized 1 \
@@ -83,18 +93,27 @@ jobs:
       - name: Zapis modelu
         run: |
           mkdir -p wakeword/model
-          cp trained_models/okej_duchu/tflite_stream_state_internal_quant/stream_state_internal_quant.tflite wakeword/model/okej_duchu.tflite
-          cp wakeword/okej_duchu.json wakeword/model/okej_duchu.json
-          tail -60 trening.log > wakeword/model/wynik_testu.txt
+          S=${{ matrix.slowo }}
+          cp trained_models/$S/tflite_stream_state_internal_quant/stream_state_internal_quant.tflite wakeword/model/$S.tflite
+          cp wakeword/$S.json wakeword/model/$S.json
+          tail -60 trening.log > wakeword/model/wynik_$S.txt
           git config user.name "Domowy Duch – trening"
           git config user.email "actions@users.noreply.github.com"
           git add wakeword/model
-          git commit -m "🗣️ Model słowa „Okej Duchu” (trening $(date +%F))"
-          git push
+          git commit -m "🗣️ Model słowa $S (trening $(date +%F))"
+          for i in 1 2 3 4; do git pull --rebase origin ${GITHUB_REF_NAME} && git push && break; sleep 5; done
+      - name: Powiadomienie w HA
+        if: always()
+        env:
+          HOOK: ${{ secrets.HA_WEBHOOK_URL }}
+        run: |
+          [ -z "$HOOK" ] && exit 0
+          curl -s -X POST -H "Content-Type: application/json" \
+            -d "{\"slowo\": \"${{ matrix.slowo }}\", \"wynik\": \"${{ job.status }}\"}" "$HOOK" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: okej-duchu
+          name: ${{ matrix.slowo }}
           path: |
             wakeword/model
             trening.log

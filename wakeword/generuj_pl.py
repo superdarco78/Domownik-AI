@@ -1,6 +1,6 @@
 """Próbki „Okej Duchu” (i podobnych słów jako negatywy) z polskich głosów Piper.
 
-Użycie: python generuj_pl.py <katalog_glosow> <wyjscie_poz> <wyjscie_neg> <ile_poz> <ile_neg>
+Użycie: python generuj_pl.py <katalog_glosow> <wyjscie_poz> <wyjscie_neg> <ile_poz> <ile_neg> <slowo>
 Każda próbka: inna prędkość, intonacja, barwa (przesunięcie wysokości = dziecko/kobieta/mężczyzna).
 """
 import random
@@ -12,13 +12,21 @@ import numpy as np
 from piper import PiperVoice, SynthesisConfig
 from scipy.signal import resample_poly
 
-POZ = ["okej duchu", "okej, duchu", "okej duchu.", "okej duchu!", "okej duchu?", "okej... duchu", "okéj duchu",
-       "okej dúchu", "o kej duchu"]
+SLOWA = {
+    "okej_duchu": ["okej duchu", "okej, duchu", "okej duchu.", "okej duchu!", "okej duchu?", "okej... duchu",
+                   "okéj duchu", "okej dúchu", "o kej duchu"],
+    "okej_echo": ["okej echo", "okej, echo", "okej echo.", "okej echo!", "okej echo?", "okej... echo", "okéj echo",
+                  "okej écho", "o kej echo"],
+}
+PODOBNE = {
+    "okej_duchu": ["okej ducha", "okej dusza", "okej buchu", "hej duchu", "okej echo"],
+    "okej_echo": ["okej ekolog", "okej echem", "echo w górach", "ech, no", "okej eko", "hej echo", "okej, ech", "okej duchu"],
+}
 NEG = ["okej", "duchu", "ducha", "dobrze", "okej, dzięki", "o, kurczę", "ok nabu", "okej, dobra", "duchy w filmie",
        "kochany duchu świąt", "oj, jej", "o ku ku", "okno", "w duchu", "okej, puść muzykę", "hej, chodź tu",
        "proszę cię", "już idę", "dobranoc", "gdzie jest pilot", "włącz światło w kuchni", "co dziś na obiad",
        "dzień dobry", "Kuba, chodź na kolację", "duży kubek", "okulary", "o której", "kocham cię", "duchota",
-       "dukat", "doktor", "ochota", "o kurde", "kej", "mucha", "ucho", "buchu", "ruchu", "duszno"]
+       "dukat", "eko", "echa", "doktor", "ochota", "o kurde", "kej", "mucha", "ucho", "buchu", "ruchu", "duszno"]
 
 
 def _zapisz(sciezka: Path, pcm: np.ndarray, sr: int, przesun: float) -> None:
@@ -34,7 +42,7 @@ def _zapisz(sciezka: Path, pcm: np.ndarray, sr: int, przesun: float) -> None:
         w.writeframes(x.tobytes())
 
 
-def generuj(glosy, teksty, cel: Path, ile: int, ziarno: int) -> None:
+def generuj(glosy, teksty, cel: Path, ile: int, ziarno: int) -> None:  # noqa: D103
     rng = random.Random(ziarno)
     cel.mkdir(parents=True, exist_ok=True)
     for i in range(ile):
@@ -51,7 +59,9 @@ def generuj(glosy, teksty, cel: Path, ile: int, ziarno: int) -> None:
 
 
 if __name__ == "__main__":
-    kat, poz, neg, ile_p, ile_n = sys.argv[1:6]
+    kat, poz, neg, ile_p, ile_n, slowo = sys.argv[1:7]
+    POZ = SLOWA[slowo]
+    NEG = NEG + PODOBNE[slowo]
     glosy = [PiperVoice.load(str(p)) for p in sorted(Path(kat).glob("*.onnx"))]
     print("głosy:", len(glosy))
     generuj(glosy, POZ, Path(poz), int(ile_p), 1)
