@@ -25,7 +25,7 @@ jobs:
         run: |
           set -e
           D=ha/app/src/main/assets/wakeword
-          for s in okej_duchu:0.98 okej_duszku:0.73 sluchaj_duszku:0.93 okej_domku:0.58; do
+          for s in okej_duchu:0.98 okej_duszku:0.73 sluchaj_duszku:0.93 okej_domku:0.58 okej_echo:0.99; do
             n=${s%%:*}; p=${s##*:}
             cp duch/wakeword/model/$n.tflite $D/
             jq --argjson p "$p" '.micro.probability_cutoff=$p' duch/wakeword/model/$n.json > $D/$n.json
@@ -52,7 +52,7 @@ jobs:
           tag_name: telefon-slowa-ducha
           name: Home Assistant na telefon ze słowami Ducha
           body: |
-            Aplikacja Home Assistant (oficjalny kod) z dodanymi słowami budzenia: Okej Duchu, Okej Duszku, Słuchaj Duszku, Okej Domku.
+            Aplikacja Home Assistant (oficjalny kod) z dodanymi słowami budzenia: Okej Duchu, Okej Duszku, Słuchaj Duszku, Okej Domku, Okej Echo.
             Instaluje się obok zwykłej aplikacji HA. Ustawienia → Aplikacja towarzysząca → Assist → ustaw jako domyślny → Wykrywanie słowa budzenia → wybierz słowo.
           files: ha-duch-slowa.apk
           make_latest: false
