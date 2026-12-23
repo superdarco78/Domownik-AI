@@ -491,7 +491,8 @@ def _register_services(hass: HomeAssistant) -> None:
         """Ostatnie polecenia głosowe z oceną – do szukania, co się sypie."""
         from .rece import _store  # noqa: PLC0415
 
-        d = _store(hass).get("dziennik", [])
+        st = _store(hass)
+        d = st.get("dziennik_polecen", []) + [w for w in st.get("dziennik", []) if "powiedzial" in w]
         ile = call.data.get("ile", 30)
         oceny: dict[str, int] = {}
         drogi: dict[str, int] = {}

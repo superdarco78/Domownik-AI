@@ -677,7 +677,7 @@ def _sluchaj_wlasnych_dzialan(hass: HomeAssistant) -> None:
 
 
 def dziennik_tekst(hass: HomeAssistant, ile: int = 6) -> str:
-    dz = (_store(hass).get("dziennik") or [])[-ile:]
+    dz = [w for w in (_store(hass).get("dziennik") or []) if "usluga" in w][-ile:]
     return "\n".join(
         f"- {w['kiedy']}: {w['usluga']} → {w['encja'] or '(bez encji)'}"
         + (f" {w['dane']}" if w.get("dane") else "")
@@ -694,7 +694,7 @@ class CoZrobilem(llm.Tool):
     parameters = vol.Schema({vol.Optional("ile", default=10): vol.All(vol.Coerce(int), vol.Range(1, 40))})
 
     async def async_call(self, hass, tool_input, llm_context):
-        dz = (_store(hass).get("dziennik") or [])[-tool_input.tool_args.get("ile", 10):]
+        dz = [w for w in (_store(hass).get("dziennik") or []) if "usluga" in w][-tool_input.tool_args.get("ile", 10):]
         return {"moje_dzialania": dz or "jeszcze nic nie wywołałem"}
 
 

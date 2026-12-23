@@ -282,7 +282,13 @@ def dziennik_polecen(hass, wpis: dict) -> None:
     try:
         from .rece import _save, _store  # noqa: PLC0415
 
-        d = _store(hass).setdefault("dziennik", [])
+        st = _store(hass)
+        # (0.7.0 pisał omyłkowo do dziennika działań – przenieś stamtąd)
+        dz = st.get("dziennik") or []
+        if any("powiedzial" in w for w in dz):
+            st.setdefault("dziennik_polecen", []).extend(w for w in dz if "powiedzial" in w)
+            st["dziennik"] = [w for w in dz if "powiedzial" not in w]
+        d = st.setdefault("dziennik_polecen", [])
         d.append(wpis)
         del d[:-200]
         _save(hass)
