@@ -1,0 +1,64 @@
+blueprint:
+  name: "👻 Duch – własne akcje na gesty Nabu (v1)"
+  description: >
+    Jeden blueprint zamiast wielu automatyzacji. Domowy Duch sam obsługuje gesty Nabu
+    (2× światło, 3× skrót dnia / dobranoc, długo = cisza, budzik: klik = drzemka, przytrzymanie = wyłącz).
+    Tu możesz DOŁOŻYĆ własne akcje do każdego gestu albo odpowiedzi „tak/nie”.
+    Zdarzenie: domownik_nabu (satelita, pokoj, gest, wynik). v1, 23.12.
+  domain: automation
+  source_url: https://github.com/superdarco78/Domownik-AI/blob/claude/project-thread-qd6tzb/blueprints/automation/domownik/nabu_gesty.yaml
+  input:
+    satelita:
+      name: Głośnik (puste = każdy)
+      default: []
+      selector:
+        entity:
+          domain: assist_satellite
+          multiple: true
+    podwojny:
+      name: "2× klik – dodatkowo"
+      default: []
+      selector: {action: {}}
+    potrojny:
+      name: "3× klik – dodatkowo"
+      default: []
+      selector: {action: {}}
+    dlugi:
+      name: "Przytrzymanie – dodatkowo"
+      default: []
+      selector: {action: {}}
+    drzemka:
+      name: "Budzik – drzemka"
+      default: []
+      selector: {action: {}}
+    budzik_off:
+      name: "Budzik wyłączony (wstałem)"
+      default: []
+      selector: {action: {}}
+    tak:
+      name: "Odpowiedź „tak” na pytanie Ducha"
+      default: []
+      selector: {action: {}}
+mode: queued
+trigger:
+  - trigger: event
+    event_type: domownik_nabu
+variables:
+  wybrane: !input satelita
+condition:
+  - condition: template
+    value_template: "{{ not wybrane or trigger.event.data.satelita in wybrane }}"
+action:
+  - choose:
+      - conditions: "{{ trigger.event.data.gest == 'double_press' }}"
+        sequence: !input podwojny
+      - conditions: "{{ trigger.event.data.gest == 'triple_press' }}"
+        sequence: !input potrojny
+      - conditions: "{{ trigger.event.data.gest == 'long_press' }}"
+        sequence: !input dlugi
+      - conditions: "{{ trigger.event.data.gest == 'drzemka' }}"
+        sequence: !input drzemka
+      - conditions: "{{ trigger.event.data.gest == 'budzik_wylaczony' }}"
+        sequence: !input budzik_off
+      - conditions: "{{ trigger.event.data.gest == 'odpowiedz' and trigger.event.data.odpowiedz == 'tak' }}"
+        sequence: !input tak

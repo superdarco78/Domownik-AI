@@ -431,7 +431,12 @@ class DomownikAgent(conversation.ConversationEntity):
         """Telefon nie ma pierścienia Nabu: pod odpowiedzią pasek w tym samym kolorze i z poziomem
         („💡 ▰▰▰▰▱ 80%”). Głos Ducha tego nie czyta (tts.py wycina)."""
         try:
-            if user_input.satellite_id or not mowa or not self._engine.options.get("nabu_pierscien", True):
+            if user_input.satellite_id:
+                from . import nabu  # noqa: PLC0415
+
+                await nabu.glosnosc_do_mowy(self.hass, user_input.satellite_id)
+                return result
+            if not mowa or not self._engine.options.get("nabu_pierscien", True):
                 return result
             from . import nabu  # noqa: PLC0415
 

@@ -144,6 +144,12 @@ def async_start(hass: HomeAssistant) -> None:
                             _zapisz(hass)
                         continue
                 drugi = p.get("powt", 0) >= ILE_POWTORZEN
+                from . import nabu  # noqa: PLC0415
+
+                tekst_p = ("Jeszcze raz: " if drugi else "Hej, przypominam: ") + p["tekst"]
+                if await nabu.ogloszenie(hass, tekst_p):  # minutnik/przypomnienie mówi na Nabu, co się skończyło
+                    await eng.deliver(tekst_p, tag="przypomnienie", speak=False)
+                    continue
                 await eng.deliver(("Jeszcze raz: " if drugi else "Hej, przypominam: ") + p["tekst"],
                                   tag="przypomnienie", speak=True)
 

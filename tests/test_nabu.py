@@ -42,3 +42,11 @@ def test_pasek_w_telefonie_i_glos_go_nie_czyta():
     assert nabu.pasek("climate", 70) == "🔥 ▰▰▰▰▰▰▰▱▱▱ 22,0 °C"
     assert nabu.bez_paska("Jaśniej.\n💡 ▰▰▰▰▰▰▰▰▱▱ 80%") == "Jaśniej."
     assert nabu.poziom_po_akcji(_h({}), "light", "turn_on", {"entity_id": "light.a", "brightness_pct": "40.0"}) == 40
+
+
+def test_ostrzezenie_pogodowe():
+    f = lambda **k: {"datetime": "2026-12-23T22:00:00+01:00", **k}  # noqa: E731
+    assert nabu.ostrzezenie([f(condition="cloudy", temperature=3)]) is None
+    assert nabu.ostrzezenie([f(condition="lightning")]) == "burza około 22:00"
+    assert nabu.ostrzezenie([f(condition="rainy", wind_speed=65)]) == "wichura około 22:00"
+    assert nabu.ostrzezenie([f(condition="rainy", temperature=-1, precipitation=0.4)]) == "gołoledź około 22:00"

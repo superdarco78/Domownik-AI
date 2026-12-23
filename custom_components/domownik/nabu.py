@@ -490,6 +490,29 @@ def async_start(hass: HomeAssistant) -> None:
 
     s["unsub"].append(hass.bus.async_listen(EVENT_CALL_SERVICE, _akcja))
 
+    from datetime import timedelta
+
+    from homeassistant.helpers.event import async_track_time_interval
+
+    async def _co_5_min(_now=None) -> None:
+        try:
+            await pora_glosnosci(hass)
+        except Exception:
+            _LOGGER.debug("Pora głośności pominięta", exc_info=True)
+
+    async def _co_30_min(_now=None) -> None:
+        from .rece import _engine
+
+        if _engine(hass) and not _engine(hass).options.get("nabu_pogoda", True):
+            return
+        try:
+            await sprawdz_pogode(hass)
+        except Exception:
+            _LOGGER.debug("Ostrzeżenie pogodowe pominięte", exc_info=True)
+
+    s["unsub"].append(async_track_time_interval(hass, _co_5_min, timedelta(minutes=5)))
+    s["unsub"].append(async_track_time_interval(hass, _co_30_min, timedelta(minutes=30)))
+
 
 @callback
 def async_stop(hass: HomeAssistant) -> None:
@@ -516,7 +539,7 @@ class Glosnik(llm.Tool):
     description = (
         "Głośnik Nabu (Voice PE): akcja = wycisz_mikrofon | wlacz_mikrofon | zablokuj_przyciski | odblokuj_przyciski | "
         "czulosc (wartosc: mniej | domyślnie | bardziej) | tryb_pokretla (wartosc: głośność | światło | grzanie) | "
-        "szum (wartosc: brązowy|różowy|biały[,minut] albo stop – szum do spania) | zadzwon (dzwonek teraz) | stop („wyłącz budzik”, wycisza dzwonek/alarm, kasuje drzemkę)."
+        "odliczanie (wartosc: minut[,co powiedzieć] – np. do wyjścia do szkoły) | szum (wartosc: brązowy|różowy|biały[,minut] albo stop – szum do spania) | zadzwon (dzwonek teraz) | stop („wyłącz budzik”, wycisza dzwonek/alarm, kasuje drzemkę)."
     )
     parameters = vol.Schema({vol.Required("akcja"): str, vol.Optional("wartosc"): str})
 
@@ -547,6 +570,10 @@ class Glosnik(llm.Tool):
             return await _sw("blokada", False)
         if a == "zadzwon":
             return {"zrobione": "dzwoni"} if await zadzwon(hass, g["satelita"]) else {"nie_wyszlo": "brak dzwonka"}
+        if a == "odliczanie":
+            m = int(float(w.split(",")[0] or "10"))
+            hass.async_create_task(odliczanie(hass, g, max(1, min(60, m)), w.partition(",")[2].strip()))
+            return {"zrobione": f"odliczam {m} min na pierścieniu"}
         if a == "szum":
             if w.lower() in ("stop", "wyłącz", "wylacz"):
                 _st(hass).setdefault("szum", {}).pop(g["satelita"], None)
@@ -665,4 +692,164 @@ async def zapytaj(hass, pytanie: str, tak: str, nie: str | None = None) -> None:
         hass.bus.async_fire("mobile_app_notification_action", {"action": akcja, "zrodlo": "nabu"})
 
 
-NARZEDZIA = (Glosnik, ZnajdzTelefon)
+# ---------- głośność do hałasu i pory ----------
+async def glosnosc_do_mowy(hass, satelita: str | None) -> None:
+    """Krzyczysz przez hałas → Nabu odpowie głośniej; szepczesz → ciszej. Po odpowiedzi wraca.
+    Pomysł: Plum-Satellite-Configs (dynamiczna głośność); tu z pomiaru Ucha Ducha, bez zmian w firmware."""
+    from . import sytuacja
+
+    gl = znajdz(hass)
+    g = gl.get(satelita or "")
+    if not g or not g.get("media"):
+        return
+    poziom = sytuacja.poziom_mowy(hass)
+    s = hass.states.get(g["media"])
+    v = s.attributes.get("volume_level") if s else None
+    if v is None or poziom not in ("glosno", "szept"):
+        return
+    nowa = min(1.0, v + 0.25) if poziom == "glosno" else max(0.15, v - 0.2)
+    await _usluga(hass, "media_player", "volume_set", {"entity_id": g["media"], "volume_level": round(nowa, 2)})
+
+    async def _wroc() -> None:
+        await asyncio.sleep(20)
+        await _usluga(hass, "media_player", "volume_set", {"entity_id": g["media"], "volume_level": v})
+
+    hass.async_create_task(_wroc())
+
+
+GLOS_NOC = 0.3
+
+
+async def pora_glosnosci(hass) -> None:
+    """Co kilka minut: nocą Nabu ciszej (zapamiętuje dzienną głośność i oddaje ją rano). Inna głośność w każdym
+    pokoju = każdy Nabu pamięta swoją. Pomysł: ha-voice-room-profiles (wroadd); wykonanie własne."""
+    st = _st(hass).setdefault("pora", {})
+    noc = _noc(hass)
+    for g in znajdz(hass).values():
+        if not g.get("media") or not (s := hass.states.get(g["media"])) or s.attributes.get("volume_level") is None:
+            continue
+        v = s.attributes["volume_level"]
+        p = st.setdefault(g["satelita"], {"dzien": v, "noc": GLOS_NOC, "teraz": None})
+        if noc and p["teraz"] != "noc":
+            p["dzien"] = v
+            p["teraz"] = "noc"
+            if v > p["noc"]:
+                await _usluga(hass, "media_player", "volume_set", {"entity_id": g["media"], "volume_level": p["noc"]})
+        elif not noc and p["teraz"] != "dzien":
+            if p["teraz"] == "noc":
+                p["noc"] = min(v, 0.6)
+                await _usluga(hass, "media_player", "volume_set", {"entity_id": g["media"], "volume_level": p["dzien"]})
+            p["teraz"] = "dzien"
+
+
+# ---------- ogłoszenia, interkom ----------
+async def ogloszenie(hass, tekst: str, pokoj: str | None = None, noca: bool = False) -> bool:
+    """Mówi na Nabu (w danym pokoju albo wszystkich wolnych). False = żaden Nabu nie mógł (albo noc – Duch milczy)."""
+    if _noc(hass) and not noca:
+        return False
+    ok = False
+    for g in znajdz(hass).values():
+        if pokoj and g.get("pokoj") != pokoj:
+            continue
+        if (st := hass.states.get(g["satelita"])) and st.state == "idle":
+            await _usluga(hass, "assist_satellite", "announce", {"entity_id": g["satelita"], "message": bez_paska(tekst)})
+            ok = True
+    return ok
+
+
+def _pokoj_z_nazwy(hass, nazwa: str) -> str | None:
+    n = nazwa.lower().strip()
+    for a in ar.async_get(hass).async_list_areas():
+        if a.name.lower() in n or n in a.name.lower() or any(al.lower() in n for al in (a.aliases or ())):
+            return a.id
+    return None
+
+
+class Powiedz(llm.Tool):
+    name = "duch_powiedz"
+    description = ("Interkom: „powiedz Kubie, że obiad”, „ogłoś w salonie…”, „powiedz wszystkim…”. "
+                   "kto = imię domownika (jego telefon + głośnik w jego pokoju) albo pokoj = nazwa pokoju, tekst = co powiedzieć.")
+    parameters = vol.Schema({vol.Required("tekst"): str, vol.Optional("kto"): str, vol.Optional("pokoj"): str})
+
+    async def async_call(self, hass, tool_input, llm_context):
+        a = tool_input.tool_args
+        tekst = str(a["tekst"])[:300]
+        kto, pokoj = str(a.get("kto") or ""), a.get("pokoj")
+        area = _pokoj_z_nazwy(hass, pokoj) if pokoj else None
+        if kto and not area:
+            area = _pokoj_z_nazwy(hass, kto)  # „pokój Kuby”
+        gdzie = []
+        if await ogloszenie(hass, tekst, area, noca=True):
+            gdzie.append("głośnik")
+        elif area:
+            for m in _w_pokoju(hass, "media_player", area):
+                from .rece import _engine
+
+                if (e := _engine(hass)) and e.options.get("tts_entity"):
+                    await _usluga(hass, "tts", "speak", {"entity_id": e.options["tts_entity"], "media_player_entity_id": m, "message": tekst})
+                    gdzie.append("głośnik w pokoju")
+                    break
+        if kto:
+            uslugi = [u for u in hass.services.async_services().get("notify", {}) if u.startswith("mobile_app_")]
+            if cel := next((u for u in uslugi if kto.lower()[:4] in u), None):
+                await _usluga(hass, "notify", cel, {"title": "📢 Wiadomość z domu", "message": tekst})
+                gdzie.append("telefon")
+        return {"przekazane": gdzie or ["nigdzie – brak głośnika i telefonu"], "jak_mowic": "krótko: przekazane"}
+
+
+# ---------- odliczanie do wyjścia ----------
+async def odliczanie(hass, g: dict, minut: int, tekst: str) -> None:
+    """Pierścień znika po kawałku co minutę (pomarańczowy), na 2 min przed miga, na koniec dzwonek + ogłoszenie."""
+    st = _st(hass).setdefault("odliczanie", {})
+    st[g["satelita"]] = t = time.monotonic()
+    for zostalo in range(minut, 0, -1):
+        if st.get(g["satelita"]) != t:
+            return
+        hass.async_create_task(_blysk(hass, g, (255, 170, 40), round(zostalo / minut * 100), 4 if zostalo > 2 else 8))
+        await asyncio.sleep(60)
+    if st.get(g["satelita"]) == t:
+        await ogloszenie(hass, tekst or "Czas wychodzić!")
+
+
+# ---------- ostrzeżenia pogodowe ----------
+_GROZNE = {"lightning": "burza", "lightning-rainy": "burza", "hail": "grad", "exceptional": "groźna pogoda"}
+
+
+def ostrzezenie(prognoza: list[dict]) -> str | None:
+    """Z prognozy godzinowej (12 h): burza, grad, wichura (≥60 km/h), gołoledź (≤0 °C i opad). Czysta logika."""
+    for f in prognoza[:12]:
+        godz = str(f.get("datetime", ""))[11:16]
+        if (c := f.get("condition")) in _GROZNE:
+            return f"{_GROZNE[c]} około {godz}"
+        if (f.get("wind_gust_speed") or f.get("wind_speed") or 0) >= 60:
+            return f"wichura około {godz}"
+        t, op = f.get("temperature"), f.get("precipitation") or 0
+        if t is not None and t <= 0 and op > 0:
+            return f"gołoledź około {godz}"
+    return None
+
+
+async def sprawdz_pogode(hass) -> None:
+    st = _st(hass)
+    w = next(iter(hass.states.async_all("weather")), None)
+    if not w:
+        return
+    try:
+        r = await hass.services.async_call("weather", "get_forecasts", {"entity_id": w.entity_id, "type": "hourly"},
+                                           blocking=True, return_response=True)
+        prog = r[w.entity_id]["forecast"]
+    except Exception:  # noqa: BLE001
+        return
+    co = ostrzezenie(prog)
+    dzis = time.strftime("%Y-%m-%d")
+    if not co or st.get("pogoda_dzien") == (dzis, co.split()[0]):
+        return
+    st["pogoda_dzien"] = (dzis, co.split()[0])
+    pokaz(hass, (255, 140, 0), 100, wszystkie=True)
+    from .rece import _engine
+
+    if e := _engine(hass):
+        await e.deliver(f"Uwaga na pogodę: {co}.", tag="pogoda_ostrzezenie", speak=False)
+
+
+NARZEDZIA = (Glosnik, ZnajdzTelefon, Powiedz)

@@ -102,7 +102,8 @@
           "nabu_gesty": "Gesty przycisku Nabu (2× światło, 3× dobranoc, długo = cisza w domu)",
           "nabu_pierscien": "Pierścień Nabu pokazuje kolor i poziom każdej zmiany (światło żółty, grzanie czerwony, głośność niebieski, rolety zielony)",
           "nabu_alarm": "Czerwony pierścień i dzwonek Nabu przy dymie, zalaniu, gazie, alarmie",
-          "nabu_pytania": "Duch pyta „tak/nie” na Nabu (propozycje; nigdy zamki, brama, alarm)"
+          "nabu_pytania": "Duch pyta „tak/nie” na Nabu (propozycje; nigdy zamki, brama, alarm)",
+          "nabu_pogoda": "Ostrzeżenia pogodowe na pierścieniu Nabu (burza, wichura, gołoledź) + wpis w panelu"
         }
       },
       "bezpieczenstwo": {
