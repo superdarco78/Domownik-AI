@@ -22,7 +22,7 @@ micro_wake_word:
     - model: ${duch_url}/wakeword/model/okej_echo.json
       id: okej_echo
       internal: true
-      probability_cutoff: 0.85
+      probability_cutoff: 0.92
 
 globals:
   - id: pomodoro_faza
@@ -431,15 +431,16 @@ select:
     on_value:
       lambda: |-
         // fabryczne słowa + słowa Ducha (progi 0–255)
-        if (x.rfind("Mało", 0) == 0) {
+        std::string v(x.c_str());
+        if (v.rfind("Mało", 0) == 0) {
           id(okay_nabu).set_probability_cutoff(217); id(hey_jarvis).set_probability_cutoff(247); id(hey_mycroft).set_probability_cutoff(253);
-          id(okej_duchu).set_probability_cutoff(253); id(okej_echo).set_probability_cutoff(235);
-        } else if (x.rfind("Bardzo", 0) == 0) {
+          id(okej_duchu).set_probability_cutoff(253); id(okej_echo).set_probability_cutoff(247);
+        } else if (v.rfind("Bardzo", 0) == 0) {
           id(okay_nabu).set_probability_cutoff(143); id(hey_jarvis).set_probability_cutoff(212); id(hey_mycroft).set_probability_cutoff(237);
-          id(okej_duchu).set_probability_cutoff(240); id(okej_echo).set_probability_cutoff(191);
+          id(okej_duchu).set_probability_cutoff(240); id(okej_echo).set_probability_cutoff(217);
         } else {
           id(okay_nabu).set_probability_cutoff(176); id(hey_jarvis).set_probability_cutoff(235); id(hey_mycroft).set_probability_cutoff(242);
-          id(okej_duchu).set_probability_cutoff(247); id(okej_echo).set_probability_cutoff(217);
+          id(okej_duchu).set_probability_cutoff(250); id(okej_echo).set_probability_cutoff(235);
         }
   - platform: template
     id: budzik_dni
