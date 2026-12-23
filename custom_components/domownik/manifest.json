@@ -10,16 +10,19 @@
     "persistent_notification"
   ],
   "after_dependencies": [
-    "recorder",
     "ai_task",
-    "tts",
     "automation",
-    "mobile_app"
+    "frontend",
+    "http",
+    "mobile_app",
+    "panel_custom",
+    "recorder",
+    "tts"
   ],
   "documentation": "https://github.com/superdarco78/domownik-ai",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/superdarco78/domownik-ai/issues",
   "requirements": [],
-  "version": "0.7.6"
+  "version": "0.8.0"
 }

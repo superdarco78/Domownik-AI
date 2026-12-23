@@ -251,6 +251,10 @@ def ton_tury(hass, tekst: str, teraz: datetime, nastroj_ducha: str = "", osoba: 
             emo_znak = "[playful]"
         if not emo_znak and not znacznik and okaz_glos:
             emo_znak = okaz_glos  # święto: cieplejszy głos
+        from . import sytuacja as _sy  # noqa: PLC0415
+
+        if not _sy.WLACZONE["emocje"]:
+            emo_znak = None
         hass.data[KLUCZ_GLOS] = {
             "glosnosc": g,
             "tempo": p.get("tempo"),

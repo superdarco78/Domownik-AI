@@ -99,13 +99,103 @@ class DomownikConfigFlow(ConfigFlow, domain=DOMAIN):
         return DomownikOptionsFlow()
 
 
+_NOWE = {
+    "gadatliwosc": (3, lambda: sel.NumberSelector(sel.NumberSelectorConfig(min=1, max=5, step=1, mode="slider"))),
+    "liczby": ("mieszane", lambda: sel.SelectSelector(sel.SelectSelectorConfig(
+        options=["mieszane", "dokladnie", "po_ludzku"], translation_key="liczby"))),
+    "noc_tylko_panel": (True, sel.BooleanSelector),
+    "noc_z_sytuacji": (True, sel.BooleanSelector),
+    "samonaprawa": (True, sel.BooleanSelector),
+    "pamiec_rzeczy": (True, sel.BooleanSelector),
+    "internet": (True, sel.BooleanSelector),
+    "okazje": (True, sel.BooleanSelector),
+    "straznik": (True, sel.BooleanSelector),
+    "imie": ("rzadko", lambda: sel.SelectSelector(sel.SelectSelectorConfig(
+        options=["rzadko", "nigdy", "czesto"], translation_key="imie"))),
+    "dopytywanie": ("nigdy", lambda: sel.SelectSelector(sel.SelectSelectorConfig(
+        options=["nigdy", "przy_watpliwosci"], translation_key="dopytywanie"))),
+    "tempo": ("normalnie", lambda: sel.SelectSelector(sel.SelectSelectorConfig(
+        options=["normalnie", "wolniej", "szybciej"], translation_key="tempo"))),
+    "wtracenia": (True, sel.BooleanSelector),
+    "zart_dnia": (False, sel.BooleanSelector),
+    "ciekawostki": (False, sel.BooleanSelector),
+    "dzieci_prosciej": (True, sel.BooleanSelector),
+    "goscie_prywatnosc": (True, sel.BooleanSelector),
+    "luzna_rozmowa": (True, sel.BooleanSelector),
+    "szept_z_sytuacji": (True, sel.BooleanSelector),
+    "emocje_w_glosie": (True, sel.BooleanSelector),
+    "powitanie_rano": (True, sel.BooleanSelector),
+    "przypomnienia_zdarzen": (True, sel.BooleanSelector),
+}
+
+DZIALY = {
+    "charakter": ["name", "persona", "persona_custom", "humor", "length", "liczby", "gadatliwosc", "imie",
+                  "wtracenia", "zart_dnia", "ciekawostki", "dzieci_prosciej"],
+    "glos": ["tts_entity", "media_player", "notify_service", "tempo", "szept_z_sytuacji", "emocje_w_glosie"],
+    "noc": ["noc_tylko_panel", "noc_z_sytuacji", "quiet_start", "quiet_end"],
+    "nauka": ["samonaprawa", "pamiec_rzeczy", "dopytywanie", "ai_task_entity"],
+    "internet": ["luzna_rozmowa", "internet", "proactive"],
+    "bezpieczenstwo": ["autonomy", "straznik", "goscie_prywatnosc"],
+    "okazje": ["okazje", "powitanie_rano", "przypomnienia_zdarzen"],
+    "mozgi": [CONF_AGENT, "agent_backup"],
+}
+
+
+def _dzial(hass, d: dict[str, Any], klucze: list[str]) -> vol.Schema:
+    pelny = _schema(hass, d).schema
+    out: dict = {}
+    for k in klucze:
+        if k in _NOWE:
+            dom, selektor = _NOWE[k]
+            out[vol.Optional(k, default=d.get(k, dom))] = selektor()
+            continue
+        for marker, selektor in pelny.items():
+            if str(marker) == k:
+                out[marker] = selektor
+    return vol.Schema(out)
+
+
 class DomownikOptionsFlow(OptionsFlow):
+    """„Konfiguruj”: menu działów zamiast jednego długiego formularza."""
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="init", menu_options=list(DZIALY))
+
+    def _obecne(self) -> dict[str, Any]:
+        return {**self.config_entry.data, **self.config_entry.options}
+
+    async def _krok(self, dzial: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            if _bad_agent(self.hass, user_input[CONF_AGENT]):
+            if CONF_AGENT in user_input and _bad_agent(self.hass, user_input[CONF_AGENT]):
                 errors[CONF_AGENT] = "petla"
             else:
-                return self.async_create_entry(data=user_input)
-        current = {**self.config_entry.data, **self.config_entry.options}
-        return self.async_show_form(step_id="init", data_schema=_schema(self.hass, current), errors=errors)
+                if "gadatliwosc" in user_input:
+                    user_input["gadatliwosc"] = int(user_input["gadatliwosc"])
+                return self.async_create_entry(data={**self.config_entry.options, **user_input})
+        return self.async_show_form(step_id=dzial, data_schema=_dzial(self.hass, self._obecne(), DZIALY[dzial]),
+                                    errors=errors)
+
+    async def async_step_charakter(self, user_input=None):
+        return await self._krok("charakter", user_input)
+
+    async def async_step_glos(self, user_input=None):
+        return await self._krok("glos", user_input)
+
+    async def async_step_noc(self, user_input=None):
+        return await self._krok("noc", user_input)
+
+    async def async_step_nauka(self, user_input=None):
+        return await self._krok("nauka", user_input)
+
+    async def async_step_internet(self, user_input=None):
+        return await self._krok("internet", user_input)
+
+    async def async_step_bezpieczenstwo(self, user_input=None):
+        return await self._krok("bezpieczenstwo", user_input)
+
+    async def async_step_okazje(self, user_input=None):
+        return await self._krok("okazje", user_input)
+
+    async def async_step_mozgi(self, user_input=None):
+        return await self._krok("mozgi", user_input)

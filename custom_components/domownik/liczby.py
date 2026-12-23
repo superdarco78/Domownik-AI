@@ -6,6 +6,9 @@ import math
 import random
 
 
+TRYB = {"liczby": "mieszane"}  # ustawiane na każdą turę z wyboru „🔢 Liczby”
+
+
 def po_ludzku(v: float, los: random.Random | None = None) -> str:
     r = los or random
     znak = -1 if v < 0 else 1
@@ -18,12 +21,16 @@ def po_ludzku(v: float, los: random.Random | None = None) -> str:
     if ulamek > 0.9:
         return f"{pref}{cale + 1}"
     dokladnie = f"{pref}{cale},{round(ulamek * 10)}"
+    if TRYB["liczby"] == "dokladnie":
+        return dokladnie
     if ulamek >= 0.6:
         luzem = [f"prawie {pref}{cale + 1}", f"koło {pref}{cale + 1}", f"niecałe {pref}{cale + 1}"]
     elif ulamek <= 0.35:
         luzem = [f"ponad {pref}{cale}", f"{pref}{cale} z kawałkiem", f"troszkę ponad {pref}{cale}"]
     else:
         luzem = [f"{pref}{cale} i pół", f"jakieś {pref}{cale} i pół"]
+    if TRYB["liczby"] == "po_ludzku":
+        return r.choice(luzem)
     return r.choice([dokladnie, dokladnie, *luzem])
 
 

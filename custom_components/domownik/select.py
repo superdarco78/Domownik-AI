@@ -1,0 +1,38 @@
+"""Wybory Ducha: charakter, humor, liczby."""
+
+from __future__ import annotations
+
+from homeassistant.components.select import SelectEntity
+
+from .const import DOMAIN, HUMOR_LEVELS, PERSONAS
+from .encje import DuchEncja
+
+_CHARAKTER = {"kumpel": "Kumpel", "luzak": "Luzak", "zadziorny": "Zadziorny", "cieply": "Ciepły",
+              "gawedziarz": "Gawędziarz", "lokaj": "Lokaj", "konkretny": "Konkretny", "wlasny": "Własny"}
+_HUMOR = {"brak": "Bez żartów", "troche": "Trochę", "duzo": "Dużo"}
+_LICZBY = {"mieszane": "Raz tak, raz tak", "dokladnie": "Dokładnie", "po_ludzku": "Po ludzku"}
+
+
+async def async_setup_entry(hass, entry, async_add_entities) -> None:
+    eng = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([
+        Wybor(eng, "persona", "🎭 Charakter", "mdi:drama-masks", {k: _CHARAKTER.get(k, k) for k in PERSONAS}),
+        Wybor(eng, "humor", "😄 Humor", "mdi:emoticon-happy-outline", {k: _HUMOR.get(k, k) for k in HUMOR_LEVELS}),
+        Wybor(eng, "liczby", "🔢 Liczby", "mdi:numeric", _LICZBY, domyslne="mieszane"),
+    ])
+
+
+class Wybor(DuchEncja, SelectEntity):
+    def __init__(self, eng, klucz, nazwa, ikona, mapa: dict[str, str], domyslne: str | None = None) -> None:
+        super().__init__(eng, f"wybor_{klucz}", nazwa, ikona)
+        self._klucz, self._mapa, self._dom = klucz, mapa, domyslne
+        self._attr_options = list(mapa.values())
+
+    @property
+    def current_option(self):
+        v = self.engine.options.get(self._klucz, self._dom)
+        return self._mapa.get(v)
+
+    async def async_select_option(self, option: str) -> None:
+        klucz = next(k for k, v in self._mapa.items() if v == option)
+        self.engine.ustaw(self._klucz, klucz)

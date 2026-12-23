@@ -43,7 +43,8 @@ from .dusza import Dusza
 from .proactive import anyone_home, find_events, find_more_events, in_quiet_hours, someone_busy
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.STT, Platform.TTS]
+PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.STT, Platform.TTS, Platform.SWITCH,
+             Platform.SELECT, Platform.NUMBER, Platform.BUTTON, Platform.TODO]
 CONF_AI_TASK = "ai_task_entity"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -70,7 +71,13 @@ class Engine:
 
     @property
     def options(self) -> dict[str, Any]:
-        return {**DEFAULTS, **self.entry.data, **self.entry.options}
+        # ustawienia z przełączników urządzenia (bez przeładowania integracji)
+        return {**DEFAULTS, **self.entry.data, **self.entry.options, **self.memory.data.get("ustawienia", {})}
+
+    def ustaw(self, klucz: str, wartosc) -> None:
+        self.memory.data.setdefault("ustawienia", {})[klucz] = wartosc
+        self.memory.save()
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
 
     # ---------- start / stop ----------
     async def async_start(self) -> None:
@@ -134,8 +141,9 @@ class Engine:
         )
         from . import noc  # noqa: PLC0415
 
-        quiet = noc.cicho_teraz(self.hass, in_quiet_hours(o["quiet_start"], o["quiet_end"])) and not pilne
-        if (svc := o.get("notify_service")) and not quiet:
+        godziny = in_quiet_hours(o["quiet_start"], o["quiet_end"])
+        quiet = (noc.cicho_teraz(self.hass, godziny) if o.get("noc_z_sytuacji", True) else godziny) and not pilne
+        if (svc := o.get("notify_service")) and not (quiet and o.get("noc_tylko_panel", True)):
             data: dict[str, Any] = {"tag": f"{DOMAIN}_{tag}"}
             if actions:
                 data["actions"] = actions
@@ -165,7 +173,7 @@ class Engine:
         events = find_events(self.hass) + find_more_events(self.hass)
         now = dt_util.now()
         g = now.hour + now.minute / 60
-        if home and self._poranek != today and _hour(b) <= g < 11:
+        if home and o.get("powitanie_rano", True) and self._poranek != today and _hour(b) <= g < 11:
             self._poranek = today
             from .dusza import Zdarzenie  # noqa: PLC0415
             from .context import house_snapshot  # noqa: PLC0415
@@ -181,7 +189,8 @@ class Engine:
             if spokoj and zdarzenie.rodzaj not in ("alarm_czujnik", "dym", "zalanie"):
                 continue  # „daj mi spokój” – tylko pilne
             # alarm czujnika (dym, gaz, zalanie) powtarza się co 15 min, dopóki trwa
-            if not self.memory.cooldown_ok(key, 0.25 if zdarzenie.rodzaj == "alarm_czujnik" else PROACTIVE_COOLDOWN_H):
+            if not self.memory.cooldown_ok(key, 0.25 if zdarzenie.rodzaj == "alarm_czujnik" else
+                                         {1: 8, 2: 5, 3: PROACTIVE_COOLDOWN_H, 4: 2, 5: 1}.get(int(o.get("gadatliwosc", 3)), PROACTIVE_COOLDOWN_H)):
                 continue
             zam = self.dusza.przezyj(zdarzenie, ktos_w_domu=home, ktos_zajety=busy)
             self._log(key, zam)
@@ -261,7 +270,7 @@ class Engine:
     async def _nightly(self, _now=None) -> None:
         from .rece import _engine  # noqa: PLC0415
 
-        if _engine(self.hass) is self:
+        if _engine(self.hass) is self and self.options.get("samonaprawa", True):
             from . import noc  # noqa: PLC0415
 
             try:
@@ -426,6 +435,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from .rece import async_register  # noqa: PLC0415
 
     async_register(hass)
+    from .panel import async_zarejestruj  # noqa: PLC0415
+
+    await async_zarejestruj(hass)
     return True
 
 

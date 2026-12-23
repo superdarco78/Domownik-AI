@@ -31,22 +31,92 @@
     "step": {
       "init": {
         "title": "Domowy Duch",
-        "description": "Wybierz mózg AI, który już masz w Home Assistant, i nadaj Domownikowi charakter. Wszystko zmienisz później w Konfiguruj.",
+        "description": "Co chcesz ustawić?",
+        "menu_options": {
+          "charakter": "🎭 Charakter i humor",
+          "glos": "🔊 Głos i emocje",
+          "noc": "🌙 Noc i spokój",
+          "nauka": "🧠 Nauka i pamięć",
+          "internet": "🌍 Rozmowa i internet",
+          "bezpieczenstwo": "🛡️ Bezpieczeństwo",
+          "okazje": "🎄 Okazje i rutyny",
+          "mozgi": "🧩 Mózgi AI"
+        }
+      },
+      "charakter": {
+        "title": "🎭 Charakter i humor",
         "data": {
-          "agent": "Mózg AI (agent rozmowy, np. Claude)",
           "name": "Imię asystenta",
           "persona": "Charakter",
           "persona_custom": "Własny opis charakteru (gdy „Własny”)",
           "humor": "Poczucie humoru",
-          "ai_task_entity": "Zadania AI do podsumowań (opcjonalnie)",
-          "notify_service": "Powiadomienia na telefon",
+          "length": "Długość odpowiedzi",
+          "liczby": "Liczby",
+          "gadatliwosc": "Jak często sam zagaduje (1 prawie wcale – 5 gaduła)",
+          "imie": "Zwracanie się po imieniu",
+          "wtracenia": "Ludzkie wtrącenia („no”, „hmm”, „słuchaj”)",
+          "zart_dnia": "Żart dnia",
+          "ciekawostki": "Ciekawostki od czasu do czasu",
+          "dzieci_prosciej": "Do dzieci prościej i weselej"
+        }
+      },
+      "glos": {
+        "title": "🔊 Głos i emocje",
+        "data": {
           "tts_entity": "Głos (TTS, opcjonalnie)",
           "media_player": "Głośnik do zagadywania (opcjonalnie)",
-          "proactive": "Sam z siebie zagaduje",
-          "autonomy": "Co może robić sam",
+          "notify_service": "Powiadomienia na telefon",
+          "tempo": "Tempo mówienia",
+          "szept_z_sytuacji": "Szepcze, gdy szepczesz; ciszej, gdy ktoś śpi",
+          "emocje_w_glosie": "Emocje w głosie (radość, spokój, ciepło, żart)"
+        }
+      },
+      "noc": {
+        "title": "🌙 Noc i spokój",
+        "data": {
+          "noc_tylko_panel": "W nocy tylko panel – bez głosu i dzwonka (alarmy zawsze)",
+          "noc_z_sytuacji": "Noc wyczuwaj z sytuacji (ktoś śpi, ciemno), nie tylko z godzin",
           "quiet_start": "Cisza nocna od",
-          "quiet_end": "Cisza nocna do",
-          "length": "Długość odpowiedzi",
+          "quiet_end": "Cisza nocna do"
+        }
+      },
+      "nauka": {
+        "title": "🧠 Nauka i pamięć",
+        "data": {
+          "samonaprawa": "Nocna samonaprawa i raport rano w panelu",
+          "pamiec_rzeczy": "Pamięć rzeczy („kluczyki są w szufladzie”)",
+          "dopytywanie": "Gdy nie rozumie",
+          "ai_task_entity": "Zadania AI do podsumowań (opcjonalnie)"
+        }
+      },
+      "internet": {
+        "title": "🌍 Rozmowa i internet",
+        "data": {
+          "luzna_rozmowa": "Luźna rozmowa o wszystkim (nie tylko o domu)",
+          "internet": "Świeże fakty z internetu",
+          "proactive": "Sam z siebie zagaduje"
+        }
+      },
+      "bezpieczenstwo": {
+        "title": "🛡️ Bezpieczeństwo",
+        "data": {
+          "autonomy": "Co może robić sam",
+          "straznik": "Strażnik: sam pilnuje błędów i logów",
+          "goscie_prywatnosc": "Przy gościach nic prywatnego"
+        }
+      },
+      "okazje": {
+        "title": "🎄 Okazje i rutyny",
+        "data": {
+          "okazje": "Święta i okazje w nastroju",
+          "powitanie_rano": "Sam wita się rano",
+          "przypomnienia_zdarzen": "Przypomnienia przy wyjściu i powrocie"
+        }
+      },
+      "mozgi": {
+        "title": "🧩 Mózgi AI",
+        "data": {
+          "agent": "Mózg AI (agent rozmowy, np. Claude)",
           "agent_backup": "Zapasowy mózg (gdy główny nie działa)"
         }
       }
@@ -85,6 +155,33 @@
       "options": {
         "krotko": "Bardzo krótko (1–2 zdania)",
         "normalnie": "Normalnie (2–3 zdania)"
+      }
+    },
+    "liczby": {
+      "options": {
+        "mieszane": "Raz dokładnie, raz po ludzku",
+        "dokladnie": "Zawsze dokładnie",
+        "po_ludzku": "Zawsze po ludzku"
+      }
+    },
+    "imie": {
+      "options": {
+        "rzadko": "Rzadko",
+        "nigdy": "Nigdy",
+        "czesto": "Często"
+      }
+    },
+    "dopytywanie": {
+      "options": {
+        "nigdy": "Zgaduje i robi",
+        "przy_watpliwosci": "Dopyta jednym słowem, gdy 50/50"
+      }
+    },
+    "tempo": {
+      "options": {
+        "normalnie": "Normalnie",
+        "wolniej": "Wolniej",
+        "szybciej": "Szybciej"
       }
     }
   },

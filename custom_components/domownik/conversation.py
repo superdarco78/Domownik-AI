@@ -330,6 +330,11 @@ def dziennik_polecen(hass, wpis: dict) -> None:
         d.append(wpis)
         del d[:-200]
         _save(hass)
+        from homeassistant.helpers.dispatcher import async_dispatcher_send  # noqa: PLC0415
+
+        from .const import SIGNAL_UPDATED  # noqa: PLC0415
+
+        async_dispatcher_send(hass, SIGNAL_UPDATED)
     except Exception:  # noqa: BLE001
         pass
 
@@ -466,6 +471,17 @@ class DomownikAgent(conversation.ConversationEntity):
         self, user_input: conversation.ConversationInput
     ) -> conversation.ConversationResult:
         engine = self._engine
+        try:
+            from .liczby import TRYB  # noqa: PLC0415
+
+            TRYB["liczby"] = engine.options.get("liczby", "mieszane")
+            from . import okazje as _ok, sytuacja as _sy  # noqa: PLC0415
+
+            _ok.WLACZONE["tak"] = engine.options.get("okazje", True)
+            _sy.WLACZONE["szept"] = engine.options.get("szept_z_sytuacji", True)
+            _sy.WLACZONE["emocje"] = engine.options.get("emocje_w_glosie", True)
+        except Exception:  # noqa: BLE001
+            pass
         opts = engine.options
         mem = engine.memory.data
         person = person_for_user(self.hass, user_input.context.user_id)
@@ -537,7 +553,7 @@ class DomownikAgent(conversation.ConversationEntity):
             try:
                 from . import rzeczy  # noqa: PLC0415
 
-                if zd := rzeczy.szybko(self.hass, text):
+                if opts.get("pamiec_rzeczy", True) and (zd := rzeczy.szybko(self.hass, text)):
                     self.hass.data[f"{DOMAIN}_droga"] = "rzeczy"
                     response = intent.IntentResponse(language=user_input.language)
                     response.async_set_speech(zd)
@@ -615,6 +631,13 @@ class DomownikAgent(conversation.ConversationEntity):
             examples=char.przyklady if opts["persona"] != "wlasny" else None,
             length=opts.get("length", "krotko"),
         )
+        try:
+            from .opcje import zdania  # noqa: PLC0415
+
+            if dod := zdania(opts):
+                prompt += "\n\nTWOJE USTAWIENIA (od domowników):\n" + dod
+        except Exception:  # noqa: BLE001
+            pass
         if user_input.extra_system_prompt:
             prompt += "\n\n" + user_input.extra_system_prompt
         dyn = [

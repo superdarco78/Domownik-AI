@@ -50,8 +50,13 @@ def okazja(dzis: date) -> tuple[str, str, int] | None:
     return None
 
 
+WLACZONE = {"tak": True}
+
+
 def linia(dzis: date) -> tuple[str, str | None]:
     """Linijka dla modelu i znacznik głosu na dziś."""
+    if not WLACZONE["tak"]:
+        return "", None
     o = okazja(dzis)
     if not o:
         return "", None

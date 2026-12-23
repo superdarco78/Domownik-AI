@@ -31,22 +31,92 @@
     "step": {
       "init": {
         "title": "Domowy Duch",
-        "description": "Pick an AI brain you already have in Home Assistant and give Domownik a character.",
+        "description": "What do you want to set?",
+        "menu_options": {
+          "charakter": "🎭 Character and humour",
+          "glos": "🔊 Voice and emotions",
+          "noc": "🌙 Night and quiet",
+          "nauka": "🧠 Learning and memory",
+          "internet": "🌍 Conversation and internet",
+          "bezpieczenstwo": "🛡️ Safety",
+          "okazje": "🎄 Occasions and routines",
+          "mozgi": "🧩 AI brains"
+        }
+      },
+      "charakter": {
+        "title": "🎭 Character and humour",
         "data": {
-          "agent": "AI brain (conversation agent)",
           "name": "Assistant name",
           "persona": "Character",
           "persona_custom": "Custom character (when 'Custom')",
           "humor": "Humour",
-          "ai_task_entity": "AI task for summaries (optional)",
-          "notify_service": "Phone notifications",
+          "length": "Answer length",
+          "liczby": "Numbers",
+          "gadatliwosc": "How often it speaks up (1 rarely – 5 chatty)",
+          "imie": "Using your name",
+          "wtracenia": "Human fillers (\"well\", \"hmm\")",
+          "zart_dnia": "Joke of the day",
+          "ciekawostki": "Fun facts now and then",
+          "dzieci_prosciej": "Simpler and merrier with kids"
+        }
+      },
+      "glos": {
+        "title": "🔊 Voice and emotions",
+        "data": {
           "tts_entity": "Voice (TTS, optional)",
           "media_player": "Speaker (optional)",
-          "proactive": "Speaks up on its own",
-          "autonomy": "Autonomy",
+          "notify_service": "Phone notifications",
+          "tempo": "Speaking pace",
+          "szept_z_sytuacji": "Whispers when you whisper; quieter when someone sleeps",
+          "emocje_w_glosie": "Emotions in voice"
+        }
+      },
+      "noc": {
+        "title": "🌙 Night and quiet",
+        "data": {
+          "noc_tylko_panel": "At night only the panel – no voice, no phone sound (alarms always)",
+          "noc_z_sytuacji": "Sense night from the situation, not only hours",
           "quiet_start": "Quiet hours from",
-          "quiet_end": "Quiet hours until",
-          "length": "Answer length",
+          "quiet_end": "Quiet hours until"
+        }
+      },
+      "nauka": {
+        "title": "🧠 Learning and memory",
+        "data": {
+          "samonaprawa": "Night self-repair and morning report",
+          "pamiec_rzeczy": "Remember where things are",
+          "dopytywanie": "When unsure",
+          "ai_task_entity": "AI task for summaries (optional)"
+        }
+      },
+      "internet": {
+        "title": "🌍 Conversation and internet",
+        "data": {
+          "luzna_rozmowa": "Small talk about anything",
+          "internet": "Fresh facts from the internet",
+          "proactive": "Speaks up on its own"
+        }
+      },
+      "bezpieczenstwo": {
+        "title": "🛡️ Safety",
+        "data": {
+          "autonomy": "Autonomy",
+          "straznik": "Guard: watches errors and logs",
+          "goscie_prywatnosc": "Nothing private when guests are around"
+        }
+      },
+      "okazje": {
+        "title": "🎄 Occasions and routines",
+        "data": {
+          "okazje": "Holidays and occasions in mood",
+          "powitanie_rano": "Greets in the morning",
+          "przypomnienia_zdarzen": "Reminders when leaving and coming home"
+        }
+      },
+      "mozgi": {
+        "title": "🧩 AI brains",
+        "data": {
+          "agent": "AI brain (conversation agent)",
           "agent_backup": "Backup brain (when main fails)"
         }
       }
@@ -85,6 +155,33 @@
       "options": {
         "krotko": "Very short",
         "normalnie": "Normal"
+      }
+    },
+    "liczby": {
+      "options": {
+        "mieszane": "Mixed",
+        "dokladnie": "Exact",
+        "po_ludzku": "Human"
+      }
+    },
+    "imie": {
+      "options": {
+        "rzadko": "Rarely",
+        "nigdy": "Never",
+        "czesto": "Often"
+      }
+    },
+    "dopytywanie": {
+      "options": {
+        "nigdy": "Guess and do",
+        "przy_watpliwosci": "Ask one word when 50/50"
+      }
+    },
+    "tempo": {
+      "options": {
+        "normalnie": "Normal",
+        "wolniej": "Slower",
+        "szybciej": "Faster"
       }
     }
   },

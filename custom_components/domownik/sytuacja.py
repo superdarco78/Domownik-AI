@@ -93,11 +93,16 @@ def ktos_spi(hass) -> bool:
         return False
 
 
+WLACZONE = {"szept": True, "emocje": True}
+
+
 def glos_z_sytuacji(hass) -> tuple[str | None, str | None]:
     """(głośność, znacznik dla głosu Fish) z sytuacji – bez zegara.
 
     Szept domownika → szept Ducha; krzyk/hałas → głośniej; ktoś śpi → ciszej i miękko.
     """
+    if not WLACZONE["szept"]:
+        return None, None
     p = poziom_mowy(hass)
     if p == "szept":
         return "ciszej", "[whispering]"

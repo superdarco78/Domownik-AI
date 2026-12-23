@@ -697,6 +697,9 @@ class Internet(llm.Tool):
 
     async def async_call(self, hass, tool_input, llm_context):
         pytanie = str(tool_input.tool_args.get("pytanie", ""))[:300]
+        eng = _engine(hass)
+        if _store(hass).get("internet_off") or (eng and eng.options.get("internet", True) is False):
+            return {"z_internetu": "internet w rozmowie jest wyłączony przełącznikiem – powiedz, co wiesz sam"}
         if hass.data.get("domownik_w_sieci"):
             return {"z_internetu": "użyj swojej własnej wyszukiwarki"}
         hass.data["domownik_w_sieci"] = True

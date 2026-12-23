@@ -168,7 +168,7 @@ def async_sluchaj(hass: HomeAssistant) -> None:
         from .rece import _engine  # noqa: PLC0415
 
         eng = _engine(hass)
-        if eng is None:
+        if eng is None or eng.options.get("przypomnienia_zdarzen", True) is False:
             return
         tekst = "Przypominam: " + "; ".join(t["tekst"] for t in traf)
         hass.async_create_task(eng.deliver(tekst, tag=f"przyp_{eid.split('.')[1]}",
