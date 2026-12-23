@@ -91,8 +91,18 @@ def test_mowa_bez_powtorzenia_i_ulamkow():
     t = _na_mowe("Słucham, co słychać w domu? Na dworze pięć stopni.", "co słychać w domu")
     assert t.startswith("Na dworze")
     t = _na_mowe("W salonie dwadzieścia i siedem dziesiątych stopnia, termostat trzyma dwadzieścia jeden.", "co słychać")
-    assert "21 stopni" in t and "dziesiątych" not in t
-    assert "19 i pół" in _na_mowe("Jest dziewiętnaście i pięć dziesiątych stopnia.", "ile stopni")
+    assert ("20,7 stopnia" in t or "21 stopni" in t) and "dziesiątych" not in t
+    t2 = _na_mowe("Jest dziewiętnaście i pięć dziesiątych stopnia.", "ile stopni")
+    assert "19,5 stopnia" in t2 or "19 i pół stopni" in t2
+
+
+def test_liczby_po_ludzku_rozne():
+    import random
+    from custom_components.domownik.liczby import po_ludzku
+
+    wyniki = {po_ludzku(20.7, random.Random(i)) for i in range(40)}
+    assert "20,7" in wyniki and any("21" in w for w in wyniki) and len(wyniki) >= 3
+    assert po_ludzku(21.02) == "21" and po_ludzku(-3.2, random.Random(1)) in ("minus 3,2", "ponad minus 3", "minus 3 z kawałkiem", "troszkę ponad minus 3")
 
 
 def test_echo_tylko_chwile_po_mowie():

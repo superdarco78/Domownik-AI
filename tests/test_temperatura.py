@@ -17,10 +17,11 @@ def _run(tekst, temp=20.8):
 
 
 def test_pytania_o_pokoj():
-    assert "21 stopni" in _run("ile jest stopni w salonie")
-    assert "21 stopni" in _run("jaka temperatura w kuchni")
-    assert "21 stopni" in _run("jak ciepło w łazience")
-    assert "termometru" in _run("jaka jest temperatura w sypialni") or "czujnika" in _run("jaka jest temperatura w sypialni")
+    for q in ("ile jest stopni w salonie", "jaka temperatura w kuchni", "jak ciepło w łazience"):
+        o = _run(q)
+        assert "20,8 stopnia" in o or "21 stopni" in o, o
+    o = _run("jaka jest temperatura w sypialni")
+    assert "termometru" in o or "czujnika" in o
 
 
 def test_nie_bierze_cudzych_pytan():

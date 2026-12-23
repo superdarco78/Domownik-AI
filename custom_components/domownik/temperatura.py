@@ -91,11 +91,15 @@ def odpowiedz(hass, tekst: str) -> str | None:
     t = temperatura_pokoju(hass, pokoj.id)
     if t is None:
         return random.choice([f"Tam nie mam termometru, {w} nic nie mierzy.", f"{w.capitalize()} nie mam czujnika temperatury."])
+    from .liczby import po_ludzku  # noqa: PLC0415
+
+    ile = po_ludzku(t)
     st = round(t)
-    # pytał o jeden pokój – nie powtarzamy jego nazwy
-    zdania = [f"{st} stopni.", f"Jest {st} stopni.", f"Równe {st} stopni." if t == st else f"Koło {st} stopni."]
+    jedn = "stopnia" if "," in ile else "stopni"
+    zdania = [f"{ile} {jedn}.", f"Jest {ile} {jedn}.", f"Teraz {ile} {jedn}."]
     if st >= 24:
-        zdania += [f"{st} stopni, ciepło."]
+        zdania += [f"{ile} {jedn}, ciepło."]
     elif st <= 18:
-        zdania += [f"{st} stopni, chłodnawo."]
-    return random.choice(zdania)
+        zdania += [f"{ile} {jedn}, chłodnawo."]
+    out = random.choice(zdania)
+    return out[:1].upper() + out[1:]

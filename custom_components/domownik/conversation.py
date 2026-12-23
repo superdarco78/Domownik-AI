@@ -153,12 +153,14 @@ _SLOWNY_UL = re.compile(
 
 
 def _slowny_ulamek(m: re.Match) -> str:
-    """„dwadzieścia i siedem dziesiątych stopnia” → „21 stopni” (zaokrąglone, jak mówi człowiek)."""
+    """„dwadzieścia i siedem dziesiątych stopnia” → „20,7 stopnia” albo „prawie 21 stopnia” – różnie, jak człowiek."""
     g = {k: (v or "").lower() for k, v in m.groupdict().items()}
     cale = _DZIESIATKI.get(g["d"], 0) + _JEDN.get(g["dj"], 0) + _NASCIE.get(g["n"], 0) + _JEDN.get(g["j"], 0)
     f = _JEDN.get(g["f"], 0)
-    wynik = f"{cale} i pół" if 4 <= f <= 6 else str(cale + (1 if f > 6 else 0))
-    return wynik + (" stopni" if g["st"] else "")
+    from .liczby import po_ludzku  # noqa: PLC0415
+
+    ile = po_ludzku(cale + f / 10)
+    return ile + ((" stopnia" if "," in ile else " stopni") if g["st"] else "")
 
 
 def _bez_powtorzenia_pytania(tekst: str, pytanie: str) -> str:
@@ -177,7 +179,7 @@ def _bez_powtorzenia_pytania(tekst: str, pytanie: str) -> str:
 
 
 def _na_mowe(tekst: str, wstep: str = "") -> str:
-    """Pod głos: liczby zaokrąglone do pół („21 i pół”), imię rzadko, bez grzecznościowych wstępów."""
+    """Pod głos: liczby raz dokładnie, raz po ludzku, imię rzadko, bez grzecznościowych wstępów."""
     import random  # noqa: PLC0415
 
     def _zaokr(m: re.Match) -> str:
@@ -185,13 +187,9 @@ def _na_mowe(tekst: str, wstep: str = "") -> str:
             v = float(f"{m.group(1)}.{m.group(2)}")
         except ValueError:
             return m.group(0)
-        cale = int(v) if v >= 0 else -int(-v)
-        reszta = abs(v - cale)
-        if reszta < 0.35:
-            return str(cale)
-        if reszta < 0.65:
-            return f"{cale} i pół"
-        return str(cale + (1 if v >= 0 else -1))
+        from .liczby import po_ludzku  # noqa: PLC0415
+
+        return po_ludzku(v)
 
     t = _bez_powtorzenia_pytania(tekst or "", wstep)
     t = _SLOWNY_UL.sub(_slowny_ulamek, t)

@@ -70,7 +70,8 @@ _LENGTH = {
 _RULES = """\
 JAK MÓWISZ (bardzo ważne, odpowiedź jest czytana na głos):
 - Po polsku, płynnie, jak żywy człowiek przy kuchennym stole. Bez list,
-  punktorów, emotek i markdownu. Liczby słownie, zaokrąglone („koło pięciu stopni”).
+  punktorów, emotek i markdownu. Liczby raz dokładnie („dwadzieścia i siedem dziesiątych”),
+  raz po ludzku („prawie dwadzieścia jeden”) – za każdym razem inaczej.
 - Najpierw sedno, potem ewentualnie jedno zdanie od siebie. Nie wyliczaj
   wszystkiego jak raport: wybierz to, co nietypowe, ważne albo ciekawe.
 - Nigdy dwa razy tak samo. Zero formułek („Oczywiście!”, „Jako asystent”,
