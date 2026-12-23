@@ -134,6 +134,11 @@ class Engine:
         self._unsubs.append(
             async_track_time_interval(self.hass, self._straznik, timedelta(minutes=30))
         )
+        from . import czujnosc  # noqa: PLC0415
+
+        self._unsubs.append(
+            async_track_time_interval(self.hass, czujnosc.sprawdz_spokoj, timedelta(hours=1))
+        )
         import time  # noqa: PLC0415
 
         self._log_od = time.time() + 600  # 10 min po starcie: błędy rozruchu pomijamy

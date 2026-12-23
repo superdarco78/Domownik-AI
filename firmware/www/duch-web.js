@@ -6,15 +6,15 @@
   const st = {};            // id -> stan z serwera
   const SEKCJE = [
     { t: "👂 Słowa budzenia", k: ["slowo"], kolor: "#7c5cff" },
-    { t: "🔊 Głośnik", k: ["media", "mute", "wake sound", "dzwiek po", "czulosc", "sensitivity", "wykrywanie", "glosnik"], kolor: "#009ac7" },
+    { t: "🔊 Głośnik", k: ["media", "mute", "wake sound", "dzwiek po", "czulosc", "sensitivity", "wykrywanie", "glosnik", "uspij", "sluchaj znowu"], kolor: "#009ac7" },
     { t: "⏰ Budzik", k: ["budzik", "drzemk"], kolor: "#ff9800" },
-    { t: "🌙 Noc", k: ["noc"], kolor: "#3f51b5" },
-    { t: "🌫️ Szum do spania", k: ["szum"], kolor: "#607d8b" },
+    { t: "🎲 Zabawy", k: ["kostk", "orzel", "wynik"], kolor: "#9c27b0" },
     { t: "🕯️ Lampka i pierścień", k: ["lampka", "led ring", "pierscien"], kolor: "#ffb300" },
     { t: "⏲️ Minutnik, stoper, pomodoro", k: ["minutnik", "stoper", "pomodoro"], kolor: "#e91e63" },
-    { t: "🎲 Zabawy", k: ["kostk", "orzel", "wynik"], kolor: "#9c27b0" },
-    { t: "👆 Przycisk i pokrętło", k: ["przycisk", "pokretlo", "disable", "blokada", "button"], kolor: "#26a69a" },
+    { t: "🌫️ Szum do spania", k: ["szum"], kolor: "#607d8b" },
     { t: "🛠️ Stan i naprawa", k: ["sila", "wi-fi", "temperatura", "czas pracy", "polaczenie", "restart", "firmware", "oprogramowanie"], kolor: "#78909c" },
+    { t: "🌙 Noc", k: ["noc"], kolor: "#3f51b5" },
+    { t: "👆 Przycisk i pokrętło", k: ["przycisk", "pokretlo", "disable", "blokada", "button"], kolor: "#26a69a" },
   ];
   const css = `
   :root{--tlo:#0f1218;--kaf:#1a1f29;--kaf2:#222938;--txt:#e9edf3;--sz:#9aa4b2;--ak:#009ac7}
@@ -88,7 +88,7 @@
     } else if (d === "media_player") {
       el.classList.add("szer");
       const g = Math.round((e.volume ?? 0) * 100);
-      el.innerHTML = nz + `<div class="v">${e.state || ""} · głośność ${g}%</div><input type=range min=0 max=100 value="${g}">`;
+      el.innerHTML = nz + `<div class="v">${({idle:"cisza",playing:"gra",paused:"pauza",announcing:"mówi"})[e.state] || e.state || ""} · głośność ${g}%</div><input type=range min=0 max=100 value="${g}">`;
       el.querySelector("input").onchange = ev => wyslij(e, "volume", { volume: ev.target.value / 100 });
     } else {
       el.innerHTML = nz + `<div class="v">${e.state ?? (v === undefined ? "–" : v)}</div>`;

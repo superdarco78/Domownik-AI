@@ -433,6 +433,13 @@ class DomownikAgent(conversation.ConversationEntity):
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=False
             )
+        if self._samo_slowo(user_input):
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech("")
+            self._zapisz_w_dzienniku(user_input, "samo_slowo", "", t0)
+            return conversation.ConversationResult(
+                response=response, conversation_id=user_input.conversation_id, continue_conversation=False
+            )
         if self._szum_w_dogrywce(user_input):
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech("")
@@ -517,6 +524,16 @@ class DomownikAgent(conversation.ConversationEntity):
         except Exception:  # noqa: BLE001
             return False
 
+    def _samo_slowo(self, user_input) -> bool:
+        """Głośnik usłyszał tylko słowo budzenia (czasem kilka razy) albo nic – np. z telewizora.
+        Pomysł z forów HA: taki zapis odrzucić po cichu zamiast pytać „słucham?”."""
+        if not user_input.satellite_id:
+            return False
+        t = re.sub(r"[^\w\s]", " ", (user_input.text or "").lower())
+        t = re.sub(r"\b(ok(ej|ay)?|hej|hey|halo|s[lł]uchaj|no|eee*|yyy*)\b", " ", t)
+        t = re.sub(r"\b(duch\w*|echo|domk\w*|duszk\w*|nabu)\b", " ", t)
+        return not t.strip()
+
     def _szum_w_dogrywce(self, user_input) -> bool:
         """Dogrywka bez słowa budzenia łapie też dom: telewizor, rozmowy, echo. Jedno-dwa słowa,
         które nie są jasnym poleceniem ani odpowiedzią („Duch”, „Odsącz.”), to szum, nie rozkaz.
@@ -559,6 +576,13 @@ class DomownikAgent(conversation.ConversationEntity):
 
     def _zapisz_w_dzienniku(self, user_input, droga: str, mowa: str, t0: float) -> None:
         czas_s = round(time.monotonic() - t0, 2)
+        if user_input.satellite_id and droga in ("telewizor", "szum", "samo_slowo", "echo"):
+            try:
+                from . import czujnosc  # noqa: PLC0415
+
+                self.hass.async_create_task(czujnosc.falszywe_budzenie(self.hass))
+            except Exception:  # noqa: BLE001
+                pass
         try:
             from . import sytuacja  # noqa: PLC0415
 
