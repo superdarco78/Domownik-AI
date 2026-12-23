@@ -70,6 +70,11 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.9.7": [
+        "🎛️ Panel Duch → zakładka „Pokrętło Nabu”: kreator trybów – dodawaj i usuwaj urządzenia, ustaw, co mówi Nabu",
+        "🗣️ Głosem: „nie ściszaj telewizora” / „ściszaj telewizor”",
+        "⚙️ Konfiguruj → nowy dział „🎛️ Pokrętło i przycisk Nabu”",
+    ],
     "0.9.6": [
         "🎛️ Pokrętło w każdym trybie: 2× = następny pokój (Nabu mówi nazwę), obrót = wartość z komunikatem, przytrzymanie = wł./wył.",
         "🎬 Nowy tryb „Sceny”: obrót przewija sceny i skrypty, przytrzymanie uruchamia",
