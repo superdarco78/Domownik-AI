@@ -101,7 +101,8 @@
           "proactive": "Speaks up on its own",
           "nabu_gesty": "Voice PE button gestures (2× light, 3× good night, long = quiet house)",
           "nabu_pierscien": "Voice PE ring shows colour and level of every change (light yellow, heating red, volume blue, blinds green)",
-          "nabu_alarm": "Voice PE red ring and bell on smoke, flood, gas, alarm"
+          "nabu_alarm": "Voice PE red ring and bell on smoke, flood, gas, alarm",
+          "nabu_pytania": "Duch asks yes/no questions on Voice PE (proposals; never locks, gate, alarm)"
         }
       },
       "bezpieczenstwo": {

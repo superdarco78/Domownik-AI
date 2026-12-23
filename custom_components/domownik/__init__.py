@@ -158,6 +158,15 @@ class Engine:
                 nabu.pokaz(self.hass, (0, 154, 199), 100, wszystkie=True)
             except Exception:  # noqa: BLE001
                 pass
+        if actions and not quiet and o.get("nabu_pytania", True):
+            tak = next((a["action"] for a in actions if "_TAK_" in a.get("action", "")), None)
+            nie = next((a["action"] for a in actions if "_NIE_" in a.get("action", "")), None)
+            if tak:
+                from . import nabu  # noqa: PLC0415
+
+                self.hass.async_create_task(nabu.zapytaj(self.hass, message, tak, nie))
+                if any((st := self.hass.states.get(g["satelita"])) and st.state == "idle" for g in nabu.znajdz(self.hass).values()):
+                    speak = False  # Nabu samo zapyta – bez drugiego czytania tego samego
         if speak and not quiet and o.get("tts_entity") and o.get("media_player"):
             przyciszone = await self._przycisz(o["media_player"])
             await self.hass.services.async_call(

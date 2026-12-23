@@ -597,14 +597,16 @@ class ZnajdzTelefon(llm.Tool):
 async def szum(hass, g: dict, kolor: str = "brown", minut: int = 60) -> str:
     """Szum do spania na Nabu (biały/różowy/brązowy). Plik robi ffmpeg raz, ~2 s, potem tylko odtwarza.
     Pomysł: reSpeakerSleep (kevinlouie); wykonanie własne."""
-    import os  # noqa: PLC0415
+    import os
 
     kolor = {"biały": "white", "bialy": "white", "różowy": "pink", "rozowy": "pink"}.get(kolor, "brown")
     kat = os.path.join(hass.config.media_dirs.get("local", hass.config.path("media")), "domowy_duch")
     plik = os.path.join(kat, f"szum_{kolor}.mp3")
     if not os.path.exists(plik):
         try:
-            from homeassistant.components.ffmpeg import get_ffmpeg_manager  # noqa: PLC0415
+            from homeassistant.components.ffmpeg import (
+                get_ffmpeg_manager,
+            )
 
             bin_ = get_ffmpeg_manager(hass).binary
         except Exception:  # noqa: BLE001
@@ -629,6 +631,38 @@ async def szum(hass, g: dict, kolor: str = "brown", minut: int = 60) -> str:
 
     hass.async_create_task(_koniec())
     return f"szum {kolor} na {minut} min"
+
+
+_WRAZLIWE = ("zam", "bram", "alarm", "drzwi", "domofon", "furtk")
+
+
+async def zapytaj(hass, pytanie: str, tak: str, nie: str | None = None) -> None:
+    """Propozycja Ducha jako pytanie na Nabu: „Zgasić światło w kuchni?” → „tak” = to samo co przycisk TAK
+    w telefonie. Nigdy przy zamkach, bramie, alarmie, drzwiach (tylko telefon). Pomysł: assist_satellite.ask_question
+    (HA 2025.7+), wyoming-enhancements (FutureProofHomes); wykonanie własne."""
+    if any(w in pytanie.lower() for w in _WRAZLIWE):
+        return
+    if not any(s.state == "home" for s in hass.states.async_all("person")):
+        return
+    cele = [g for g in znajdz(hass).values() if (st := hass.states.get(g["satelita"])) and st.state == "idle"]
+    if not cele:
+        return
+    g = next((x for x in cele if x["satelita"] == hass.data.get(f"{DOMAIN}_nabu_rozmowa")), cele[0])
+    try:
+        odp = await hass.services.async_call("assist_satellite", "ask_question", {
+            "entity_id": g["satelita"], "question": bez_paska(pytanie), "preannounce": True,
+            "answers": [{"id": "tak", "sentences": ["tak", "jasne", "dawaj", "zrób to", "ok", "pewnie", "poproszę"]},
+                        {"id": "nie", "sentences": ["nie", "zostaw", "nie trzeba", "później", "nie teraz"]}]},
+            blocking=True, return_response=True)
+    except Exception:
+        _LOGGER.debug("Pytanie na Nabu nie wyszło", exc_info=True)
+        return
+    wynik = ((odp or {}).get(g["satelita"]) or odp or {})
+    ident = (wynik.get("id") if isinstance(wynik, dict) else None)
+    akcja = tak if ident == "tak" else (nie if ident == "nie" else None)
+    _zdarzenie(hass, g, "odpowiedz", odpowiedz=ident)
+    if akcja:
+        hass.bus.async_fire("mobile_app_notification_action", {"action": akcja, "zrodlo": "nabu"})
 
 
 NARZEDZIA = (Glosnik, ZnajdzTelefon)
