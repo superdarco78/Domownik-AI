@@ -43,7 +43,7 @@ from .dusza import Dusza
 from .proactive import anyone_home, find_events, find_more_events, in_quiet_hours, someone_busy
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.TTS]
+PLATFORMS = [Platform.CONVERSATION, Platform.SENSOR, Platform.STT, Platform.TTS]
 CONF_AI_TASK = "ai_task_entity"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -486,6 +486,32 @@ def _register_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, "zapomnij", forget, vol.Schema({vol.Required("fakt"): cv.string}))
     hass.services.async_register(DOMAIN, "podsumuj_dzien", reflect)
     hass.services.async_register(DOMAIN, "zagadaj", talk, vol.Schema({vol.Required("o_czym"): cv.string}))
+
+    async def dziennik(call: ServiceCall) -> dict:
+        """Ostatnie polecenia głosowe z oceną – do szukania, co się sypie."""
+        from .rece import _store  # noqa: PLC0415
+
+        d = _store(hass).get("dziennik", [])
+        ile = call.data.get("ile", 30)
+        oceny: dict[str, int] = {}
+        drogi: dict[str, int] = {}
+        for w in d:
+            oceny[w.get("ocena", "?")] = oceny.get(w.get("ocena", "?"), 0) + 1
+            drogi[w.get("droga", "?")] = drogi.get(w.get("droga", "?"), 0) + 1
+        czasy = sorted(w.get("czas_s", 0) for w in d)
+        return {
+            "wszystkich": len(d),
+            "oceny": oceny,
+            "drogi": drogi,
+            "mediana_czasu_s": czasy[len(czasy) // 2] if czasy else None,
+            "ostatnie": d[-ile:],
+        }
+
+    hass.services.async_register(
+        DOMAIN, "dziennik_polecen", dziennik,
+        vol.Schema({vol.Optional("ile", default=30): vol.All(vol.Coerce(int), vol.Range(1, 200))}),
+        supports_response=SupportsResponse.ONLY,
+    )
 
     async def test_glosu(call: ServiceCall) -> dict:
         """Nagrywa zdanie Głosem Ducha do /media/domowy_duch/ (do odsłuchu i sprawdzenia)."""

@@ -57,3 +57,11 @@ test_glosu:
     styl:
       selector:
         text:
+
+dziennik_polecen:
+  fields:
+    ile:
+      selector:
+        number:
+          min: 1
+          max: 200

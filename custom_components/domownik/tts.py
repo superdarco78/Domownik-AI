@@ -102,7 +102,8 @@ def podziel_na_zdania(tekst: str) -> list[str]:
 
 
 async def async_mow(
-    hass: HomeAssistant, tekst: str, jezyk: str = "pl-PL", glos: str | None = None, styl: str | None = None
+    hass: HomeAssistant, tekst: str, jezyk: str = "pl-PL", glos: str | None = None, styl: str | None = None,
+    znacznik: str | None = None,
 ) -> tuple[str, bytes, str]:
     """Zwraca (rozszerzenie, dźwięk, źródło): fish → gemini → marek. Podany głos = od razu Gemini."""
     st = _stan(hass)
@@ -110,7 +111,8 @@ async def async_mow(
     if not glos and hass.states.get(FISH) and time.monotonic() >= st.get("fish_przerwa_do", 0.0):
         t0 = time.monotonic()
         try:
-            mid = tts.generate_media_source_id(hass, tekst, FISH, "Any", {}, cache=True)
+            # Znacznik emocji Fish S2 (np. [whispering], [happy]) – głos to słyszy, ale go nie czyta.
+            mid = tts.generate_media_source_id(hass, f"{znacznik} {tekst}" if znacznik else tekst, FISH, "Any", {}, cache=True)
             async with asyncio.timeout(CZEKAJ_FISH_S):
                 ext, dane = await tts.async_get_media_source_audio(hass, mid)
             st["ostatnio"] = "fish"
@@ -194,11 +196,16 @@ class GlosDucha(TextToSpeechEntity):
         return polskie + reszta
 
     async def _kawalek(self, tekst: str, language: str, options: dict[str, Any]) -> tuple[str, bytes]:
-        ext, dane, _ = await async_mow(self.hass, tekst, language, options.get("voice"), options.get("style"))
         try:
             from .nastroj import ustawienia_glosu  # noqa: PLC0415
 
             u = ustawienia_glosu(self.hass)
+        except Exception:  # noqa: BLE001
+            u = {}
+        ext, dane, _ = await async_mow(
+            self.hass, tekst, language, options.get("voice"), options.get("style"), u.get("znacznik")
+        )
+        try:
             nowe = await wyrownaj(self.hass, dane, u.get("glosnosc"), u.get("tempo"))
             if nowe:
                 return "mp3", nowe

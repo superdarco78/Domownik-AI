@@ -271,6 +271,37 @@ def _zapisz_watek(hass, klucz: str, cid: str | None) -> None:
         hass.data.setdefault(f"{DOMAIN}_watki", {})[klucz] = (cid, time.monotonic())
 
 
+_NIEZROZUMIAL = re.compile(
+    r"nie (zrozumia|dosłysza|us[łl]ysza|wiem, o co)|możesz powt|powt[oó]rz|nie mam dost[eę]pu|nie da si[eę]|nie mog[eę]",
+    re.I,
+)
+
+
+def dziennik_polecen(hass, wpis: dict) -> None:
+    """Dziennik każdego polecenia: co powiedział, którą drogą poszło, ile trwało i czy się udało."""
+    try:
+        from .rece import _save, _store  # noqa: PLC0415
+
+        d = _store(hass).setdefault("dziennik", [])
+        d.append(wpis)
+        del d[:-200]
+        _save(hass)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def ocena_polecenia(droga: str, odp: str, czas_s: float) -> str:
+    if droga in ("blad", "echo"):
+        return droga
+    if _NIEZROZUMIAL.search(odp or ""):
+        return "niezrozumiane"
+    if droga == "urwane":
+        return "czeka_na_reszte"
+    if czas_s > 6:
+        return "za_wolno"
+    return "ok"
+
+
 def _wpadka(hass, prosba: str, odpowiedz: str) -> None:
     """Każde „nie da się” trafia do dziennika wpadek – strażnik i Duch wracają do nich."""
     try:
@@ -312,24 +343,53 @@ class DomownikAgent(conversation.ConversationEntity):
         self, user_input: conversation.ConversationInput
     ) -> conversation.ConversationResult:
         """Osłona: cokolwiek się stanie, człowiek słyszy ludzkie zdanie, nigdy „Ups, wystąpił błąd”."""
+        t0 = time.monotonic()
         if _echo(self.hass, user_input.text):
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech("")
+            self._zapisz_w_dzienniku(user_input, "echo", "", t0)
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=False
             )
+        self.hass.data[f"{DOMAIN}_droga"] = "ai"
         try:
             result = await self._process(user_input)
         except Exception:  # noqa: BLE001
             _LOGGER.warning("Domowy Duch: rozmowa się wywróciła", exc_info=True)
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech(_ERR)
+            self._zapisz_w_dzienniku(user_input, "blad", _ERR, t0)
             return conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id)
+        mowa = ""
         try:
-            _zapamietaj_mowe(self.hass, result.response.speech.get("plain", {}).get("speech", ""))
+            mowa = result.response.speech.get("plain", {}).get("speech", "")
+            _zapamietaj_mowe(self.hass, mowa)
         except Exception:  # noqa: BLE001
             pass
+        droga = self.hass.data.get(f"{DOMAIN}_droga", "ai")
+        if result.response.response_type == intent.IntentResponseType.ERROR or mowa == _ERR:
+            droga = "blad"
+        self._zapisz_w_dzienniku(user_input, droga, mowa, t0)
         return result
+
+    def _zapisz_w_dzienniku(self, user_input, droga: str, mowa: str, t0: float) -> None:
+        czas_s = round(time.monotonic() - t0, 2)
+        try:
+            from . import sytuacja  # noqa: PLC0415
+
+            glos = sytuacja.poziom_mowy(self.hass)
+        except Exception:  # noqa: BLE001
+            glos = None
+        dziennik_polecen(self.hass, {
+            "kiedy": dt_util.now().isoformat(timespec="seconds"),
+            "duch": self.entity_id,
+            "powiedzial": (user_input.text or "")[:200],
+            "odpowiedz": (mowa or "")[:200],
+            "droga": droga,
+            "czas_s": czas_s,
+            "glos": glos,
+            "ocena": ocena_polecenia(droga, mowa, czas_s),
+        })
 
     async def _szybka_sciezka(self, user_input, text: str):
         """Proste polecenia (światło, rolety, głośność, temperatura w pokoju) robi od razu
@@ -400,6 +460,7 @@ class DomownikAgent(conversation.ConversationEntity):
         if _urwane(text):
             self.hass.data.setdefault(f"{DOMAIN}_urwane", {})[klucz_frag] = (text, time.monotonic())
             response = intent.IntentResponse(language=user_input.language)
+            self.hass.data[f"{DOMAIN}_droga"] = "urwane"
             response.async_set_speech(random.choice(["Mhm, słucham?", "Tak? Mów dalej.", "Słucham, dokończ.", "Jestem, mów."]))
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=True
@@ -408,6 +469,7 @@ class DomownikAgent(conversation.ConversationEntity):
         # Godzina liczona w kodzie – model językowy potrafi pomylić „wpół do” z minutami.
         if _CZAS.search(text) and len(text) < 60 and not nauczka:
             response = intent.IntentResponse(language=user_input.language)
+            self.hass.data[f"{DOMAIN}_droga"] = "godzina"
             response.async_set_speech(zdanie(teraz))
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id
@@ -419,6 +481,7 @@ class DomownikAgent(conversation.ConversationEntity):
 
                 if pogoda.POGODA.search(text) and (zd := await pogoda.odpowiedz(self.hass, text)):
                     response = intent.IntentResponse(language=user_input.language)
+                    self.hass.data[f"{DOMAIN}_droga"] = "pogoda"
                     response.async_set_speech(zd)
                     return conversation.ConversationResult(
                         response=response, conversation_id=user_input.conversation_id
@@ -427,6 +490,7 @@ class DomownikAgent(conversation.ConversationEntity):
                 pass
 
         if not nauczka and (szybko := await self._szybka_sciezka(user_input, text)) is not None:
+            self.hass.data[f"{DOMAIN}_droga"] = "szybka"
             return szybko
 
         if m := _REMEMBER.match(text):
@@ -595,6 +659,7 @@ class DomownikAgent(conversation.ConversationEntity):
                     extra_system_prompt=prompt,
                 )
                 if zgad and zgad.response.response_type != intent.IntentResponseType.ERROR:
+                    self.hass.data[f"{DOMAIN}_droga"] = "ai_zgadywal"
                     result = zgad
                     answer = result.response.speech.get("plain", {}).get("speech", "")
             except Exception:  # noqa: BLE001

@@ -188,6 +188,16 @@
           "description": "Styl"
         }
       }
+    },
+    "dziennik_polecen": {
+      "name": "📒 Dziennik poleceń",
+      "description": "Ostatnie polecenia głosowe z oceną: zrobione, niezrozumiane, za wolno.",
+      "fields": {
+        "ile": {
+          "name": "Ile",
+          "description": "Ile ostatnich poleceń pokazać."
+        }
+      }
     }
   }
 }

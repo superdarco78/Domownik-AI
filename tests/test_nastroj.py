@@ -22,8 +22,9 @@ def test_pora_i_styl():
     with a, b:
         linia = nastroj.ton_tury(h, "zgaś światło w salonie", datetime(2026, 12, 22, 23, 10))
     assert "noc" in linia and "usypianiu" in linia
-    assert "cicho" in nastroj.styl_glosu_teraz(h)
-    assert nastroj.ustawienia_glosu(h)["glosnosc"] == "ciszej"
+    # sama godzina 23 nie ścisza – liczy się sytuacja (nikt nie śpi wg czujników)
+    assert "cicho" not in nastroj.styl_glosu_teraz(h)
+    assert nastroj.ustawienia_glosu(h)["glosnosc"] is None
 
 
 def test_emocja_zlosc_wygrywa():
@@ -68,7 +69,7 @@ def test_glosniej_szybciej_z_jednego_zdania():
         nastroj.ucz_preferencji(h, None, "Mów głośniej, szybciej, wyraźniej, normalnie, nie cicho. Jaka jest godzina?")
         nastroj.ton_tury(h, "jaka godzina", datetime(2026, 12, 22, 23, 0))
         u = nastroj.ustawienia_glosu(h)
-    assert u == {"glosnosc": "głośniej", "tempo": "szybciej"}
+    assert u["glosnosc"] == "głośniej" and u["tempo"] == "szybciej"
 
 
 def test_echo_podwojne():

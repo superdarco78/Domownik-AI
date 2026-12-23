@@ -180,6 +180,16 @@ def preferencje_tekst(hass, osoba: str | None) -> str:
     return ("CZEGO SIĘ NAUCZYŁEŚ O STYLU (trzymaj się tego zawsze): " + "; ".join(linie) + ".") if linie else ""
 
 
+_ZNACZNIKI = {  # emocja domownika → jak ma zabrzmieć głos Fish (znaczniki S2 w nawiasach kwadratowych)
+    "radość": "[happy]",
+    "wdzięczność": "[warm]",
+    "smutek": "[soft tone]",
+    "zmęczenie": "[soft tone]",
+    "strach": "[calm]",
+    "zdenerwowanie": "[calm]",
+}
+
+
 def ton_tury(hass, tekst: str, teraz: datetime, nastroj_ducha: str = "", osoba: str | None = None) -> str:
     """Linijka dla modelu + zapis stylu głosu dla TTS (na najbliższe 90 s)."""
     nazwa, ton, styl = pora(teraz)
@@ -213,11 +223,30 @@ def ton_tury(hass, tekst: str, teraz: datetime, nastroj_ducha: str = "", osoba: 
         do = p.get("glosnosc_do")
         if g and do and teraz.isoformat() > do:
             g = None  # polecenie „głośniej/ciszej” trzyma się do rana, potem znowu wg pory
-        if not g and nazwa == "noc":
-            g = "ciszej"
-        if g == "głośniej" and "Mów cicho" in styl:
-            styl = styl.replace("Mów cicho i łagodnie", "Mów normalnie, wyraźnie i dość głośno, ale łagodnie")
-        hass.data[KLUCZ_GLOS] = {"glosnosc": g, "tempo": p.get("tempo")}
+        znacznik = None
+        if not g:  # bez sztywnych godzin: głośność z sytuacji (szept domownika, ktoś śpi, hałas)
+            from . import sytuacja  # noqa: PLC0415
+
+            g, znacznik = sytuacja.glos_z_sytuacji(hass)
+            if znacznik == "[whispering]":
+                czesci.append("Domownik mówi szeptem – odpowiedz bardzo krótko i cicho, jak szeptem.")
+            elif znacznik == "[soft tone]":
+                czesci.append("Ktoś w domu chyba śpi – krótko i spokojnie.")
+        if g != "ciszej" and "Mów cicho" in styl:
+            styl = styl.replace(
+                "Mów cicho i łagodnie, nocny spokój, ale wyraźnie.",
+                "Mów spokojnie i ciepło, normalną głośnością, wyraźnie." if g != "głośniej"
+                else "Mów normalnie, wyraźnie i dość głośno, ale łagodnie.",
+            )
+        emo_znak = _ZNACZNIKI.get(emo[0]) if emo else None
+        if not emo_znak and re.search(r"kawa[łl]|żart|śmieszn", tekst, re.I):
+            emo_znak = "[playful]"
+        hass.data[KLUCZ_GLOS] = {
+            "glosnosc": g,
+            "tempo": p.get("tempo"),
+            "znacznik": "".join(z for z in (znacznik, emo_znak) if z) or None,
+            "kiedy": time.monotonic(),
+        }
     except Exception:  # noqa: BLE001
         pass
     hass.data[KLUCZ_STYL] = (styl, time.monotonic())
@@ -233,14 +262,25 @@ def styl_glosu_teraz(hass) -> str | None:
 
 
 def ustawienia_glosu(hass) -> dict:
-    """Głośność i tempo wyuczone z próśb („mów głośniej/szybciej”) – działa dla każdego głosu (też Fish)."""
+    """Głośność, tempo i znacznik głosu: z ostatniej rozmowy (90 s), a poza rozmową z sytuacji + wyuczonych próśb."""
     u = hass.data.get(KLUCZ_GLOS)
-    if u is None:
-        try:
-            from .rece import _store  # noqa: PLC0415
+    if u is not None and time.monotonic() - u.get("kiedy", 0) < WAZNY_STYL_S:
+        return u
+    try:
+        from .rece import _store  # noqa: PLC0415
+        from . import sytuacja  # noqa: PLC0415
 
-            p = _store(hass).get("preferencje", {}).get("wszyscy", {})
-            u = {"glosnosc": p.get("glosnosc"), "tempo": p.get("tempo")}
-        except Exception:  # noqa: BLE001
-            u = {}
-    return u
+        p = _store(hass).get("preferencje", {}).get("wszyscy", {})
+        g = p.get("glosnosc")
+        do = p.get("glosnosc_do")
+        if g and do:
+            from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+            if dt_util.now().isoformat() > do:
+                g = None
+        znacznik = None
+        if not g:
+            g, znacznik = sytuacja.glos_z_sytuacji(hass)
+        return {"glosnosc": g, "tempo": p.get("tempo"), "znacznik": znacznik}
+    except Exception:  # noqa: BLE001
+        return u or {}
