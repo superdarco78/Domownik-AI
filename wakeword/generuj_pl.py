@@ -13,51 +13,407 @@ from piper import PiperVoice, SynthesisConfig
 from scipy.signal import resample_poly
 
 SLOWA = {
-    "okej_duchu": ["okej duchu", "okej, duchu", "okej duchu.", "okej duchu!", "okej duchu?", "okej... duchu",
-                   "okéj duchu", "okej dúchu", "o kej duchu"],
-    "okej_echo": ["okej echo", "okej, echo", "okej echo.", "okej echo!", "okej echo?", "okej... echo", "okéj echo",
-                  "okej écho", "o kej echo"],
-    "hej_duchu": ["hej duchu", "hej, duchu", "hej duchu.", "hej duchu!", "hej duchu?", "hej... duchu", "héj duchu",
-                  "hej dúchu", "hejj duchu"],
-    "halo_duchu": ["halo duchu", "halo, duchu", "halo duchu.", "halo duchu!", "halo duchu?", "halo... duchu", "haloo duchu", "hallo duchu", "halo dúchu"],
-    "halo_echo": ["halo echo", "halo, echo", "halo echo.", "halo echo!", "halo echo?", "halo... echo", "haloo echo", "hallo echo", "halo écho"],
-    "duszku": ["duszku", "duszku.", "duszku!", "duszku?", "duszkuu", "dúszku", "duszku, duszku"],
-    "domowniku": ["domowniku", "domowniku.", "domowniku!", "domowniku?", "domownikuu", "domówniku"],
-    "kompanie": ["kompanie", "kompanie.", "kompanie!", "kompanie?", "kompaniee", "kómpanie"],
-    "strazniku": ["strażniku", "strażniku.", "strażniku!", "strażniku?", "strażnikuu", "straźniku"],
-    "zjawo": ["zjawo", "zjawo.", "zjawo!", "zjawo?", "zjawoo", "zjáwo"],
-    "hej_echo": ["hej echo", "hej, echo", "hej echo.", "hej echo!", "hej echo?", "hej... echo", "héj echo", "hej écho", "hejj echo"],
-    "sluchaj_duchu": ["słuchaj duchu", "słuchaj, duchu", "słuchaj duchu.", "słuchaj duchu!", "słuchaj duchu?", "słuchaj... duchu",
-                      "słuchaj dúchu", "słuchej duchu"],
-    # wielu mówców (angielski LibriTTS, 900+ głosów) czyta polską wymowę w przybliżeniu
-    "okej_duchu_en": ["okay doohoo", "okay, doo hoo", "okey dookhoo", "okay doo-hoo"],
-    "okej_echo_en": ["okay echo", "okay, echo", "okey ekho", "okay ecko"],
-    "halo_duchu_en": ["hallo doohoo", "hallo, doo hoo", "halo dookhoo", "hello doohoo"],
-    "halo_echo_en": ["hallo echo", "hallo, echo", "halo ekho", "hello echo"],
-    "duszku_en": ["dooshkoo", "doosh koo", "dushkoo", "dooshku"],
-    "domowniku_en": ["domovneekoo", "domo vneeku", "doh mov nee koo", "domovniku"],
-    "kompanie_en": ["kompanyeh", "kom panye", "compunye", "kompanie"],
-    "strazniku_en": ["strazhneekoo", "strah zhnee koo", "strazhniku", "strazhnikoo"],
-    "zjawo_en": ["zyavo", "z yavo", "zyahvo", "zjahvo"],
-    "hej_echo_en": ["hey echo", "hey, echo", "hay ekho", "hey ecko"],
-    "sluchaj_duchu_en": ["swoohai doohoo", "swoo hai, doo hoo", "swuhai dookhoo", "swoohay doohoo"],
-    "hej_duchu_en": ["hey doohoo", "hey, doo hoo", "hay dookhoo", "hey doo-hoo"],
+    "okej_duchu": [
+        "okej duchu",
+        "okej, duchu",
+        "okej duchu.",
+        "okej duchu!",
+        "okej duchu?",
+        "okej... duchu",
+        "okéj duchu",
+        "okej dúchu",
+        "o kej duchu"
+    ],
+    "okej_echo": [
+        "okej echo",
+        "okej, echo",
+        "okej echo.",
+        "okej echo!",
+        "okej echo?",
+        "okej... echo",
+        "okéj echo",
+        "okej écho",
+        "o kej echo"
+    ],
+    "hej_duchu": [
+        "hej duchu",
+        "hej, duchu",
+        "hej duchu.",
+        "hej duchu!",
+        "hej duchu?",
+        "hej... duchu",
+        "hejj duchu"
+    ],
+    "halo_duchu": [
+        "halo duchu",
+        "halo, duchu",
+        "halo duchu.",
+        "halo duchu!",
+        "halo duchu?",
+        "halo... duchu",
+        "haloo duchu"
+    ],
+    "halo_echo": [
+        "halo echo",
+        "halo, echo",
+        "halo echo.",
+        "halo echo!",
+        "halo echo?",
+        "halo... echo",
+        "haloo echo"
+    ],
+    "hej_echo": [
+        "hej echo",
+        "hej, echo",
+        "hej echo.",
+        "hej echo!",
+        "hej echo?",
+        "hej... echo",
+        "hejj echo"
+    ],
+    "sluchaj_duchu": [
+        "słuchaj duchu",
+        "słuchaj, duchu",
+        "słuchaj duchu.",
+        "słuchaj duchu!",
+        "słuchaj duchu?",
+        "słuchaj... duchu",
+        "słuchajj duchu"
+    ],
+    "okej_duchu_en": [
+        "okay doohoo",
+        "okay, doo hoo",
+        "okey dookhoo",
+        "okay doo-hoo"
+    ],
+    "okej_echo_en": [
+        "okay echo",
+        "okay, echo",
+        "okey ekho",
+        "okay ecko"
+    ],
+    "halo_duchu_en": [
+        "hallo doohoo",
+        "hallo, doohoo",
+        "hallo doohoo-o"
+    ],
+    "halo_echo_en": [
+        "hallo echo",
+        "hallo, echo",
+        "hallo echo-o"
+    ],
+    "hej_echo_en": [
+        "hey echo",
+        "hey, echo",
+        "hey echo-o"
+    ],
+    "sluchaj_duchu_en": [
+        "swoohai doohoo",
+        "swoohai, doohoo",
+        "swoohai doohoo-o"
+    ],
+    "hej_duchu_en": [
+        "hey doohoo",
+        "hey, doohoo",
+        "hey doohoo-o"
+    ],
+    "okej_domku": [
+        "okej domku",
+        "okej, domku",
+        "okej domku.",
+        "okej domku!",
+        "okej domku?",
+        "okej... domku",
+        "okejj domku"
+    ],
+    "okej_domku_en": [
+        "okay domkoo",
+        "okay, domkoo",
+        "okay domkoo-o"
+    ],
+    "okej_duszku": [
+        "okej duszku",
+        "okej, duszku",
+        "okej duszku.",
+        "okej duszku!",
+        "okej duszku?",
+        "okej... duszku",
+        "okejj duszku"
+    ],
+    "okej_duszku_en": [
+        "okay dooshkoo",
+        "okay, dooshkoo",
+        "okay dooshkoo-o"
+    ],
+    "hej_domku": [
+        "hej domku",
+        "hej, domku",
+        "hej domku.",
+        "hej domku!",
+        "hej domku?",
+        "hej... domku",
+        "hejj domku"
+    ],
+    "hej_domku_en": [
+        "hey domkoo",
+        "hey, domkoo",
+        "hey domkoo-o"
+    ],
+    "hej_duszku": [
+        "hej duszku",
+        "hej, duszku",
+        "hej duszku.",
+        "hej duszku!",
+        "hej duszku?",
+        "hej... duszku",
+        "hejj duszku"
+    ],
+    "hej_duszku_en": [
+        "hey dooshkoo",
+        "hey, dooshkoo",
+        "hey dooshkoo-o"
+    ],
+    "halo_domku": [
+        "halo domku",
+        "halo, domku",
+        "halo domku.",
+        "halo domku!",
+        "halo domku?",
+        "halo... domku",
+        "haloo domku"
+    ],
+    "halo_domku_en": [
+        "hallo domkoo",
+        "hallo, domkoo",
+        "hallo domkoo-o"
+    ],
+    "halo_duszku": [
+        "halo duszku",
+        "halo, duszku",
+        "halo duszku.",
+        "halo duszku!",
+        "halo duszku?",
+        "halo... duszku",
+        "haloo duszku"
+    ],
+    "halo_duszku_en": [
+        "hallo dooshkoo",
+        "hallo, dooshkoo",
+        "hallo dooshkoo-o"
+    ],
+    "sluchaj_echo": [
+        "słuchaj echo",
+        "słuchaj, echo",
+        "słuchaj echo.",
+        "słuchaj echo!",
+        "słuchaj echo?",
+        "słuchaj... echo",
+        "słuchajj echo"
+    ],
+    "sluchaj_echo_en": [
+        "swoohai echo",
+        "swoohai, echo",
+        "swoohai echo-o"
+    ],
+    "sluchaj_domku": [
+        "słuchaj domku",
+        "słuchaj, domku",
+        "słuchaj domku.",
+        "słuchaj domku!",
+        "słuchaj domku?",
+        "słuchaj... domku",
+        "słuchajj domku"
+    ],
+    "sluchaj_domku_en": [
+        "swoohai domkoo",
+        "swoohai, domkoo",
+        "swoohai domkoo-o"
+    ],
+    "sluchaj_duszku": [
+        "słuchaj duszku",
+        "słuchaj, duszku",
+        "słuchaj duszku.",
+        "słuchaj duszku!",
+        "słuchaj duszku?",
+        "słuchaj... duszku",
+        "słuchajj duszku"
+    ],
+    "sluchaj_duszku_en": [
+        "swoohai dooshkoo",
+        "swoohai, dooshkoo",
+        "swoohai dooshkoo-o"
+    ]
 }
 PODOBNE = {
-    "okej_duchu": ["okej ducha", "okej dusza", "okej buchu", "hej duchu", "okej echo"],
-    "halo_duchu": ["halo ducha", "halo, słychać", "halo, mamo", "halo, kto mówi", "halo echo", "hej duchu", "alo, tu", "halo, halo"],
-    "halo_echo": ["halo ekolog", "halo, echem", "halo, słychać", "halo, mamo", "halo duchu", "hej echo", "halo eko", "halo, halo"],
-    "duszku": ["duszno", "duszek", "dusza", "puszku", "kubku", "Kubuś", "maluszku", "brzuszku", "uszko", "duszony", "w duchu"],
-    "domowniku": ["domownik", "domownicy", "w domu", "domofon", "domowy", "do Moniki", "o pomniku", "kominku", "bo w kubku"],
-    "kompanie": ["kompania", "kampania", "kompan", "w kompanii", "kąpanie", "kopanie", "kompot", "o planie", "kopnie"],
-    "strazniku": ["strażnik", "strażnicy", "straszne", "w ogródku", "strach", "na stryszku", "plażniku", "drażniący"],
-    "zjawo": ["zjawa", "zjawi się", "zabawa", "Jawor", "brawo", "prawo", "na zdrowie", "zawsze", "ziewa"],
-    "hej_echo": ["hej echem", "hej eko", "hej, ech", "hej, ekipa", "hej duchu", "okej echo", "echo w górach", "hej, Edek"],
-    "sluchaj_duchu": ["słuchaj", "słuchaj, mamo", "słuchaj, Kuba", "słuchaj, dobra", "słuchaj ducha", "posłuchaj muzyki",
-                      "słuchawki", "w duchu", "słuchaj, dzisiaj"],
-    "hej_duchu": ["hej ducha", "hej, dusza", "hej buchu", "okej duchu", "hej, chłopaki", "hej, cześć", "hej ty",
-                  "o rety, ruchu", "hej echo", "nie duchu", "hej, Kuba"],
-    "okej_echo": ["okej ekolog", "okej echem", "echo w górach", "ech, no", "okej eko", "hej echo", "okej, ech", "okej duchu"],
+    "okej_duchu": [
+        "okej ducha",
+        "okej dusza",
+        "okej buchu",
+        "hej duchu",
+        "okej echo"
+    ],
+    "halo_duchu": [
+        "halo ducha",
+        "halo dusza",
+        "halo buchu",
+        "halo, słychać",
+        "halo, mamo",
+        "halo echo",
+        "halo domku",
+        "halo duszku"
+    ],
+    "halo_echo": [
+        "halo echem",
+        "halo eko",
+        "halo ech, no",
+        "halo, słychać",
+        "halo, mamo",
+        "halo duchu",
+        "halo domku",
+        "halo duszku"
+    ],
+    "hej_echo": [
+        "hej echem",
+        "hej eko",
+        "hej ech, no",
+        "hej, cześć",
+        "hej ty",
+        "hej duchu",
+        "hej domku",
+        "hej duszku"
+    ],
+    "sluchaj_duchu": [
+        "słuchaj ducha",
+        "słuchaj dusza",
+        "słuchaj buchu",
+        "słuchaj",
+        "słuchaj, mamo",
+        "słuchawki",
+        "słuchaj echo",
+        "słuchaj domku",
+        "słuchaj duszku"
+    ],
+    "hej_duchu": [
+        "hej ducha",
+        "hej dusza",
+        "hej buchu",
+        "hej, cześć",
+        "hej ty",
+        "hej echo",
+        "hej domku",
+        "hej duszku"
+    ],
+    "okej_echo": [
+        "okej ekolog",
+        "okej echem",
+        "echo w górach",
+        "ech, no",
+        "okej eko",
+        "hej echo",
+        "okej, ech",
+        "okej duchu"
+    ],
+    "okej_domku": [
+        "okej domek",
+        "okej w domku",
+        "okej kotku",
+        "okej dołku",
+        "okej, dobra",
+        "okej, dzięki",
+        "okej duchu",
+        "okej echo",
+        "okej duszku"
+    ],
+    "okej_duszku": [
+        "okej duszek",
+        "okej duszno",
+        "okej maluszku",
+        "okej brzuszku",
+        "okej, dobra",
+        "okej, dzięki",
+        "okej duchu",
+        "okej echo",
+        "okej domku"
+    ],
+    "hej_domku": [
+        "hej domek",
+        "hej w domku",
+        "hej kotku",
+        "hej dołku",
+        "hej, cześć",
+        "hej ty",
+        "hej duchu",
+        "hej echo",
+        "hej duszku"
+    ],
+    "hej_duszku": [
+        "hej duszek",
+        "hej duszno",
+        "hej maluszku",
+        "hej brzuszku",
+        "hej, cześć",
+        "hej ty",
+        "hej duchu",
+        "hej echo",
+        "hej domku"
+    ],
+    "halo_domku": [
+        "halo domek",
+        "halo w domku",
+        "halo kotku",
+        "halo dołku",
+        "halo, słychać",
+        "halo, mamo",
+        "halo duchu",
+        "halo echo",
+        "halo duszku"
+    ],
+    "halo_duszku": [
+        "halo duszek",
+        "halo duszno",
+        "halo maluszku",
+        "halo brzuszku",
+        "halo, słychać",
+        "halo, mamo",
+        "halo duchu",
+        "halo echo",
+        "halo domku"
+    ],
+    "sluchaj_echo": [
+        "słuchaj echem",
+        "słuchaj eko",
+        "słuchaj ech, no",
+        "słuchaj",
+        "słuchaj, mamo",
+        "słuchawki",
+        "słuchaj duchu",
+        "słuchaj domku",
+        "słuchaj duszku"
+    ],
+    "sluchaj_domku": [
+        "słuchaj domek",
+        "słuchaj w domku",
+        "słuchaj kotku",
+        "słuchaj dołku",
+        "słuchaj",
+        "słuchaj, mamo",
+        "słuchawki",
+        "słuchaj duchu",
+        "słuchaj echo",
+        "słuchaj duszku"
+    ],
+    "sluchaj_duszku": [
+        "słuchaj duszek",
+        "słuchaj duszno",
+        "słuchaj maluszku",
+        "słuchaj brzuszku",
+        "słuchaj",
+        "słuchaj, mamo",
+        "słuchawki",
+        "słuchaj duchu",
+        "słuchaj echo",
+        "słuchaj domku"
+    ]
 }
 NEG = ["okej", "duchu", "ducha", "dobrze", "okej, dzięki", "o, kurczę", "ok nabu", "okej, dobra", "duchy w filmie",
        "kochany duchu świąt", "oj, jej", "o ku ku", "okno", "w duchu", "okej, puść muzykę", "chodź tu",

@@ -8,7 +8,7 @@ on:
     inputs:
       slowa:
         description: "Które słowa trenować (lista JSON)"
-        default: '["hej_duchu","halo_duchu","halo_echo","duszku","domowniku","kompanie","strazniku","zjawo"]'
+        default: '["okej_domku","okej_duszku","hej_duchu","hej_domku","hej_duszku","halo_duchu","halo_echo","halo_domku","halo_duszku","sluchaj_echo","sluchaj_domku","sluchaj_duszku"]'
 
 permissions:
   contents: write
@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         # samo wypchnięcie zmian trenuje nowe słowa (Okej Duchu / Okej Echo już są); inne można wybrać ręcznie
-        slowo: ${{ fromJSON(inputs.slowa || '["hej_echo","sluchaj_duchu"]') }}
+        slowo: ${{ fromJSON(inputs.slowa || '["okej_domku","okej_duszku","hej_duchu","hej_domku","hej_duszku","halo_duchu","halo_echo","halo_domku","halo_duszku","sluchaj_echo","sluchaj_domku","sluchaj_duszku"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

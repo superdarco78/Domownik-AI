@@ -1,15 +1,15 @@
 {
   "type": "micro",
-  "wake_word": "Strażniku",
+  "wake_word": "Halo Duszku",
   "author": "Domowy Duch",
   "website": "https://github.com/superdarco78/Domownik-AI",
-  "model": "strazniku.tflite",
+  "model": "halo_duszku.tflite",
   "trained_languages": [
     "pl"
   ],
   "version": 1,
   "micro": {
-    "probability_cutoff": 0.995,
+    "probability_cutoff": 0.97,
     "feature_step_size": 10,
     "sliding_window_size": 5,
     "tensor_arena_size": 30000,

@@ -1,15 +1,15 @@
 {
   "type": "micro",
-  "wake_word": "Duszku",
+  "wake_word": "Słuchaj Echo",
   "author": "Domowy Duch",
   "website": "https://github.com/superdarco78/Domownik-AI",
-  "model": "duszku.tflite",
+  "model": "sluchaj_echo.tflite",
   "trained_languages": [
     "pl"
   ],
   "version": 1,
   "micro": {
-    "probability_cutoff": 0.995,
+    "probability_cutoff": 0.97,
     "feature_step_size": 10,
     "sliding_window_size": 5,
     "tensor_arena_size": 30000,
