@@ -43,7 +43,7 @@ jobs:
           PY
           fi
       - name: Kompilacja
-        run: cd build && esphome compile duch-nabu.yaml 2>&1 | tail -60
+        run: cd build && esphome compile duch-nabu.yaml
       - name: Manifest aktualizacji
         if: steps.modele.outputs.ok == '1'
         run: |
