@@ -39,6 +39,8 @@ ROLE = {
     "button press": "przycisk", "led ring": "pierscien", "mute": "mute", "timer ringing": "dzwonek",
     "disable physical controls": "blokada", "wake word sensitivity": "czulosc",
     "pokrętło": "pokretlo", "pokretlo": "pokretlo", "pokrętło dla ducha": "tryb_pokretla", "poziom ducha": "poziom",
+    # firmware Ducha 2 (budzik i noc w samym urządzeniu – działają też bez HA)
+    "⏰ zadzwoń teraz (test budzika)": "dzwon_btn", "🌙 tryb nocny (ciszej i bez dźwięku budzenia)": "noc_fw",
 }
 
 
@@ -61,7 +63,8 @@ def znajdz(hass: HomeAssistant) -> dict[str, dict]:
             if x.domain == "media_player":
                 g["media"] = x.entity_id
             if (rola := ROLE.get(nazwa)) and x.entity_id.split(".")[0] in (
-                    {"przycisk": "event", "pokretlo": "event", "pierscien": "light", "czulosc": "select", "poziom": "number"}.get(rola, "switch"),):
+                    {"przycisk": "event", "pokretlo": "event", "pierscien": "light", "czulosc": "select", "poziom": "number",
+                     "dzwon_btn": "button"}.get(rola, "switch"),):
                 g[rola] = x.entity_id
                 if x.disabled_by:
                     g.setdefault("wylaczone", []).append(x.entity_id)
@@ -359,7 +362,11 @@ async def zadzwon(hass, satelita: str | None = None, budzik: str | None = None, 
     for g in cele:
         if budzik is not None:
             _st(hass)["budzik"][g["satelita"]] = {"tekst": budzik, "drzemki": drzemki}
-        if d := g.get("dzwonek"):
+        if b := g.get("dzwon_btn"):
+            # firmware 2: budzik w urządzeniu sam obsługuje drzemkę (klik) i wyłączenie (przytrzymanie)
+            await _usluga(hass, "button", "press", {"entity_id": b})
+            ok = True
+        elif d := g.get("dzwonek"):
             await _usluga(hass, "switch", "turn_on", {"entity_id": d})
             ok = True
     return ok
@@ -794,6 +801,8 @@ async def pora_glosnosci(hass) -> None:
     st = _st(hass).setdefault("pora", {})
     noc = _noc(hass)
     for g in znajdz(hass).values():
+        if g.get("noc_fw"):
+            continue  # firmware 2 ścisza sam (🌙 Noc od/do, 🌙 Głośność w nocy) – bez dublowania
         if not g.get("media") or not (s := hass.states.get(g["media"])) or s.attributes.get("volume_level") is None:
             continue
         v = s.attributes["volume_level"]

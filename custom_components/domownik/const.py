@@ -70,6 +70,10 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.9.2": [
+        "⏰ Budzik z Ducha dzwoni przez budzik w samym Nabu (drzemka i wyłączenie działają też bez HA)",
+        "🌙 Gdy Nabu ma własny tryb nocny, Duch nie ścisza go drugi raz",
+    ],
     "0.9.1": [
         "🔊 „Nabu odpowiada na”: Nabu, głośnik w pokoju albo oba (dawny wybór głośnika z firmware)",
         "🌙 Suwak „Głośność Nabu w nocy” – Duch sam ścisza nocą i oddaje rano",
