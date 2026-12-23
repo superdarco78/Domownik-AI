@@ -935,7 +935,7 @@ script:
           else if (b == "Rolety") { r = 0.2f; g = 0.85f; n = 0.4f; }
           id(voice_assistant_leds).make_call().set_rgb(r, g, n).perform();
       - script.execute: control_leds_center_button_touched
-      - delay: 1500ms
+      - delay: 3s
       - lambda: |-
           uint32_t c = id(bank_rgb);
           id(bank_rgb) = 0;
@@ -1097,13 +1097,23 @@ binary_sensor:
               condition:
                 lambda: return !id(init_in_progress) && !id(color_changed) && !id(group_volume_changed) && !id(disable_buttons).state;
               then:
-                - script.execute:
-                    id: play_sound
-                    priority: false
-                    sound_file: "center_button_double_press_sound"
-                - event.trigger:
-                    id: button_press_event
-                    event_type: "double_press"
+                - if:
+                    condition:
+                      switch.is_on: klik_tryb
+                    then:
+                      # 👻 Duch: szybkie klikanie = kilka trybów dalej (każdy klik to jeden krok)
+                      - switch.turn_on: duch_pokretlo
+                      - lambda: |-
+                          for (int i = 0; i < 2; i++) id(bank_pokretla).make_call().select_next(true).perform();
+                          id(bank_pokaz).execute();
+                    else:
+                      - script.execute:
+                          id: play_sound
+                          priority: false
+                          sound_file: "center_button_double_press_sound"
+                      - event.trigger:
+                          id: button_press_event
+                          event_type: "double_press"
       # Triple Click
       #  . Exposed as an event entity. To be used in automations inside Home Assistant
       - timing:
@@ -1118,13 +1128,23 @@ binary_sensor:
               condition:
                 lambda: return !id(init_in_progress) && !id(color_changed) && !id(group_volume_changed) && !id(disable_buttons).state;
               then:
-                - script.execute:
-                    id: play_sound
-                    priority: false
-                    sound_file: "center_button_triple_press_sound"
-                - event.trigger:
-                    id: button_press_event
-                    event_type: "triple_press"
+                - if:
+                    condition:
+                      switch.is_on: klik_tryb
+                    then:
+                      # 👻 Duch: szybkie klikanie = kilka trybów dalej (każdy klik to jeden krok)
+                      - switch.turn_on: duch_pokretlo
+                      - lambda: |-
+                          for (int i = 0; i < 3; i++) id(bank_pokretla).make_call().select_next(true).perform();
+                          id(bank_pokaz).execute();
+                    else:
+                      - script.execute:
+                          id: play_sound
+                          priority: false
+                          sound_file: "center_button_triple_press_sound"
+                      - event.trigger:
+                          id: button_press_event
+                          event_type: "triple_press"
       # Long Press
       #  . Exposed as an event entity. To be used in automations inside Home Assistant
       - timing:

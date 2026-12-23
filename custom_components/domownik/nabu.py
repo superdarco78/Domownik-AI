@@ -503,6 +503,24 @@ async def obrot(hass, g: dict, kierunek: int) -> None:
             break
 
 
+NAZWA_TRYBU = {"Światło": "Światło", "Grzanie": "Ogrzewanie", "Głośność Nabu": "Głośność głośnika",
+               "Głośność TV": "Głośność telewizora", "Rolety": "Rolety"}
+
+
+async def powiedz_tryb(hass, g: dict, opcja: str) -> None:
+    """Klik pokrętła zmienił tryb: Nabu mówi krótko jego nazwę (tylko ostatni z szybkich klików)."""
+    st = _st(hass)
+    st["tryb_mowa"] = znacznik = time.monotonic()
+    await asyncio.sleep(0.9)
+    if st.get("tryb_mowa") != znacznik or opcja not in NAZWA_TRYBU:
+        return
+    try:
+        await hass.services.async_call("assist_satellite", "announce", {
+            "entity_id": g["satelita"], "message": NAZWA_TRYBU[opcja], "preannounce": False}, blocking=False)
+    except Exception:
+        _LOGGER.debug("Nazwa trybu na Nabu nie wyszła", exc_info=True)
+
+
 async def ustaw_tryb(hass, g: dict, tryb: str) -> str:
     tryb = {"telewizor": "tv", "głośność tv": "tv", "roleta": "rolety", "swiatlo": "światło"}.get(tryb, tryb)
     tryb = tryb if tryb in TRYBY else "głośność"
@@ -529,7 +547,7 @@ def async_start(hass: HomeAssistant) -> None:
 
     def _po_encji(eid: str):
         for g in znajdz(hass).values():
-            if eid in (g.get("przycisk"), g.get("pokretlo"), g["satelita"], g.get("dzwonek"), g.get("budzik_ev")):
+            if eid in (g.get("przycisk"), g.get("pokretlo"), g["satelita"], g.get("dzwonek"), g.get("budzik_ev"), g.get("bank")):
                 return g
         return None
 
@@ -560,6 +578,10 @@ def async_start(hass: HomeAssistant) -> None:
             elif nowy.state == "idle" and (not stary or stary.state != "idle"):
                 hass.async_create_task(_przywroc(hass, g))
             return
+        if eid == g.get("bank"):
+            if stary and stary.state not in ("unavailable", "unknown") and nowy.state != stary.state:
+                hass.async_create_task(powiedz_tryb(hass, g, nowy.state))
+            return
         if eid == g.get("dzwonek"):
             if stary and stary.state == "on" and nowy.state == "off" and g["satelita"] in s["budzik"]:
                 hass.async_create_task(_po_dzwonku(hass, g))
@@ -584,7 +606,7 @@ def async_start(hass: HomeAssistant) -> None:
     @callback
     def _wszystkie(ev: Event) -> None:
         eid = ev.data.get("entity_id", "")
-        if eid.split(".")[0] in ("assist_satellite", "event", "binary_sensor", "alarm_control_panel", "switch"):
+        if eid.split(".")[0] in ("assist_satellite", "event", "binary_sensor", "alarm_control_panel", "switch", "select"):
             _zmiana(ev)
 
     from homeassistant.const import EVENT_STATE_CHANGED
