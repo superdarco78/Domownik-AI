@@ -26,6 +26,9 @@ SLOWA = {
     "kompanie": ["kompanie", "kompanie.", "kompanie!", "kompanie?", "kompaniee", "kómpanie"],
     "strazniku": ["strażniku", "strażniku.", "strażniku!", "strażniku?", "strażnikuu", "straźniku"],
     "zjawo": ["zjawo", "zjawo.", "zjawo!", "zjawo?", "zjawoo", "zjáwo"],
+    "hej_echo": ["hej echo", "hej, echo", "hej echo.", "hej echo!", "hej echo?", "hej... echo", "héj echo", "hej écho", "hejj echo"],
+    "sluchaj_duchu": ["słuchaj duchu", "słuchaj, duchu", "słuchaj duchu.", "słuchaj duchu!", "słuchaj duchu?", "słuchaj... duchu",
+                      "słuchaj dúchu", "słuchej duchu"],
     # wielu mówców (angielski LibriTTS, 900+ głosów) czyta polską wymowę w przybliżeniu
     "okej_duchu_en": ["okay doohoo", "okay, doo hoo", "okey dookhoo", "okay doo-hoo"],
     "okej_echo_en": ["okay echo", "okay, echo", "okey ekho", "okay ecko"],
@@ -36,6 +39,8 @@ SLOWA = {
     "kompanie_en": ["kompanyeh", "kom panye", "compunye", "kompanie"],
     "strazniku_en": ["strazhneekoo", "strah zhnee koo", "strazhniku", "strazhnikoo"],
     "zjawo_en": ["zyavo", "z yavo", "zyahvo", "zjahvo"],
+    "hej_echo_en": ["hey echo", "hey, echo", "hay ekho", "hey ecko"],
+    "sluchaj_duchu_en": ["swoohai doohoo", "swoo hai, doo hoo", "swuhai dookhoo", "swoohay doohoo"],
     "hej_duchu_en": ["hey doohoo", "hey, doo hoo", "hay dookhoo", "hey doo-hoo"],
 }
 PODOBNE = {
@@ -47,6 +52,9 @@ PODOBNE = {
     "kompanie": ["kompania", "kampania", "kompan", "w kompanii", "kąpanie", "kopanie", "kompot", "o planie", "kopnie"],
     "strazniku": ["strażnik", "strażnicy", "straszne", "w ogródku", "strach", "na stryszku", "plażniku", "drażniący"],
     "zjawo": ["zjawa", "zjawi się", "zabawa", "Jawor", "brawo", "prawo", "na zdrowie", "zawsze", "ziewa"],
+    "hej_echo": ["hej echem", "hej eko", "hej, ech", "hej, ekipa", "hej duchu", "okej echo", "echo w górach", "hej, Edek"],
+    "sluchaj_duchu": ["słuchaj", "słuchaj, mamo", "słuchaj, Kuba", "słuchaj, dobra", "słuchaj ducha", "posłuchaj muzyki",
+                      "słuchawki", "w duchu", "słuchaj, dzisiaj"],
     "hej_duchu": ["hej ducha", "hej, dusza", "hej buchu", "okej duchu", "hej, chłopaki", "hej, cześć", "hej ty",
                   "o rety, ruchu", "hej echo", "nie duchu", "hej, Kuba"],
     "okej_echo": ["okej ekolog", "okej echem", "echo w górach", "ech, no", "okej eko", "hej echo", "okej, ech", "okej duchu"],
