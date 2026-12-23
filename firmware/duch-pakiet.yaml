@@ -12,12 +12,17 @@ substitutions:
   mute_switch_off_sound_file: ${duch_url}/firmware/dzwieki/mute_wyl.flac
 
 
+# Słowa Ducha słuchane WSZYSTKIE NARAZ (internal: HA ich nie wyłącza wyborem w slotach).
+# Każde ma własny przełącznik „👂 Słowo: …” na stronie urządzenia. Sloty HA zostają na słowa fabryczne.
 micro_wake_word:
   models:
     - model: ${duch_url}/wakeword/model/okej_duchu.json
       id: okej_duchu
+      internal: true
     - model: ${duch_url}/wakeword/model/okej_echo.json
       id: okej_echo
+      internal: true
+      probability_cutoff: 0.85
 
 globals:
   - id: stoper_start
@@ -131,6 +136,28 @@ number:
       - lambda: id(duch_poziom_v) = x;
 
 switch:
+  - platform: template
+    id: slowo_okej_duchu
+    name: "👂 Słowo: Okej Duchu"
+    icon: mdi:ear-hearing
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - micro_wake_word.enable_model: okej_duchu
+    turn_off_action:
+      - micro_wake_word.disable_model: okej_duchu
+  - platform: template
+    id: slowo_okej_echo
+    name: "👂 Słowo: Okej Echo"
+    icon: mdi:ear-hearing
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - micro_wake_word.enable_model: okej_echo
+    turn_off_action:
+      - micro_wake_word.disable_model: okej_echo
   - platform: template
     id: budzik_wlaczony
     name: "⏰ Budzik włączony"
