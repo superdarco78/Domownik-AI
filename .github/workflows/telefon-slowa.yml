@@ -1,0 +1,58 @@
+name: Aplikacja HA na telefon ze słowami Ducha
+# Buduje otwartą aplikację Home Assistant na Androida (oficjalny kod, bez zmian w logice)
+# z dodanymi słowami Ducha w wykrywaniu słowa budzenia. Instaluje się OBOK oficjalnej aplikacji
+# (osobna nazwa pakietu .debug), więc nic nie psuje. Wynik: APK w wydaniu „telefon-slowa-ducha”.
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/telefon-slowa.yml"]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: duch
+      - uses: actions/checkout@v4
+        with:
+          repository: home-assistant/android
+          ref: latest
+          path: ha
+      - name: Słowa Ducha do aplikacji
+        run: |
+          set -e
+          D=ha/app/src/main/assets/wakeword
+          for s in okej_duchu:0.98 okej_duszku:0.73 sluchaj_duszku:0.93 okej_domku:0.58; do
+            n=${s%%:*}; p=${s##*:}
+            cp duch/wakeword/model/$n.tflite $D/
+            jq --argjson p "$p" '.micro.probability_cutoff=$p' duch/wakeword/model/$n.json > $D/$n.json
+          done
+          ls -la $D
+          cp ha/.github/mock-google-services.json ha/app/google-services.json
+          cp ha/.github/mock-google-services.json ha/wear/google-services.json || true
+          cp ha/.github/mock-google-services.json ha/automotive/google-services.json || true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Budowa
+        working-directory: ha
+        run: ./gradlew :app:assembleFullDebug --no-daemon -x lint
+      - name: Plik
+        run: |
+          f=$(ls ha/app/build/outputs/apk/full/debug/*.apk | head -1)
+          cp "$f" ha-duch-slowa.apk
+          ls -la ha-duch-slowa.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: telefon-slowa-ducha
+          name: Home Assistant na telefon ze słowami Ducha
+          body: |
+            Aplikacja Home Assistant (oficjalny kod) z dodanymi słowami budzenia: Okej Duchu, Okej Duszku, Słuchaj Duszku, Okej Domku.
+            Instaluje się obok zwykłej aplikacji HA. Ustawienia → Aplikacja towarzysząca → Assist → ustaw jako domyślny → Wykrywanie słowa budzenia → wybierz słowo.
+          files: ha-duch-slowa.apk
+          make_latest: false
