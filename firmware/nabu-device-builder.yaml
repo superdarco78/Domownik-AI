@@ -1,0 +1,32 @@
+# 👻 Nabu Dariusza w ESPHome Device Builder – plik do wklejenia w miejsce starego.
+# Oryginał Voice PE bez zmian + pakiet Ducha. Nazwa, klucz API i Wi‑Fi zostają, więc HA nie gubi urządzenia.
+# Klucz API NIE jest tu wpisany: leży w „Secrets” Device Buildera jako nabu_api_key.
+substitutions:
+  name: home-assistant-voice-095b09
+  friendly_name: Nabu
+  duch_url: https://raw.githubusercontent.com/superdarco78/Domownik-AI/claude/project-thread-qd6tzb
+  wake_word_triggered_sound_file: ${duch_url}/firmware/dzwieki/pobudka.flac
+  timer_finished_sound_file: ${duch_url}/firmware/dzwieki/minutnik.flac
+  center_button_press_sound_file: ${duch_url}/firmware/dzwieki/przycisk.flac
+  center_button_double_press_sound_file: ${duch_url}/firmware/dzwieki/przycisk_2x.flac
+  center_button_triple_press_sound_file: ${duch_url}/firmware/dzwieki/przycisk_3x.flac
+  center_button_long_press_sound_file: ${duch_url}/firmware/dzwieki/przycisk_dlugo.flac
+  mute_switch_on_sound_file: ${duch_url}/firmware/dzwieki/mute_wl.flac
+  mute_switch_off_sound_file: ${duch_url}/firmware/dzwieki/mute_wyl.flac
+
+packages:
+  voice_pe: github://esphome/home-assistant-voice-pe/home-assistant-voice.yaml@26.9.0
+  duch: github://superdarco78/Domownik-AI/firmware/duch-pakiet.yaml@claude/project-thread-qd6tzb
+
+esphome:
+  name: ${name}
+  name_add_mac_suffix: false
+  friendly_name: ${friendly_name}
+
+api:
+  encryption:
+    key: !secret nabu_api_key
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password

@@ -720,6 +720,74 @@ async def glosnosc_do_mowy(hass, satelita: str | None) -> None:
 GLOS_NOC = 0.3
 
 
+def _glos_noc(hass) -> float:
+    """Suwak „🌙 Głośność Nabu w nocy” (encja Ducha), domyślnie 30%."""
+    from .rece import _engine  # noqa: PLC0415
+
+    eng = _engine(hass)
+    try:
+        return max(0.05, min(1.0, float((eng.options if eng else {}).get("nabu_glos_noc", 30)) / 100))
+    except (TypeError, ValueError):
+        return GLOS_NOC
+
+
+def _glosnik_w_pokoju(hass, g: dict) -> str | None:
+    """Inny głośnik w pokoju Nabu (np. Google Home w salonie); zapas: media_player.salon."""
+    ent = er.async_get(hass)
+    lepsze = []
+    for st in hass.states.async_all("media_player"):
+        if st.entity_id == g.get("media") or st.state == "unavailable":
+            continue
+        e = ent.async_get(st.entity_id)
+        if not e or _pokoj(hass, st.entity_id) != g.get("pokoj"):
+            continue
+        if (e.platform or "") in ("esphome", "music_assistant", "dlna_dmr"):
+            continue
+        lepsze.append(st.entity_id)
+    if lepsze:
+        return sorted(lepsze, key=lambda x: (x != "media_player.salon", x))[0]
+    return "media_player.salon" if hass.states.get("media_player.salon") else None
+
+
+async def odpowiedz_na_glosniku(hass, satelita: str | None, mowa: str) -> None:
+    """Opcja „🔊 Nabu odpowiada na”: Nabu / głośnik w pokoju / oba (dawny „Wybór głośnika” z firmware).
+    Przy „głośnik” Nabu na czas odpowiedzi ma głośność 0, a odpowiedź gra głos Ducha na głośniku w pokoju."""
+    from .rece import _engine  # noqa: PLC0415
+
+    eng = _engine(hass)
+    tryb = (eng.options if eng else {}).get("nabu_odpowiedz", "nabu")
+    if tryb == "nabu" or not mowa or not satelita:
+        return
+    g = znajdz(hass).get(satelita)
+    if not g:
+        return
+    cel = _glosnik_w_pokoju(hass, g)
+    if not cel:
+        return
+    tts = "tts.glos_ducha" if hass.states.get("tts.glos_ducha") else None
+    if not tts:
+        return
+    stara = None
+    if tryb == "glosnik" and g.get("media") and (s := hass.states.get(g["media"])):
+        stara = s.attributes.get("volume_level")
+        await _usluga(hass, "media_player", "volume_set", {"entity_id": g["media"], "volume_level": 0})
+    if (v := (_st(hass)["sciszone"].get(satelita) or {}).pop(cel, None)) is not None:
+        await _usluga(hass, "media_player", "volume_set", {"entity_id": cel, "volume_level": v})
+    await _usluga(hass, "tts", "speak", {"entity_id": tts, "media_player_entity_id": cel,
+                                          "message": bez_paska(mowa)})
+    if stara is not None:
+        async def _wroc() -> None:
+            for _ in range(60):
+                await asyncio.sleep(1)
+                st = hass.states.get(satelita)
+                if st and st.state == "idle":
+                    break
+            await asyncio.sleep(1)
+            await _usluga(hass, "media_player", "volume_set", {"entity_id": g["media"], "volume_level": stara})
+
+        hass.async_create_task(_wroc())
+
+
 async def pora_glosnosci(hass) -> None:
     """Co kilka minut: nocą Nabu ciszej (zapamiętuje dzienną głośność i oddaje ją rano). Inna głośność w każdym
     pokoju = każdy Nabu pamięta swoją. Pomysł: ha-voice-room-profiles (wroadd); wykonanie własne."""
@@ -730,6 +798,7 @@ async def pora_glosnosci(hass) -> None:
             continue
         v = s.attributes["volume_level"]
         p = st.setdefault(g["satelita"], {"dzien": v, "noc": GLOS_NOC, "teraz": None})
+        p["noc"] = _glos_noc(hass)
         if noc and p["teraz"] != "noc":
             p["dzien"] = v
             p["teraz"] = "noc"

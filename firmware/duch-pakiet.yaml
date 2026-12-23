@@ -1,0 +1,138 @@
+# 👻 Pakiet Domowego Ducha dla Home Assistant Voice PE – same dodatki, oryginał bez zmian.
+# Używany przez duch-nabu.yaml (build na GitHubie) i przez plik w ESPHome Device Builder.
+substitutions:
+  duch_url: https://raw.githubusercontent.com/superdarco78/Domownik-AI/claude/project-thread-qd6tzb
+  wake_word_triggered_sound_file: ${duch_url}/firmware/dzwieki/pobudka.flac
+  timer_finished_sound_file: ${duch_url}/firmware/dzwieki/minutnik.flac
+  center_button_press_sound_file: ${duch_url}/firmware/dzwieki/przycisk.flac
+  center_button_double_press_sound_file: ${duch_url}/firmware/dzwieki/przycisk_2x.flac
+  center_button_triple_press_sound_file: ${duch_url}/firmware/dzwieki/przycisk_3x.flac
+  center_button_long_press_sound_file: ${duch_url}/firmware/dzwieki/przycisk_dlugo.flac
+  mute_switch_on_sound_file: ${duch_url}/firmware/dzwieki/mute_wl.flac
+  mute_switch_off_sound_file: ${duch_url}/firmware/dzwieki/mute_wyl.flac
+
+
+micro_wake_word:
+  models:
+    - model: ${duch_url}/wakeword/model/okej_duchu.json
+      id: okej_duchu
+    - model: ${duch_url}/wakeword/model/okej_echo.json
+      id: okej_echo
+
+globals:
+  - id: duch_poziom_v
+    type: float
+    restore_value: false
+    initial_value: "0"
+
+number:
+  - platform: template
+    id: duch_poziom
+    name: Poziom Ducha
+    icon: mdi:gauge
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 1
+    optimistic: true
+    initial_value: 0
+    on_value:
+      - lambda: id(duch_poziom_v) = x;
+
+switch:
+  - platform: template
+    id: duch_pokretlo
+    name: Pokrętło dla Ducha
+    icon: mdi:knob
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+
+event:
+  - platform: template
+    id: duch_pokretlo_event
+    name: Pokrętło
+    icon: mdi:rotate-right
+    event_types: [w_prawo, w_lewo]
+
+light:
+  - id: !extend led_ring
+    effects:
+      - addressable_lambda:
+          name: "Wskaźnik Ducha"
+          update_interval: 50ms
+          lambda: |-
+            auto v = id(led_ring).current_values;
+            Color c(v.get_red() * 255, v.get_green() * 255, v.get_blue() * 255);
+            float n = id(duch_poziom_v) / 100.0f * it.size();
+            for (int i = 0; i < it.size(); i++) {
+              if (i < (int) n) it[i] = c;
+              else if (i == (int) n) it[i] = c * (uint8_t)((n - (int) n) * 255);
+              else it[i] = c * (uint8_t) 12;
+            }
+
+sensor:
+  - id: !remove dial
+  # Pokrętło: jak w oryginale, a gdy Duch włączy „Pokrętło dla Ducha” – zamiast głośności wysyła zdarzenie
+  # (tryb światło / grzanie wybiera Duch, pierścień pokazuje kolor i poziom).
+  - platform: rotary_encoder
+    id: dial
+    pin_a: GPIO16
+    pin_b: GPIO18
+    resolution: 2
+    on_clockwise:
+      - lambda: id(dial_touched) = true;
+      # blokada przed dziećmi („Disable physical controls”): pokrętło nic nie robi
+      - if:
+          condition:
+            switch.is_off: disable_buttons
+          then:
+            - if:
+                condition:
+                  and:
+                    - switch.is_on: duch_pokretlo
+                    - binary_sensor.is_off: center_button
+                then:
+                  - event.trigger: {id: duch_pokretlo_event, event_type: w_prawo}
+                else:
+                  - if:
+                      condition:
+                        binary_sensor.is_off: center_button
+                      then:
+                        - script.execute: {id: control_volume, increase_volume: true}
+                      else:
+                        - if:
+                            condition:
+                              media_player.is_playing: {id: sendspin_group_media_player}
+                            then:
+                              - script.execute: {id: control_group_volume, increase_volume: true}
+                            else:
+                              - script.execute: {id: control_hue, increase_hue: true}
+    on_anticlockwise:
+      - lambda: id(dial_touched) = true;
+      # blokada przed dziećmi („Disable physical controls”): pokrętło nic nie robi
+      - if:
+          condition:
+            switch.is_off: disable_buttons
+          then:
+            - if:
+                condition:
+                  and:
+                    - switch.is_on: duch_pokretlo
+                    - binary_sensor.is_off: center_button
+                then:
+                  - event.trigger: {id: duch_pokretlo_event, event_type: w_lewo}
+                else:
+                  - if:
+                      condition:
+                        binary_sensor.is_off: center_button
+                      then:
+                        - script.execute: {id: control_volume, increase_volume: false}
+                      else:
+                        - if:
+                            condition:
+                              media_player.is_playing: {id: sendspin_group_media_player}
+                            then:
+                              - script.execute: {id: control_group_volume, increase_volume: false}
+                            else:
+                              - script.execute: {id: control_hue, increase_hue: false}

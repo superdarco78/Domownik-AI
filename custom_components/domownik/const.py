@@ -70,6 +70,12 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.9.1": [
+        "🔊 „Nabu odpowiada na”: Nabu, głośnik w pokoju albo oba (dawny wybór głośnika z firmware)",
+        "🌙 Suwak „Głośność Nabu w nocy” – Duch sam ścisza nocą i oddaje rano",
+        "💬 Czujnik „Ostatnia odpowiedź” obok „Ostatnie polecenie”",
+        "🧩 Firmware Ducha jako pakiet do ESPHome Device Builder (nazwa i klucz Nabu zostają)",
+    ],
     "0.9.0": [
         "🔵 Nabu jako ciało Ducha: gesty przycisku zależne od sytuacji (budzik: klik = drzemka 5 min, przytrzymanie = wyłącz)",
         "🎨 Pierścień pokazuje kolor i poziom każdej zmiany, także głosem (światło żółty, grzanie czerwony, głośność niebieski, rolety zielony)",

@@ -3,7 +3,7 @@ name: Firmware Nabu (Voice PE) dla Ducha
 on:
   push:
     branches: [claude/project-thread-qd6tzb]
-    paths: [firmware/*.yaml, firmware/dzwieki/**, wakeword/model/*.json, .github/workflows/firmware-nabu.yml]
+    paths: [firmware/duch-*.yaml, firmware/dzwieki/**, wakeword/model/*.json, .github/workflows/firmware-nabu.yml]
   workflow_dispatch:
 
 permissions:
@@ -33,11 +33,11 @@ jobs:
           TAG=$(curl -s https://api.github.com/repos/esphome/home-assistant-voice-pe/releases/latest | python -c "import json,sys;print(json.load(sys.stdin)['tag_name'])")
           WER="1.0.${{ github.run_number }}"
           echo "TAG=$TAG WER=$WER"; echo "WER=$WER" >> $GITHUB_ENV; echo "TAG=$TAG" >> $GITHUB_ENV
-          mkdir -p build && sed -e "s/OFICJALNA_WERSJA/$TAG/" -e "s/WERSJA_DUCHA/$WER/" firmware/duch-nabu.yaml > build/duch-nabu.yaml
+          mkdir -p build && sed -e "s/OFICJALNA_WERSJA/$TAG/" -e "s/WERSJA_DUCHA/$WER/" firmware/duch-nabu.yaml > build/duch-nabu.yaml && cp firmware/duch-pakiet.yaml build/
           if [ "${{ steps.modele.outputs.ok }}" != "1" ]; then
             python - <<'PY'
           import re
-          p = "build/duch-nabu.yaml"; s = open(p).read()
+          p = "build/duch-pakiet.yaml"; s = open(p).read()
           s = re.sub(r"micro_wake_word:\n  models:\n(    .*\n)+?(?=\n)", "", s)
           open(p, "w").write(s)
           PY

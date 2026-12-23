@@ -19,7 +19,7 @@ async def async_setup_entry(
 
     e = [ProposalsSensor(engine), MemorySensor(engine), Nastroj(engine)]
     if wspolne(hass, entry.entry_id):
-        e += [CzasOdpowiedzi(engine), Skutecznosc(engine), OstatniePolecenie(engine), Okazja(engine)]
+        e += [CzasOdpowiedzi(engine), Skutecznosc(engine), OstatniePolecenie(engine), OstatniaOdpowiedz(engine), Okazja(engine)]
     async_add_entities(e)
 
 
@@ -164,6 +164,20 @@ class OstatniePolecenie(_Nowy):
 
         d = _store(self.hass).get("dziennik_polecen") or []
         return {k: d[-1].get(k) for k in ("odpowiedz", "droga", "czas_s", "ocena", "kiedy", "duch")} if d else {}
+
+
+class OstatniaOdpowiedz(_Nowy):
+    """Co Duch ostatnio odpowiedział (też na Nabu) – dawny czujnik „Ostatnia odpowiedź” z firmware."""
+
+    def __init__(self, engine) -> None:
+        super().__init__(engine, "ostatnia_odpowiedz", "💬 Ostatnia odpowiedź", "mdi:message-reply-text-outline")
+
+    @property
+    def native_value(self):
+        from .rece import _store  # noqa: PLC0415
+
+        d = _store(self.hass).get("dziennik_polecen") or []
+        return (d[-1].get("odpowiedz") or "")[:250] if d else None
 
 
 class Okazja(_Nowy):

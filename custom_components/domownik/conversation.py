@@ -435,6 +435,7 @@ class DomownikAgent(conversation.ConversationEntity):
                 from . import nabu  # noqa: PLC0415
 
                 await nabu.glosnosc_do_mowy(self.hass, user_input.satellite_id)
+                self.hass.async_create_task(nabu.odpowiedz_na_glosniku(self.hass, user_input.satellite_id, mowa))
                 return result
             if not mowa or not self._engine.options.get("nabu_pierscien", True):
                 return result

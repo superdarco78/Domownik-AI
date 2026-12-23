@@ -10,16 +10,23 @@ from .encje import DuchEncja
 _CHARAKTER = {"kumpel": "Kumpel", "luzak": "Luzak", "zadziorny": "Zadziorny", "cieply": "Ciepły",
               "gawedziarz": "Gawędziarz", "lokaj": "Lokaj", "konkretny": "Konkretny", "wlasny": "Własny"}
 _HUMOR = {"brak": "Bez żartów", "troche": "Trochę", "duzo": "Dużo"}
+_ODPOWIEDZ = {"nabu": "Nabu", "glosnik": "Głośnik w pokoju", "oba": "Nabu i głośnik"}
 _LICZBY = {"mieszane": "Raz tak, raz tak", "dokladnie": "Dokładnie", "po_ludzku": "Po ludzku"}
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     eng = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([
+    e = [
         Wybor(eng, "persona", "🎭 Charakter", "mdi:drama-masks", {k: _CHARAKTER.get(k, k) for k in PERSONAS}),
         Wybor(eng, "humor", "😄 Humor", "mdi:emoticon-happy-outline", {k: _HUMOR.get(k, k) for k in HUMOR_LEVELS}),
         Wybor(eng, "liczby", "🔢 Liczby", "mdi:numeric", _LICZBY, domyslne="mieszane"),
-    ])
+    ]
+    from .encje import wspolne  # noqa: PLC0415
+
+    if wspolne(hass, entry.entry_id):
+        e.append(Wybor(eng, "nabu_odpowiedz", "🔊 Nabu odpowiada na", "mdi:speaker-wireless", _ODPOWIEDZ,
+                       domyslne="nabu"))
+    async_add_entities(e)
 
 
 class Wybor(DuchEncja, SelectEntity):
