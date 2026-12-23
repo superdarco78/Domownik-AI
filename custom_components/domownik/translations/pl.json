@@ -40,7 +40,8 @@
           "internet": "🌍 Rozmowa i internet",
           "bezpieczenstwo": "🛡️ Bezpieczeństwo",
           "okazje": "🎄 Okazje i rutyny",
-          "mozgi": "🧩 Mózgi AI"
+          "mozgi": "🧩 Mózgi AI",
+          "pokretlo": "🎛️ Pokrętło i przycisk Nabu"
         }
       },
       "charakter": {
@@ -102,17 +103,7 @@
           "szybkie_ucho": "Szybki słuch prostych poleceń – słuch Nabu Casa podaje „zgaś światło” od razu, rozmowa dalej przez dokładny słuch",
           "filtr_telewizora": "Nie reaguje na mowę z telewizora – długi wywód bez polecenia i bez imienia Ducha, gdy gra TV, jest ignorowany",
           "internet": "Świeże fakty z internetu",
-          "proactive": "Sam z siebie zagaduje",
-          "nabu_gesty": "Gesty przycisku Nabu (2× światło, 3× dobranoc, długo = cisza w domu)",
-          "nabu_pierscien": "Pierścień Nabu pokazuje kolor i poziom każdej zmiany (światło żółty, grzanie czerwony, głośność niebieski, rolety zielony)",
-          "nabu_alarm": "Czerwony pierścień i dzwonek Nabu przy dymie, zalaniu, gazie, alarmie",
-          "nabu_pytania": "Duch pyta „tak/nie” na Nabu (propozycje; nigdy zamki, brama, alarm)",
-          "nabu_pogoda": "Ostrzeżenia pogodowe na pierścieniu Nabu (burza, wichura, gołoledź) + wpis w panelu",
-          "pokretlo_swiatlo": "Pokrętło Nabu – tryb Światło steruje (puste = lampy z pokoju)",
-          "pokretlo_grzanie": "Pokrętło Nabu – tryb Ogrzewanie steruje (puste = grzejniki z pokoju)",
-          "pokretlo_tv": "Pokrętło Nabu – tryb Głośność TV steruje (puste = TV i soundbar z pokoju)",
-          "pokretlo_rolety": "Pokrętło Nabu – tryb Rolety steruje (puste = rolety z pokoju)",
-          "pokretlo_sceny": "Pokrętło Nabu – tryb Sceny: lista scen i skryptów (puste = wszystkie sceny)"
+          "proactive": "Sam z siebie zagaduje"
         }
       },
       "bezpieczenstwo": {
@@ -136,6 +127,26 @@
         "data": {
           "agent": "Mózg AI (agent rozmowy, np. Claude)",
           "agent_backup": "Zapasowy mózg (gdy główny nie działa)"
+        }
+      },
+      "pokretlo": {
+        "title": "🎛️ Pokrętło i przycisk Nabu",
+        "description": "Dla każdego trybu wybierz jedno lub wiele urządzeń. Pokoje do przełączania 2× biorą się z tych urządzeń. Puste = Duch dobiera sam. W tekstach „Nabu mówi” {pokoj} = nazwa pokoju, {wartosc} = nowa wartość; puste = tylko kolor na pierścieniu.",
+        "data": {
+          "pokretlo_swiatlo": "💡 Światło – urządzenia",
+          "pokretlo_grzanie": "🔥 Ogrzewanie – urządzenia",
+          "pokretlo_tv": "📺 Głośność TV – urządzenia",
+          "pokretlo_rolety": "🪟 Rolety – urządzenia",
+          "pokretlo_sceny": "🎬 Sceny – lista scen i skryptów",
+          "mowa_swiatlo": "💡 Światło – Nabu mówi po obrocie",
+          "mowa_grzanie": "🔥 Ogrzewanie – Nabu mówi po obrocie",
+          "mowa_tv": "📺 Głośność TV – Nabu mówi po obrocie",
+          "mowa_rolety": "🪟 Rolety – Nabu mówi po obrocie",
+          "nabu_gesty": "Gesty przycisku Nabu (2× światło, 3× dobranoc, długo = cisza w domu)",
+          "nabu_pierscien": "Pierścień Nabu pokazuje kolor i poziom każdej zmiany (światło żółty, grzanie czerwony, głośność niebieski, rolety zielony)",
+          "nabu_alarm": "Czerwony pierścień i dzwonek Nabu przy dymie, zalaniu, gazie, alarmie",
+          "nabu_pytania": "Duch pyta „tak/nie” na Nabu (propozycje; nigdy zamki, brama, alarm)",
+          "nabu_pogoda": "Ostrzeżenia pogodowe na pierścieniu Nabu (burza, wichura, gołoledź) + wpis w panelu"
         }
       }
     },

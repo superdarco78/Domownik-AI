@@ -144,6 +144,11 @@ _NOWE = {
     "pokretlo_grzanie": ([], lambda: sel.EntitySelector(sel.EntitySelectorConfig(domain="climate", multiple=True))),
     "pokretlo_tv": ([], lambda: sel.EntitySelector(sel.EntitySelectorConfig(domain="media_player", multiple=True))),
     "pokretlo_rolety": ([], lambda: sel.EntitySelector(sel.EntitySelectorConfig(domain="cover", multiple=True))),
+    # co Nabu mówi po obrocie; {pokoj} i {wartosc} podmieniane, puste = nic nie mówi
+    "mowa_swiatlo": ("{pokoj}, światło {wartosc}", sel.TextSelector),
+    "mowa_grzanie": ("{pokoj} {wartosc}", sel.TextSelector),
+    "mowa_tv": ("", sel.TextSelector),
+    "mowa_rolety": ("{pokoj}, rolety {wartosc}", sel.TextSelector),
     "pokretlo_sceny": ([], lambda: sel.EntitySelector(sel.EntitySelectorConfig(domain=["scene", "script"], multiple=True))),
 }
 
@@ -154,7 +159,10 @@ DZIALY = {
              "przyciszanie"],
     "noc": ["noc_tylko_panel", "noc_z_sytuacji", "quiet_start", "quiet_end"],
     "nauka": ["samonaprawa", "pamiec_rzeczy", "odcisk_glosu", "weryfikacja", "dopytywanie", "ai_task_entity"],
-    "internet": ["luzna_rozmowa", "rozmowa_ciagla", "najpierw_mowa", "szybkie_ucho", "filtr_telewizora", "filtr_glosu_tv", "nabu_gesty", "nabu_pierscien", "nabu_alarm", "nabu_pytania", "nabu_pogoda", "pokretlo_swiatlo", "pokretlo_grzanie", "pokretlo_tv", "pokretlo_rolety", "pokretlo_sceny", "internet", "proactive"],
+    "internet": ["luzna_rozmowa", "rozmowa_ciagla", "najpierw_mowa", "szybkie_ucho", "filtr_telewizora", "filtr_glosu_tv", "internet", "proactive"],
+    "pokretlo": ["pokretlo_swiatlo", "pokretlo_grzanie", "pokretlo_tv", "pokretlo_rolety", "pokretlo_sceny",
+                 "mowa_swiatlo", "mowa_grzanie", "mowa_tv", "mowa_rolety", "nabu_gesty", "nabu_pierscien",
+                 "nabu_alarm", "nabu_pytania", "nabu_pogoda"],
     "bezpieczenstwo": ["autonomy", "straznik", "goscie_prywatnosc"],
     "okazje": ["okazje", "powitanie_rano", "przypomnienia_zdarzen"],
     "mozgi": [CONF_AGENT, "agent_backup"],
@@ -210,6 +218,9 @@ class DomownikOptionsFlow(OptionsFlow):
 
     async def async_step_internet(self, user_input=None):
         return await self._krok("internet", user_input)
+
+    async def async_step_pokretlo(self, user_input=None):
+        return await self._krok("pokretlo", user_input)
 
     async def async_step_bezpieczenstwo(self, user_input=None):
         return await self._krok("bezpieczenstwo", user_input)

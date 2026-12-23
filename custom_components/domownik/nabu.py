@@ -333,6 +333,21 @@ async def _mow_krotko(hass, g: dict, tekst: str, klucz: str = "mowa_krotka", cze
         _LOGGER.debug("Komunikat na Nabu nie wyszedł", exc_info=True)
 
 
+_MOWA_DOM = {"swiatlo": "{pokoj}, światło {wartosc}", "grzanie": "{pokoj} {wartosc}", "tv": "", "rolety": "{pokoj}, rolety {wartosc}"}
+
+
+async def _mow_wynik(hass, g: dict, tryb: str, pokoj: str, wartosc: str) -> None:
+    """Po obrocie: tekst z ustawień Ducha („Nabu mówi po obrocie”), puste = tylko pierścień."""
+    from .rece import _engine  # noqa: PLC0415
+
+    o = (_engine(hass).options if _engine(hass) else {}) or {}
+    wzor = o.get(f"mowa_{tryb}", _MOWA_DOM[tryb])
+    if not (wzor or "").strip():
+        return
+    tekst = wzor.replace("{pokoj}", pokoj or "").replace("{wartosc}", wartosc).strip(" ,")
+    await _mow_krotko(hass, g, tekst, "mowa_obrot", 1.2)
+
+
 def _sceny(hass) -> list[str]:
     from .rece import _engine  # noqa: PLC0415
 
@@ -656,6 +671,7 @@ async def obrot(hass, g: dict, kierunek: int) -> None:
                 await _usluga(hass, "media_player", "volume_up" if kierunek > 0 else "volume_down", {"entity_id": e})
                 v = hass.states.get(e).attributes.get("volume_level") or 0
                 hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], round(v * 100), 1.2))
+                hass.async_create_task(_mow_wynik(hass, g, "tv", gdzie, f"{round(v * 100)}"))
                 return
         return
     if tryb == "rolety":
@@ -666,14 +682,14 @@ async def obrot(hass, g: dict, kierunek: int) -> None:
             nowa = max(0, min(100, int(p) + kierunek * 10))
             await _usluga(hass, "cover", "set_cover_position", {"entity_id": c, "position": nowa})
             hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], nowa, 1.2))
-            hass.async_create_task(_mow_krotko(hass, g, f"{gdzie}, rolety {nowa} procent", "mowa_obrot", 1.2))
+            hass.async_create_task(_mow_wynik(hass, g, "rolety", gdzie, f"{nowa} procent"))
         return
     if tryb == "światło":
         if sw := _wybrane(hass, "pokretlo_swiatlo", "light", g, {g.get("pierscien", "")}):
             await _usluga(hass, "light", "turn_on", {"entity_id": sw, "brightness_step_pct": kierunek * _KROK["światło"]})
             jas = max((hass.states.get(e).attributes.get("brightness") or 0) for e in sw) / 255
             hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], round(jas * 100), 1.2))
-            hass.async_create_task(_mow_krotko(hass, g, f"{gdzie}, światło", "mowa_obrot", 1.2))
+            hass.async_create_task(_mow_wynik(hass, g, "swiatlo", gdzie, f"{round(jas * 100)} procent"))
     elif tryb == "grzanie":
         for c in _wybrane(hass, "pokretlo_grzanie", "climate", g):
             t = hass.states.get(c).attributes.get("temperature")
@@ -681,8 +697,8 @@ async def obrot(hass, g: dict, kierunek: int) -> None:
                 continue
             nowa = round(float(t) + kierunek * _KROK["grzanie"], 1)
             await _usluga(hass, "climate", "set_temperature", {"entity_id": c, "temperature": nowa})
-            hass.async_create_task(_mow_krotko(hass, g, f"{gdzie} {str(nowa).replace('.', ',').removesuffix(',0')} stopnia",
-                                               "mowa_obrot", 1.2))
+            hass.async_create_task(_mow_wynik(hass, g, "grzanie", gdzie,
+                                              f"{str(nowa).replace('.', ',').removesuffix(',0')} stopnia"))
             hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], round(min(1, max(0, (nowa - 15) / 10)) * 100), 1.2))
             break
 

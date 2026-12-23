@@ -40,7 +40,8 @@
           "internet": "🌍 Conversation and internet",
           "bezpieczenstwo": "🛡️ Safety",
           "okazje": "🎄 Occasions and routines",
-          "mozgi": "🧩 AI brains"
+          "mozgi": "🧩 AI brains",
+          "pokretlo": "🎛️ Voice PE dial and button"
         }
       },
       "charakter": {
@@ -102,17 +103,7 @@
           "szybkie_ucho": "Fast hearing for simple commands",
           "filtr_telewizora": "Ignore speech from the TV",
           "internet": "Fresh facts from the internet",
-          "proactive": "Speaks up on its own",
-          "nabu_gesty": "Voice PE button gestures (2× light, 3× good night, long = quiet house)",
-          "nabu_pierscien": "Voice PE ring shows colour and level of every change (light yellow, heating red, volume blue, blinds green)",
-          "nabu_alarm": "Voice PE red ring and bell on smoke, flood, gas, alarm",
-          "nabu_pytania": "Duch asks yes/no questions on Voice PE (proposals; never locks, gate, alarm)",
-          "nabu_pogoda": "Weather warnings on Voice PE ring (storm, gale, black ice) + note in panel",
-          "pokretlo_swiatlo": "Voice PE dial – Light mode controls (empty = room lights)",
-          "pokretlo_grzanie": "Voice PE dial – Heating mode controls (empty = room thermostats)",
-          "pokretlo_tv": "Voice PE dial – TV volume mode controls (empty = room TV/soundbar)",
-          "pokretlo_rolety": "Voice PE dial – Blinds mode controls (empty = room covers)",
-          "pokretlo_sceny": "Voice PE dial – Scenes mode list (empty = all scenes and scripts)"
+          "proactive": "Speaks up on its own"
         }
       },
       "bezpieczenstwo": {
@@ -136,6 +127,26 @@
         "data": {
           "agent": "AI brain (conversation agent)",
           "agent_backup": "Backup brain (when main fails)"
+        }
+      },
+      "pokretlo": {
+        "title": "🎛️ Voice PE dial and button",
+        "description": "Pick one or more devices for each mode. Rooms for double press come from these devices. Empty = automatic. In spoken texts {pokoj} = room, {wartosc} = new value; empty = ring colour only.",
+        "data": {
+          "pokretlo_swiatlo": "💡 Light – devices",
+          "pokretlo_grzanie": "🔥 Heating – devices",
+          "pokretlo_tv": "📺 TV volume – devices",
+          "pokretlo_rolety": "🪟 Blinds – devices",
+          "pokretlo_sceny": "🎬 Scenes – scenes and scripts",
+          "mowa_swiatlo": "💡 Light – spoken after turning",
+          "mowa_grzanie": "🔥 Heating – spoken after turning",
+          "mowa_tv": "📺 TV volume – spoken after turning",
+          "mowa_rolety": "🪟 Blinds – spoken after turning",
+          "nabu_gesty": "Voice PE button gestures (2× light, 3× good night, long = quiet house)",
+          "nabu_pierscien": "Voice PE ring shows colour and level of every change (light yellow, heating red, volume blue, blinds green)",
+          "nabu_alarm": "Voice PE red ring and bell on smoke, flood, gas, alarm",
+          "nabu_pytania": "Duch asks yes/no questions on Voice PE (proposals; never locks, gate, alarm)",
+          "nabu_pogoda": "Weather warnings on Voice PE ring (storm, gale, black ice) + note in panel"
         }
       }
     },
