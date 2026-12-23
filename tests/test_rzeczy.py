@@ -37,3 +37,18 @@ def test_szybko_zapamietaj_i_gdzie(monkeypatch):
     assert "szufladzie" in rzeczy.szybko(None, "gdzie są kluczyki?")
     assert rzeczy.szybko(None, "gdzie jest pilot") is None
     assert rzeczy.szybko(None, "zapal światło") is None
+
+
+async def test_muzyka_wybor_glosnika(hass):
+    from homeassistant.helpers import area_registry as ar, entity_registry as er
+    from custom_components.domownik.muzyka import wybierz
+
+    kuchnia = ar.async_get(hass).async_create("Kuchnia")
+    reg = er.async_get(hass)
+    reg.async_get_or_create("media_player", "music_assistant", "a", suggested_object_id="ma_salon")
+    e = reg.async_get_or_create("media_player", "music_assistant", "b", suggested_object_id="ma_kuchnia")
+    reg.async_update_entity(e.entity_id, area_id=kuchnia.id)
+    hass.states.async_set("media_player.ma_salon", "playing", {"friendly_name": "Salon"})
+    hass.states.async_set("media_player.ma_kuchnia", "idle", {"friendly_name": "Kuchnia głośnik"})
+    assert wybierz(hass, "w kuchni") == "media_player.ma_kuchnia"
+    assert wybierz(hass, None) == "media_player.ma_salon"

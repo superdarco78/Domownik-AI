@@ -12,10 +12,11 @@ _KLUCZ_WSPOLNE = f"{DOMAIN}_wspolne_wpis"
 
 def wspolne(hass, entry_id: str) -> bool:
     """Jedne na dom (cisza, internet, rzeczy) – przy pierwszym wpisie Ducha."""
-    wpis = hass.data.get(_KLUCZ_WSPOLNE)
-    if wpis is None or wpis not in hass.data.get(DOMAIN, {}):
-        hass.data[_KLUCZ_WSPOLNE] = wpis = entry_id
-    return wpis == entry_id
+    wpisy = [e for e in hass.config_entries.async_entries(DOMAIN) if not e.disabled_by]
+    if not wpisy:
+        return True
+    glowny = min(wpisy, key=lambda e: (str(getattr(e, "created_at", "")), e.entry_id))
+    return glowny.entry_id == entry_id
 
 
 class DuchEncja(Entity):

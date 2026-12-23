@@ -68,8 +68,11 @@ API_PROMPT = (
 
 # ---------- pomocnicze ----------
 def _engine(hass: HomeAssistant):
+    """Główny Duch domu: zawsze ten sam (najstarszy wpis), niezależnie od kolejności startu."""
     engines = list(hass.data.get(DOMAIN, {}).values())
-    return engines[0] if engines else None
+    if not engines:
+        return None
+    return min(engines, key=lambda e: (str(getattr(e.entry, "created_at", "")), e.entry.entry_id))
 
 
 def _store(hass: HomeAssistant) -> dict[str, Any]:
@@ -604,9 +607,9 @@ def async_register(hass: HomeAssistant) -> None:
     if hass.data.get(f"{DOMAIN}_rece"):
         return
 
-    from . import nauka, rzeczy  # noqa: PLC0415
+    from . import muzyka, nauka, rzeczy  # noqa: PLC0415
 
-    for _n in (*nauka.NARZEDZIA, *rzeczy.NARZEDZIA, CoZrobilem, Internet):
+    for _n in (*nauka.NARZEDZIA, *rzeczy.NARZEDZIA, *muzyka.NARZEDZIA, CoZrobilem, Internet):
         _oslon(_n)
 
     class Rece(llm.API):
@@ -624,7 +627,7 @@ def async_register(hass: HomeAssistant) -> None:
                 llm_context=llm_context,
                 tools=[Internet(), Szukaj(), Czytaj(), Zapisz(), Cofnij(), Diagnoza(), Logi(), Napraw(), CoSieDzialo(),
                        CoWiedziec(), EkranTv(), CoZrobilem(), *(n() for n in nauka.NARZEDZIA),
-                       *(n() for n in rzeczy.NARZEDZIA)],
+                       *(n() for n in rzeczy.NARZEDZIA), *(n() for n in muzyka.NARZEDZIA)],
             )
 
     _sluchaj_wlasnych_dzialan(hass)

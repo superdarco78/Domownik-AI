@@ -18,7 +18,7 @@ export function minka(nastroj, okazja, spokoj) {
   if (/alarm|niepok|strach/.test(t)) return "😟";
   if (okazja && /dziś/.test(okazja) && okazja !== "brak") return "🎄";
   if (/zmęcz|senn|śpi/.test(t)) return "😴";
-  if (/rado|wesoł|pogod|dobr/.test(t)) return "😊";
+  if (/rado|wesoł|pogod|dobr|rozprom|zadow/.test(t)) return "😊";
   if (/smut|przyg/.test(t)) return "😔";
   return "👻";
 }
