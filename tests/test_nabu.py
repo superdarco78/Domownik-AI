@@ -35,3 +35,10 @@ def test_alarmowe():
     assert not nabu.czy_alarmowe(h, "binary_sensor.drzwi", "on")
     assert not nabu.czy_alarmowe(h, "binary_sensor.dym", "off")
     assert nabu.czy_alarmowe(h, "alarm_control_panel.dom", "triggered")
+
+
+def test_pasek_w_telefonie_i_glos_go_nie_czyta():
+    assert nabu.pasek("light", 80) == "💡 ▰▰▰▰▰▰▰▰▱▱ 80%"
+    assert nabu.pasek("climate", 70) == "🔥 ▰▰▰▰▰▰▰▱▱▱ 22,0 °C"
+    assert nabu.bez_paska("Jaśniej.\n💡 ▰▰▰▰▰▰▰▰▱▱ 80%") == "Jaśniej."
+    assert nabu.poziom_po_akcji(_h({}), "light", "turn_on", {"entity_id": "light.a", "brightness_pct": "40.0"}) == 40

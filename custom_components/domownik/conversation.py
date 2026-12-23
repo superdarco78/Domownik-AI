@@ -405,6 +405,7 @@ class DomownikAgent(conversation.ConversationEntity):
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=False
             )
         self.hass.data[f"{DOMAIN}_droga"] = "ai"
+        przed_uslug = len(self.hass.data.get(f"{DOMAIN}_tura_uslugi") or [])
         try:
             result = await self._process(user_input)
         except Exception:  # noqa: BLE001
@@ -423,7 +424,36 @@ class DomownikAgent(conversation.ConversationEntity):
         if result.response.response_type == intent.IntentResponseType.ERROR or mowa == _ERR:
             droga = "blad"
         self._zapisz_w_dzienniku(user_input, droga, mowa, t0)
+        result = await self._pasek_w_telefonie(user_input, result, mowa, przed_uslug)
         return self._ciagla_rozmowa(user_input, result, mowa)
+
+    async def _pasek_w_telefonie(self, user_input, result, mowa: str, przed: int):
+        """Telefon nie ma pierścienia Nabu: pod odpowiedzią pasek w tym samym kolorze i z poziomem
+        („💡 ▰▰▰▰▱ 80%”). Głos Ducha tego nie czyta (tts.py wycina)."""
+        try:
+            if user_input.satellite_id or not mowa or not self._engine.options.get("nabu_pierscien", True):
+                return result
+            from . import nabu  # noqa: PLC0415
+
+            wpisy = (self.hass.data.get(f"{DOMAIN}_tura_uslugi") or [])
+            wpisy = wpisy[przed:] if len(wpisy) >= przed else wpisy
+            wpisy = [w for w in wpisy if w["usluga"].split(".")[0] in nabu.KOLOR]
+            if not wpisy:
+                return result
+            import asyncio  # noqa: PLC0415
+
+            await asyncio.sleep(0.6)  # stan po akcji
+            w = wpisy[-1]
+            domena, usluga = w["usluga"].split(".", 1)
+            p = nabu.poziom_po_akcji(self.hass, domena, usluga, {**w.get("dane", {}), "entity_id": w["encja"]})
+            if p is None:
+                return result
+            r = result.response
+            r.async_set_speech(mowa.rstrip() + "\n" + nabu.pasek(domena, p))
+            return result
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Pasek w telefonie pominięty", exc_info=True)
+            return result
 
     def _ciagla_rozmowa(self, user_input, result, mowa: str):
         """Głośnik (Nabu): po odpowiedzi słucha dalej, bez ponownego „Okej Duchu”.

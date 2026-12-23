@@ -49,7 +49,7 @@ class Przypomnij(llm.Tool):
     description = (
         "Przypomnienie NA CZAS: za_minut (np. 20) albo o_godzinie ('17:30'). Albo CZUWANIE: encja + stan + przez_minut "
         "(„powiedz, jak piekarnik będzie włączony pół godziny”, „daj znać, jak pralka skończy” = stan 'off'). "
-        "Na wyjście/powrót użyj duch_przypomnij_przy. 'lista' – pokaż, 'anuluj' z fragmentem tekstu. BUDZIK („obudź mnie o 6:30”, „budzik”): dzwonek=true – zadzwoni na głośniku Nabu (stop: przycisk albo „stop”)."
+        "Na wyjście/powrót użyj duch_przypomnij_przy. 'lista' – pokaż, 'anuluj' z fragmentem tekstu. BUDZIK („obudź mnie o 6:30”, „budzik”): dzwonek=true – zadzwoni na głośniku Nabu (krótki klik = drzemka 5 min, przytrzymanie = wyłącz)."
     )
     parameters = vol.Schema({
         vol.Optional("tekst"): str, vol.Optional("za_minut"): vol.Coerce(float), vol.Optional("o_godzinie"): str,
@@ -137,7 +137,7 @@ def async_start(hass: HomeAssistant) -> None:
                 if p.get("dzwonek"):
                     from . import nabu  # noqa: PLC0415
 
-                    if await nabu.zadzwon(hass):
+                    if await nabu.zadzwon(hass, budzik=p["tekst"]):
                         p["powt"] = ILE_POWTORZEN
                         if p in lst:
                             lst.remove(p)

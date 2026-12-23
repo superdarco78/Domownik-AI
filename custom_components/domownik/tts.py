@@ -214,14 +214,19 @@ class GlosDucha(TextToSpeechEntity):
         return ext, dane
 
     async def async_get_tts_audio(self, message: str, language: str, options: dict[str, Any]) -> TtsAudioType:
-        return await self._kawalek(message, language, options)
+        from .nabu import bez_paska  # noqa: PLC0415
+
+        return await self._kawalek(bez_paska(message) or message, language, options)
 
     async def async_stream_tts_audio(self, request: TTSAudioRequest) -> TTSAudioResponse:
         """Mówi zdanie po zdaniu: pierwsze leci od razu, kolejne liczą się w tle równolegle.
 
         Telefon zaczyna grać po pierwszym zdaniu zamiast czekać na całą odpowiedź.
         """
+        from .nabu import bez_paska  # noqa: PLC0415
+
         tekst = "".join([c async for c in request.message_gen])
+        tekst = bez_paska(tekst) or tekst
         kawalki = podziel_na_zdania(tekst)
         t0 = time.monotonic()
         sem = asyncio.Semaphore(2)

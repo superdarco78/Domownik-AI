@@ -150,6 +150,14 @@ class Engine:
             await self.hass.services.async_call(
                 "notify", svc.removeprefix("notify."), {"title": o["name"], "message": message, "data": data}
             )
+        if o.get("nabu_pierscien", True):
+            try:
+                from . import nabu  # noqa: PLC0415
+
+                # cichy znak: pierścień Nabu mignie na niebiesko – „Duch ma coś dla Ciebie” (szczegóły w telefonie/panelu)
+                nabu.pokaz(self.hass, (0, 154, 199), 100, wszystkie=True)
+            except Exception:  # noqa: BLE001
+                pass
         if speak and not quiet and o.get("tts_entity") and o.get("media_player"):
             przyciszone = await self._przycisz(o["media_player"])
             await self.hass.services.async_call(
