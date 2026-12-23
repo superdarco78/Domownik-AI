@@ -402,6 +402,7 @@ sensor:
                             if (millis() - id(bank_ms) < 700) return;
                             id(bank_ms) = millis();
                             id(bank_pokretla).make_call().select_next(true).perform();
+                            id(bank_pokaz).execute();
                       else:
                         - if:
                             condition:
@@ -444,6 +445,7 @@ sensor:
                             if (millis() - id(bank_ms) < 700) return;
                             id(bank_ms) = millis();
                             id(bank_pokretla).make_call().select_previous(true).perform();
+                            id(bank_pokaz).execute();
                       else:
                         - if:
                             condition:
@@ -583,8 +585,6 @@ select:
     restore_value: true
     options: ["Światło", "Grzanie", "Głośność Nabu", "Głośność TV", "Rolety"]
     initial_option: "Światło"
-    on_value:
-      - script.execute: bank_pokaz
   - platform: template
     id: budzik_czym
     name: "⏰ Budzik – czym budzi"
@@ -1052,6 +1052,7 @@ binary_sensor:
                                               - select.next:
                                                   id: bank_pokretla
                                                   cycle: true
+                                              - script.execute: bank_pokaz
                                             else:
                                               - if:
                                                   condition:
