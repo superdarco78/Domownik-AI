@@ -68,7 +68,8 @@
           "notify_service": "Powiadomienia na telefon",
           "tempo": "Tempo mówienia",
           "szept_z_sytuacji": "Szepcze, gdy szepczesz; ciszej, gdy ktoś śpi",
-          "emocje_w_glosie": "Emocje w głosie (radość, spokój, ciepło, żart)"
+          "emocje_w_glosie": "Emocje w głosie (radość, spokój, ciepło, żart)",
+          "przyciszanie": "Gdy mówi, ścisza muzykę i TV w tym pokoju (potem przywraca)"
         }
       },
       "noc": {

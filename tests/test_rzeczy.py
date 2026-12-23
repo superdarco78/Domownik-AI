@@ -52,3 +52,19 @@ async def test_muzyka_wybor_glosnika(hass):
     hass.states.async_set("media_player.ma_kuchnia", "idle", {"friendly_name": "Kuchnia głośnik"})
     assert wybierz(hass, "w kuchni") == "media_player.ma_kuchnia"
     assert wybierz(hass, None) == "media_player.ma_salon"
+
+
+def test_przypomnienia_czas_i_czuwanie():
+    from datetime import timedelta
+    from homeassistant.util import dt as dt_util
+    from custom_components.domownik.straz import do_powiedzenia, kiedy_z
+
+    t = dt_util.now().replace(hour=16, minute=0, second=0, microsecond=0)
+    assert kiedy_z(t, o_godzinie="17:30").hour == 17
+    assert kiedy_z(t, o_godzinie="15").day != t.day
+    lst = [{"tekst": "pizza", "kiedy": (t - timedelta(minutes=1)).isoformat(), "powt": 0},
+           {"tekst": "piekarnik", "encja": "switch.piekarnik", "stan": "on", "przez_min": 30, "od": None, "powt": 0}]
+    assert [p["tekst"] for p in do_powiedzenia(lst, t, {"switch.piekarnik": "on"})] == ["pizza"]
+    assert len(lst) == 2  # pizza powtórzy się raz, piekarnik dopiero liczy
+    assert [p["tekst"] for p in do_powiedzenia(lst, t + timedelta(minutes=31), {"switch.piekarnik": "on"})] == ["pizza", "piekarnik"]
+    assert lst == []

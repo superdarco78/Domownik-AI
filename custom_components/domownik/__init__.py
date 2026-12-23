@@ -151,11 +151,49 @@ class Engine:
                 "notify", svc.removeprefix("notify."), {"title": o["name"], "message": message, "data": data}
             )
         if speak and not quiet and o.get("tts_entity") and o.get("media_player"):
+            przyciszone = await self._przycisz(o["media_player"])
             await self.hass.services.async_call(
                 "tts",
                 "speak",
                 {"entity_id": o["tts_entity"], "media_player_entity_id": o["media_player"], "message": message},
             )
+            if przyciszone:
+                import asyncio  # noqa: PLC0415
+
+                async def _przywroc() -> None:
+                    await asyncio.sleep(len(message) / 13 + 3)
+                    for eid, vol_ in przyciszone.items():
+                        await self.hass.services.async_call("media_player", "volume_set",
+                                                            {"entity_id": eid, "volume_level": vol_})
+
+                self.hass.async_create_task(_przywroc())
+
+    async def _przycisz(self, glosnik: str) -> dict[str, float]:
+        """Gdy Duch mówi, ścisza muzykę/TV grające w tym samym pokoju, potem przywraca (pomysł: The Concierge)."""
+        from homeassistant.helpers import device_registry as dr, entity_registry as er  # noqa: PLC0415
+
+        if not self.options.get("przyciszanie", True):
+            return {}
+        ent, dev = er.async_get(self.hass), dr.async_get(self.hass)
+
+        def pokoj(eid):
+            e = ent.async_get(eid)
+            if not e:
+                return None
+            return e.area_id or (dev.async_get(e.device_id).area_id if e.device_id and dev.async_get(e.device_id) else None)
+
+        cel = pokoj(glosnik)
+        if not cel:
+            return {}
+        out = {}
+        for st in self.hass.states.async_all("media_player"):
+            v = st.attributes.get("volume_level")
+            if st.entity_id == glosnik or st.state != "playing" or v is None or pokoj(st.entity_id) != cel:
+                continue
+            out[st.entity_id] = v
+            await self.hass.services.async_call("media_player", "volume_set",
+                                                {"entity_id": st.entity_id, "volume_level": round(v * 0.35, 2)})
+        return out
 
     # ---------- sam z siebie ----------
     async def _look_around(self, _now=None) -> None:

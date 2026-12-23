@@ -68,7 +68,8 @@
           "notify_service": "Phone notifications",
           "tempo": "Speaking pace",
           "szept_z_sytuacji": "Whispers when you whisper; quieter when someone sleeps",
-          "emocje_w_glosie": "Emotions in voice"
+          "emocje_w_glosie": "Emotions in voice",
+          "przyciszanie": "Duck music and TV in the room while speaking"
         }
       },
       "noc": {

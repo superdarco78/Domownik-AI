@@ -126,12 +126,14 @@ _NOWE = {
     "emocje_w_glosie": (True, sel.BooleanSelector),
     "powitanie_rano": (True, sel.BooleanSelector),
     "przypomnienia_zdarzen": (True, sel.BooleanSelector),
+    "przyciszanie": (True, sel.BooleanSelector),
 }
 
 DZIALY = {
     "charakter": ["name", "persona", "persona_custom", "humor", "length", "liczby", "gadatliwosc", "imie",
                   "wtracenia", "zart_dnia", "ciekawostki", "dzieci_prosciej"],
-    "glos": ["tts_entity", "media_player", "notify_service", "tempo", "szept_z_sytuacji", "emocje_w_glosie"],
+    "glos": ["tts_entity", "media_player", "notify_service", "tempo", "szept_z_sytuacji", "emocje_w_glosie",
+             "przyciszanie"],
     "noc": ["noc_tylko_panel", "noc_z_sytuacji", "quiet_start", "quiet_end"],
     "nauka": ["samonaprawa", "pamiec_rzeczy", "dopytywanie", "ai_task_entity"],
     "internet": ["luzna_rozmowa", "internet", "proactive"],
