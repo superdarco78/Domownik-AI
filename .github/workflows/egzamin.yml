@@ -16,6 +16,6 @@ jobs:
         with:
           python-version: "3.13"
       - name: Biblioteki
-        run: pip install "pytest-homeassistant-custom-component==0.13.316" "hassil==3.5.0" "home-assistant-intents==2026.1.28" mutagen numpy
+        run: pip install "pytest-homeassistant-custom-component==0.13.316" "hassil==3.5.0" "home-assistant-intents==2026.1.28" mutagen numpy "ha-ffmpeg==3.2.2"
       - name: Egzamin
         run: python -m pytest -q tests
