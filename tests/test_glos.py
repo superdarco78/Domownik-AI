@@ -65,3 +65,34 @@ def test_fish_wolny_od_razu_marek():
         assert asyncio.run(g.async_mow(h, "cześć"))[2] == "marek"
         # w przerwie Fisha też od razu Marek, bez wolnego Gemini
         assert asyncio.run(g.async_mow(h, "drugie"))[2] == "marek"
+
+
+def test_podzial_na_zdania():
+    assert g.podziel_na_zdania("Jasne.") == ["Jasne."]
+    k = g.podziel_na_zdania("W salonie jest 21 stopni. W sypialni 19, a na dworze 3. Ok.")
+    assert k[0] == "W salonie jest 21 stopni." and k[-1].endswith("Ok.") and len(k) == 2
+
+
+def test_strumien_zdanie_po_zdaniu():
+    kolejnosc = []
+
+    async def kawalek(self, t, lang, opt):
+        await asyncio.sleep(0.05 if t.startswith("Pierwsze") else 0.01)
+        kolejnosc.append(t)
+        return "mp3", t.encode()
+
+    async def gen():
+        yield "Pierwsze zdanie jest tutaj dosyć długie. "
+        yield "Drugie zdanie też ma swoją długość."
+
+    async def run():
+        h = MagicMock()
+        h.data = {}
+        e = g.GlosDucha(h)
+        with patch.object(g.GlosDucha, "_kawalek", kawalek):
+            r = await e.async_stream_tts_audio(g.TTSAudioRequest("pl-PL", {}, gen()))
+            return r.extension, [c async for c in r.data_gen]
+
+    ext, czesci = asyncio.run(run())
+    assert ext == "mp3"
+    assert czesci == [b"Pierwsze zdanie jest tutaj dosy\xc4\x87 d\xc5\x82ugie.", "Drugie zdanie też ma swoją długość.".encode()]

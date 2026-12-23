@@ -10,11 +10,18 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
+from collections.abc import AsyncGenerator
 from typing import Any
 
 from homeassistant.components import tts
 from homeassistant.components.tts import TextToSpeechEntity, TtsAudioType, Voice
+
+try:  # HA ≥ 2025.5: głos w kawałkach (zaczyna mówić po pierwszym zdaniu)
+    from homeassistant.components.tts import TTSAudioRequest, TTSAudioResponse
+except ImportError:  # pragma: no cover
+    TTSAudioRequest = TTSAudioResponse = None  # type: ignore[assignment,misc]
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
@@ -62,7 +69,8 @@ async def wyrownaj(hass: HomeAssistant, dane: bytes, glosnosc: str | None = None
         binarka = "ffmpeg"
     proc = await asyncio.create_subprocess_exec(
         binarka, "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-        "-af", filtr_audio(glosnosc, tempo), "-ar", "44100", "-ac", "1", "-b:a", "128k", "-f", "mp3", "pipe:1",
+        "-af", filtr_audio(glosnosc, tempo), "-ar", "44100", "-ac", "1", "-b:a", "128k",
+        "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3", "pipe:1",
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
     try:
@@ -75,6 +83,22 @@ async def wyrownaj(hass: HomeAssistant, dane: bytes, glosnosc: str | None = None
         _LOGGER.warning("ffmpeg nie wyrównał głosu: %s", (blad or b"")[:200])
         return None
     return wyjscie
+
+
+_KONIEC_ZDANIA = re.compile(r"(?<=[.!?…])\s+")
+MIN_KAWALEK = 40  # krótsze zdania łączymy z następnym – mniej osobnych wywołań głosu
+
+
+def podziel_na_zdania(tekst: str) -> list[str]:
+    """Dzieli odpowiedź na kawałki do mówienia: pierwszy jak najszybciej, krótkie sklejone."""
+    czesci = [c.strip() for c in _KONIEC_ZDANIA.split(tekst.strip()) if c.strip()]
+    wynik: list[str] = []
+    for c in czesci:
+        if wynik and (len(wynik[-1]) < MIN_KAWALEK and len(wynik) > 1 or len(c) < 12):
+            wynik[-1] = f"{wynik[-1]} {c}"
+        else:
+            wynik.append(c)
+    return wynik or [tekst]
 
 
 async def async_mow(
@@ -169,8 +193,8 @@ class GlosDucha(TextToSpeechEntity):
         reszta = [v for v in glosy if v not in polskie]
         return polskie + reszta
 
-    async def async_get_tts_audio(self, message: str, language: str, options: dict[str, Any]) -> TtsAudioType:
-        ext, dane, _ = await async_mow(self.hass, message, language, options.get("voice"), options.get("style"))
+    async def _kawalek(self, tekst: str, language: str, options: dict[str, Any]) -> tuple[str, bytes]:
+        ext, dane, _ = await async_mow(self.hass, tekst, language, options.get("voice"), options.get("style"))
         try:
             from .nastroj import ustawienia_glosu  # noqa: PLC0415
 
@@ -182,6 +206,40 @@ class GlosDucha(TextToSpeechEntity):
             _LOGGER.debug("Wyrównanie głośności pominięte", exc_info=True)
         return ext, dane
 
+    async def async_get_tts_audio(self, message: str, language: str, options: dict[str, Any]) -> TtsAudioType:
+        return await self._kawalek(message, language, options)
+
+    async def async_stream_tts_audio(self, request: TTSAudioRequest) -> TTSAudioResponse:
+        """Mówi zdanie po zdaniu: pierwsze leci od razu, kolejne liczą się w tle równolegle.
+
+        Telefon zaczyna grać po pierwszym zdaniu zamiast czekać na całą odpowiedź.
+        """
+        tekst = "".join([c async for c in request.message_gen])
+        kawalki = podziel_na_zdania(tekst)
+        t0 = time.monotonic()
+        sem = asyncio.Semaphore(2)
+
+        async def jeden(k: str) -> tuple[str, bytes]:
+            async with sem:
+                return await self._kawalek(k, request.language, request.options)
+
+        zadania = [asyncio.create_task(jeden(k)) for k in kawalki]
+
+        async def dane() -> AsyncGenerator[bytes]:
+            try:
+                for i, z in enumerate(zadania):
+                    ext, d = await z
+                    if i == 0:
+                        _stan(self.hass)["pierwszy_dzwiek_s"] = round(time.monotonic() - t0, 2)
+                    if ext != "mp3" and len(zadania) > 1:
+                        _LOGGER.debug("Kawałek %s nie w mp3 (%s) – pomijam sklejanie", i, ext)
+                    yield d
+            finally:
+                for z in zadania:
+                    z.cancel()
+
+        return TTSAudioResponse("mp3", dane())
+
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         st = _stan(self.hass)
@@ -189,6 +247,7 @@ class GlosDucha(TextToSpeechEntity):
             "ostatnio_mowil": st.get("ostatnio"),
             "fish_ostatni_czas_s": st.get("fish_s"),
             "fish_bledy": st.get("fish_bledy", 0),
+            "pierwszy_dzwiek_s": st.get("pierwszy_dzwiek_s"),
             "glowny": GLOWNY,
             "zapas": f"{ZAPAS} ({ZAPAS_GLOS})",
         }
