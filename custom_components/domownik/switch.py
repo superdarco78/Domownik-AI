@@ -96,6 +96,7 @@ OPCJE = (
     ("nabu_pytania", "❓ Nabu: pytania tak/nie", "mdi:chat-question"),
     ("nabu_pogoda", "⛈️ Nabu: ostrzeżenia pogodowe", "mdi:weather-lightning-rainy"),
     ("rozmowa_ciagla", "💬 Ciągła rozmowa na głośniku", "mdi:account-voice"),
+    ("filtr_telewizora", "📺 Nie reaguje na mowę z telewizora", "mdi:television-off"),
     ("szybkie_ucho", "👂 Szybki słuch prostych poleceń", "mdi:ear-hearing"),
     ("najpierw_mowa", "⚡ Mówi i robi naraz (proste polecenia)", "mdi:lightning-bolt"),
     ("przyciszanie", "🔉 Ściszaj muzykę, gdy mówię", "mdi:volume-low"),

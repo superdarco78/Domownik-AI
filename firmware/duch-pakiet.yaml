@@ -19,9 +19,11 @@ micro_wake_word:
     - model: ${duch_url}/wakeword/model/okej_duchu.json
       id: okej_duchu
       internal: true
+      sliding_window_size: 8
     - model: ${duch_url}/wakeword/model/okej_echo.json
       id: okej_echo
       internal: true
+      sliding_window_size: 8
       probability_cutoff: 0.92
 
 globals:
@@ -426,7 +428,7 @@ select:
     options: ["Oryginalny", "Duszek", "Dzwoneczek", "Krótki ton", "Klik", "Brak"]
     initial_option: "Oryginalny"
   - id: !extend wake_word_sensitivity
-    initial_option: "Średnio czuły"
+    initial_option: "Mało czuły (mniej pomyłek)"
     options: ["Mało czuły (mniej pomyłek)", "Średnio czuły", "Bardzo czuły"]
     on_value:
       lambda: |-

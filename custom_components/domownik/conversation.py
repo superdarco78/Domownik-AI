@@ -426,6 +426,13 @@ class DomownikAgent(conversation.ConversationEntity):
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=False
             )
+        if self._telewizor_mowi(user_input):
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech("")
+            self._zapisz_w_dzienniku(user_input, "telewizor", "", t0)
+            return conversation.ConversationResult(
+                response=response, conversation_id=user_input.conversation_id, continue_conversation=False
+            )
         if self._szum_w_dogrywce(user_input):
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech("")
@@ -491,6 +498,24 @@ class DomownikAgent(conversation.ConversationEntity):
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Pasek w telefonie pominięty", exc_info=True)
             return result
+
+    def _telewizor_mowi(self, user_input) -> bool:
+        """Głośnik obudził się od telewizora: długi wywód (np. wiadomości), bez polecenia, bez imienia
+        Ducha, bez pytania do niego, a w domu coś gra. Wtedy Duch nic nie mówi i nic nie robi."""
+        try:
+            if not user_input.satellite_id or not self._engine.options.get("filtr_telewizora", True):
+                return False
+            t = (user_input.text or "").strip()
+            if len(t.split()) < 12 or _SZYBKIE.search(t) or _STOP_DUCHA.search(t):
+                return False
+            if re.search(r"\b(duch\w*|echo|domk\w*|duszk\w*|ty|tobie|ciebie|ci|powiedz|sprawd[zź]|w[lł][aą]cz|wy[lł][aą]cz|"
+                         r"zapal|zga[sś]|ustaw|poka[zż]|przypomnij|dodaj|zagraj|pu[sś][cć])\b", t, re.I):
+                return False
+            gra = any(s.state in ("playing", "on") for s in self.hass.states.async_all("media_player")
+                      if s.attributes.get("device_class") == "tv" or "tv" in s.entity_id)
+            return gra
+        except Exception:  # noqa: BLE001
+            return False
 
     def _szum_w_dogrywce(self, user_input) -> bool:
         """Dogrywka bez słowa budzenia łapie też dom: telewizor, rozmowy, echo. Jedno-dwa słowa,

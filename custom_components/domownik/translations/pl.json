@@ -99,6 +99,7 @@
           "rozmowa_ciagla": "Ciągła rozmowa na głośniku – bez powtarzania słowa budzenia",
           "najpierw_mowa": "Mówi i robi naraz – „gaszę światło” i światło gaśnie w trakcie zdania",
           "szybkie_ucho": "Szybki słuch prostych poleceń – słuch Nabu Casa podaje „zgaś światło” od razu, rozmowa dalej przez dokładny słuch",
+          "filtr_telewizora": "Nie reaguje na mowę z telewizora – długi wywód bez polecenia i bez imienia Ducha, gdy gra TV, jest ignorowany",
           "internet": "Świeże fakty z internetu",
           "proactive": "Sam z siebie zagaduje",
           "nabu_gesty": "Gesty przycisku Nabu (2× światło, 3× dobranoc, długo = cisza w domu)",

@@ -71,6 +71,7 @@ ACTION_PREFIX = "DOMOWNIK_"
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
     "0.9.4": [
+        "📺 Nie reaguje na mowę z telewizora: długi wywód bez polecenia i bez imienia Ducha, gdy gra TV, jest ignorowany",
         "✋ Komendy tylko dla Ducha (bez AI): „dziękuję”, „wystarczy”, „koniec rozmowy”, „idź spać”, „Duchu, stop” – samo „stop” i „pauza” dalej dla TV",
     ],
     "0.9.3": [
