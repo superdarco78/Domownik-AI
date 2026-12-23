@@ -79,9 +79,33 @@ class Engine:
         self.memory.save()
         async_dispatcher_send(self.hass, SIGNAL_UPDATED)
 
+    async def _pokaz_nowosci(self) -> None:
+        """Raz po każdej aktualizacji: „Nowości w tej wersji” w panelu powiadomień (tylko główny Duch)."""
+        try:
+            from .const import NOWOSCI  # noqa: PLC0415
+            from .panel import WERSJA  # noqa: PLC0415
+            from .rece import _engine  # noqa: PLC0415
+
+            if _engine(self.hass) is not self or self.memory.data.get("wersja_widziana") == WERSJA:
+                return
+            self.memory.data["wersja_widziana"] = WERSJA
+            self.memory.save()
+            if lista := NOWOSCI.get(WERSJA):
+                await self.hass.services.async_call("persistent_notification", "create", {
+                    "title": f"👻 Domowy Duch {WERSJA} – nowości",
+                    "message": "\n".join(f"- {x}" for x in lista), "notification_id": f"{DOMAIN}_nowosci"})
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Nowości pominięte", exc_info=True)
+
     # ---------- start / stop ----------
     async def async_start(self) -> None:
         await self.memory.async_load()
+        from homeassistant.helpers.start import async_at_started  # noqa: PLC0415
+
+        async def _po_starcie(_hass) -> None:  # gdy HA wstanie – wszystkie wpisy Ducha są już załadowane
+            await self._pokaz_nowosci()
+
+        async_at_started(self.hass, _po_starcie)
         self.dusza.wczytaj(self.memory.data.get("dusza"))
         self._unsubs.append(
             async_track_time_change(self.hass, self._nightly, hour=3, minute=10, second=0)

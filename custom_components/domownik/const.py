@@ -67,3 +67,17 @@ PROACTIVE_COOLDOWN_H = 3
 STORAGE_VERSION = 1
 SIGNAL_UPDATED = f"{DOMAIN}_updated"
 ACTION_PREFIX = "DOMOWNIK_"
+
+# „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
+NOWOSCI = {
+    "0.9.0": [
+        "🔵 Nabu jako ciało Ducha: gesty przycisku zależne od sytuacji (budzik: klik = drzemka 5 min, przytrzymanie = wyłącz)",
+        "🎨 Pierścień pokazuje kolor i poziom każdej zmiany, także głosem (światło żółty, grzanie czerwony, głośność niebieski, rolety zielony)",
+        "📱 W telefonie pasek koloru i poziomu pod odpowiedzią",
+        "❓ Propozycje jako pytania tak/nie na Nabu (nigdy zamki, brama, alarm)",
+        "📢 Interkom „powiedz Kubie…”, ⏱️ odliczanie do wyjścia, ⛈️ ostrzeżenia pogodowe, 🌊 szum do spania",
+        "🔉 Głośniej, gdy mówisz przez hałas; nocą każdy Nabu ciszej",
+        "🔔 Dzwonek do drzwi = biały błysk, 💙 cichy znak zamiast gadania, 🚨 alarm na czerwono",
+        "⚙️ Nowe przełączniki na stronie urządzenia Ducha i w Konfiguruj → Rozmowa",
+    ],
+}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.const import EntityCategory
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
@@ -14,7 +15,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
     eng = hass.data[DOMAIN][entry.entry_id]
     e = [SamZagaduje(eng)]
     if wspolne(hass, entry.entry_id):
-        e += [Spokoj(eng), Internet(eng)]
+        e += [Spokoj(eng), Internet(eng), *(Opcja(eng, *o) for o in OPCJE)]
     async_add_entities(e)
 
 
@@ -84,3 +85,36 @@ class SamZagaduje(DuchEncja, SwitchEntity):
 
     async def async_turn_off(self, **kw) -> None:
         self.engine.ustaw("proactive", False)
+
+
+# Opcje Ducha jako przełączniki na stronie urządzenia: każda nowa opcja z tej listy pojawia się sama
+# po aktualizacji (bez ręcznego dodawania w HA). Zmiana działa od razu, bez przeładowania.
+OPCJE = (
+    ("nabu_gesty", "🔘 Nabu: gesty przycisku", "mdi:gesture-tap-button"),
+    ("nabu_pierscien", "🎨 Nabu: kolor i poziom na pierścieniu", "mdi:circle-slice-8"),
+    ("nabu_alarm", "🚨 Nabu: alarm na pierścieniu i dzwonek", "mdi:alarm-light"),
+    ("nabu_pytania", "❓ Nabu: pytania tak/nie", "mdi:chat-question"),
+    ("nabu_pogoda", "⛈️ Nabu: ostrzeżenia pogodowe", "mdi:weather-lightning-rainy"),
+    ("rozmowa_ciagla", "💬 Ciągła rozmowa na głośniku", "mdi:account-voice"),
+    ("przyciszanie", "🔉 Ściszaj muzykę, gdy mówię", "mdi:volume-low"),
+    ("odcisk_glosu", "🧑 Poznaje głosy domowników", "mdi:account-music"),
+    ("weryfikacja", "✔️ Sprawdza, czy polecenie zadziałało", "mdi:check-decagram"),
+)
+
+
+class Opcja(DuchEncja, SwitchEntity):
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, eng, klucz: str, nazwa: str, ikona: str) -> None:
+        super().__init__(eng, f"opcja_{klucz}", nazwa, ikona)
+        self._klucz = klucz
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.engine.options.get(self._klucz, True))
+
+    async def async_turn_on(self, **kw) -> None:
+        self.engine.ustaw(self._klucz, True)
+
+    async def async_turn_off(self, **kw) -> None:
+        self.engine.ustaw(self._klucz, False)
