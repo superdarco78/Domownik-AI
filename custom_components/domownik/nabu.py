@@ -102,6 +102,27 @@ def _w_pokoju(hass, domena: str, pokoj: str | None, bez: set[str] = frozenset())
             if s.entity_id not in bez and s.state not in ("unavailable", "unknown") and _pokoj(hass, s.entity_id) == pokoj]
 
 
+_LOGIKA_GRZANIA = {"versatile_thermostat", "better_thermostat", "generic_thermostat", "group", "template"}
+
+
+def _auto(hass, domena: str, pokoj: str | None, bez: set[str] = frozenset()) -> list[str]:
+    """Urządzenia trybu dobrane same (gdy w Duchu nic nie wybrano): bez diagnostyki, pierścieni głośników i routera;
+    grzanie = termostat „logiczny” pokoju (np. VTherm), a nie głowice pod nim; rolety = grupa pokoju, jeśli jest."""
+    reg = er.async_get(hass)
+    sat_dev = {e.device_id for e in reg.entities.values() if e.domain == "assist_satellite" and e.device_id}
+    out = []
+    for eid in _w_pokoju(hass, domena, pokoj, bez):
+        e = reg.async_get(eid)
+        if e and (e.entity_category or e.hidden_by or e.device_id in sat_dev or e.platform in ("asuswrt", "awtrix")):
+            continue
+        out.append(eid)
+    if domena in ("climate", "cover"):
+        lep = [x for x in out if (e := reg.async_get(x)) and e.platform in (_LOGIKA_GRZANIA if domena == "climate" else {"group", "template"})]
+        if lep:
+            return lep
+    return out
+
+
 async def _usluga(hass, domena, usluga, dane) -> None:
     try:
         await hass.services.async_call(domena, usluga, dane, blocking=False)
@@ -319,7 +340,7 @@ def _sceny(hass) -> list[str]:
     w = o.get("pokretlo_sceny") or []
     w = [w] if isinstance(w, str) else list(w)
     if not w:
-        w = sorted((s.entity_id for s in hass.states.async_all(("scene", "script")) if s.state != "unavailable"),
+        w = sorted((s.entity_id for s in hass.states.async_all("scene") if s.state != "unavailable"),
                    key=lambda e: (hass.states.get(e).name or e).lower())
     return [e for e in w if hass.states.get(e)]
 
@@ -611,7 +632,7 @@ def _wybrane(hass, klucz: str, domena: str, g: dict, bez: set[str] = frozenset()
     if w:
         tu = [e for e in w if _pokoj(hass, e) == pokoj]
         return tu or w
-    return _w_pokoju(hass, domena, pokoj, bez)
+    return _auto(hass, domena, pokoj, bez)
 
 
 async def obrot(hass, g: dict, kierunek: int) -> None:
@@ -675,7 +696,7 @@ async def powiedz_tryb(hass, g: dict, opcja: str) -> None:
     st = _st(hass)
     st["tryb_mowa"] = znacznik = time.monotonic()
     await asyncio.sleep(0.9)
-    if st.get("tryb_mowa") != znacznik or opcja not in NAZWA_TRYBU:
+    if st.get("tryb_mowa") != znacznik or opcja not in NAZWA_TRYBU or opcja == "Głośność Nabu" or _noc(hass):
         return
     try:
         await hass.services.async_call("assist_satellite", "announce", {

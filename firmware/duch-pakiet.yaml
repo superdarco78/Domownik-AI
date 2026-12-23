@@ -310,6 +310,7 @@ switch:
   - platform: template
     id: tryb_glosnosc
     name: "🎛️ Tryb w kółku: Głośność głośnika"
+    internal: true
     icon: mdi:knob
     entity_category: config
     optimistic: true
@@ -456,6 +457,7 @@ sensor:
                               - script.execute: {id: control_volume, increase_volume: true}
                             else:
                               - event.trigger: {id: duch_pokretlo_event, event_type: w_prawo}
+                              - script.execute: bank_powrot
                 else:
                   - if:
                       condition:
@@ -499,6 +501,7 @@ sensor:
                               - script.execute: {id: control_volume, increase_volume: false}
                             else:
                               - event.trigger: {id: duch_pokretlo_event, event_type: w_lewo}
+                              - script.execute: bank_powrot
                 else:
                   - if:
                       condition:
@@ -630,8 +633,8 @@ select:
     icon: mdi:knob
     optimistic: true
     restore_value: true
-    options: ["Światło", "Grzanie", "Głośność Nabu", "Głośność TV", "Rolety", "Sceny"]
-    initial_option: "Światło"
+    options: ["Głośność Nabu", "Światło", "Grzanie", "Głośność TV", "Rolety", "Sceny"]
+    initial_option: "Głośność Nabu"
   - platform: template
     id: budzik_czym
     name: "⏰ Budzik – czym budzi"
@@ -986,6 +989,15 @@ script:
             }
           }
       - script.execute: bank_pokaz
+      - script.execute: bank_powrot
+  # Po 30 s bez ruchu pokrętło wraca do głośności Nabu (jak w oryginale). Głośność = tryb spoczynkowy.
+  - id: bank_powrot
+    mode: restart
+    then:
+      - delay: 30s
+      - lambda: |-
+          std::string b = id(bank_pokretla).current_option();
+          if (b != "Głośność Nabu") id(bank_pokretla).make_call().set_option("Głośność Nabu").perform();
   # Pierścień na 3 s pokazuje kolor tego, czym steruje pokrętło.
   - id: bank_pokaz
     mode: restart

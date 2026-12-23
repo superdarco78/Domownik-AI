@@ -112,7 +112,7 @@
           "pokretlo_grzanie": "Pokrętło Nabu – tryb Ogrzewanie steruje (puste = grzejniki z pokoju)",
           "pokretlo_tv": "Pokrętło Nabu – tryb Głośność TV steruje (puste = TV i soundbar z pokoju)",
           "pokretlo_rolety": "Pokrętło Nabu – tryb Rolety steruje (puste = rolety z pokoju)",
-          "pokretlo_sceny": "Pokrętło Nabu – tryb Sceny: lista scen i skryptów (puste = wszystkie)"
+          "pokretlo_sceny": "Pokrętło Nabu – tryb Sceny: lista scen i skryptów (puste = wszystkie sceny)"
         }
       },
       "bezpieczenstwo": {
