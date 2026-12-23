@@ -20,7 +20,7 @@ async def test_encje_i_opcje(hass):
     spokoj = next(i for i in ids if "Daj mi spokój" in hass.states.get(i).name)
     await hass.services.async_call("switch", "turn_on", {"entity_id": spokoj}, blocking=True)
     assert hass.states.get(spokoj).state == "on"
-    gad = next(i for i in ids if i.startswith("number."))
+    gad = next(i for i in ids if i.startswith("number.") and "Gadatliwość" in hass.states.get(i).name)
     await hass.services.async_call("number", "set_value", {"entity_id": gad, "value": 5}, blocking=True)
     eng = hass.data[DOMAIN][entry.entry_id]
     assert eng.options["gadatliwosc"] == 5
