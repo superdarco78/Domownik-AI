@@ -1,0 +1,5 @@
+{"name": "Domowy Duch – Nabu", "version": "1.0.6", "home_assistant_domain": "esphome", "new_install_prompt_erase": false,
+ "builds": [{"chipFamily": "ESP32-S3",
+   "ota": {"path": "duch-nabu.ota.bin", "md5": "56c89aa10b069a9b12d1c5648299f476", "summary": "Firmware Ducha 1.0.6 (oficjalne 26.9.0 + Okej Duchu, Okej Echo, pokrętło, dźwięki)",
+           "release_url": "https://github.com/superdarco78/Domownik-AI/tree/claude/project-thread-qd6tzb/firmware"},
+   "parts": [{"path": "duch-nabu.factory.bin", "offset": 0}]}]}
