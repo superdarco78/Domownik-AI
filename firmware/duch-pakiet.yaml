@@ -20,12 +20,85 @@ micro_wake_word:
       id: okej_echo
 
 globals:
+  - id: budzik_aktywny
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: budzik_wylacz
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: drzemki_zostalo
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: dzwonek_byl
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: noc_teraz
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: glosnosc_dzien
+    type: float
+    restore_value: true
+    initial_value: "0.5"
+  - id: dzwiek_dzien
+    type: bool
+    restore_value: true
+    initial_value: "true"
   - id: duch_poziom_v
     type: float
     restore_value: false
     initial_value: "0"
 
 number:
+  - platform: template
+    id: drzemka_min
+    name: "⏰ Drzemka (minuty)"
+    icon: mdi:sleep
+    entity_category: config
+    min_value: 1
+    max_value: 30
+    step: 1
+    initial_value: 5
+    restore_value: true
+    optimistic: true
+  - platform: template
+    id: drzemki_ile
+    name: "⏰ Ile drzemek"
+    icon: mdi:repeat
+    entity_category: config
+    min_value: 0
+    max_value: 10
+    step: 1
+    initial_value: 3
+    restore_value: true
+    optimistic: true
+  - platform: template
+    id: glosnosc_noc
+    name: "🌙 Głośność w nocy"
+    icon: mdi:volume-low
+    entity_category: config
+    unit_of_measurement: "%"
+    min_value: 5
+    max_value: 100
+    step: 5
+    initial_value: 30
+    restore_value: true
+    optimistic: true
+  - platform: template
+    id: szum_minut
+    name: "🌫️ Szum – ile minut (0 = bez końca)"
+    icon: mdi:timer-sand
+    entity_category: config
+    min_value: 0
+    max_value: 240
+    step: 5
+    initial_value: 45
+    restore_value: true
+    optimistic: true
   - platform: template
     id: duch_poziom
     name: Poziom Ducha
@@ -40,6 +113,33 @@ number:
       - lambda: id(duch_poziom_v) = x;
 
 switch:
+  - platform: template
+    id: budzik_wlaczony
+    name: "⏰ Budzik włączony"
+    icon: mdi:alarm
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+  - platform: template
+    id: noc_wlaczona
+    name: "🌙 Tryb nocny (ciszej i bez dźwięku budzenia)"
+    icon: mdi:weather-night
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: template
+    id: szum_wlaczony
+    name: "🌫️ Szum do spania"
+    icon: mdi:waves
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - script.execute: szum_graj
+    on_turn_off:
+      - script.stop: szum_graj
+      - script.execute: disable_repeat
+      - media_player.stop:
+          id: external_media_player
+          announcement: true
   - platform: template
     id: duch_pokretlo
     name: Pokrętło dla Ducha
@@ -72,6 +172,14 @@ light:
             }
 
 sensor:
+  - platform: wifi_signal
+    name: "📶 Siła Wi‑Fi"
+    entity_category: diagnostic
+    update_interval: 120s
+  - platform: internal_temperature
+    name: "🌡️ Temperatura układu"
+    entity_category: diagnostic
+    update_interval: 120s
   - id: !remove dial
   # Pokrętło: jak w oryginale, a gdy Duch włączy „Pokrętło dla Ducha” – zamiast głośności wysyła zdarzenie
   # (tryb światło / grzanie wybiera Duch, pierścień pokazuje kolor i poziom).
@@ -136,3 +244,227 @@ sensor:
                               - script.execute: {id: control_group_volume, increase_volume: false}
                             else:
                               - script.execute: {id: control_hue, increase_hue: false}
+
+datetime:
+  - platform: template
+    id: budzik_godzina
+    type: time
+    name: "⏰ Budzik – godzina"
+    icon: mdi:alarm
+    optimistic: true
+    restore_value: true
+    initial_value: "07:00:00"
+  - platform: template
+    id: noc_od
+    type: time
+    name: "🌙 Noc od"
+    icon: mdi:weather-night
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: "22:30:00"
+  - platform: template
+    id: noc_do
+    type: time
+    name: "🌙 Noc do"
+    icon: mdi:weather-sunny
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: "06:30:00"
+
+select:
+  - platform: template
+    id: budzik_dni
+    name: "⏰ Budzik – dni"
+    icon: mdi:calendar-week
+    optimistic: true
+    restore_value: true
+    options: ["Codziennie", "Pon–Pt", "Weekend"]
+    initial_option: "Pon–Pt"
+  - platform: template
+    id: szum_rodzaj
+    name: "🌫️ Szum – rodzaj"
+    icon: mdi:waves
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options: ["Brązowy (głęboki)", "Różowy (miękki)", "Deszcz"]
+    initial_option: "Brązowy (głęboki)"
+  - platform: template
+    id: gest_2x
+    name: "👆 Przycisk 2× robi"
+    icon: mdi:gesture-double-tap
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options: ["Duch (wg sytuacji)", "Szum do spania", "Budzik wł./wył.", "Nic"]
+    initial_option: "Duch (wg sytuacji)"
+  - platform: template
+    id: gest_3x
+    name: "👆 Przycisk 3× robi"
+    icon: mdi:gesture-tap-hold
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options: ["Duch (wg sytuacji)", "Szum do spania", "Budzik wł./wył.", "Nic"]
+    initial_option: "Duch (wg sytuacji)"
+
+button:
+  - platform: template
+    id: budzik_stop
+    name: "⏰ Wyłącz budzik teraz"
+    icon: mdi:alarm-off
+    on_press:
+      - script.execute: budzik_koniec
+  - platform: template
+    id: budzik_test
+    name: "⏰ Zadzwoń teraz (test budzika)"
+    icon: mdi:alarm-bell
+    on_press:
+      - script.execute: budzik_dzwon
+
+text_sensor:
+  - platform: template
+    id: budzik_nastepny
+    name: "⏰ Następny budzik"
+    icon: mdi:alarm-check
+    update_interval: 60s
+    lambda: |-
+      if (!id(budzik_wlaczony).state) return {"wyłączony"};
+      char b[16]; snprintf(b, sizeof(b), "%02d:%02d", id(budzik_godzina).hour, id(budzik_godzina).minute);
+      return {std::string(b) + " (" + id(budzik_dni).current_option() + ")"};
+
+time:
+  - platform: sntp
+    id: czas
+    timezone: CET-1CEST,M3.5.0,M10.5.0/3
+    on_time:
+      - seconds: 0
+        then:
+          - lambda: |-
+              auto t = id(czas).now();
+              if (!t.is_valid()) return;
+              // budzik
+              if (id(budzik_wlaczony).state && t.hour == id(budzik_godzina).hour && t.minute == id(budzik_godzina).minute) {
+                std::string d = id(budzik_dni).current_option();
+                bool roboczy = t.day_of_week >= 2 && t.day_of_week <= 6;
+                if (d == "Codziennie" || (d == "Pon–Pt" && roboczy) || (d == "Weekend" && !roboczy)) id(budzik_dzwon).execute();
+              }
+              // noc
+              int m = t.hour * 60 + t.minute;
+              int od = id(noc_od).hour * 60 + id(noc_od).minute, dok = id(noc_do).hour * 60 + id(noc_do).minute;
+              bool noc = id(noc_wlaczona).state && (od > dok ? (m >= od || m < dok) : (m >= od && m < dok));
+              if (noc && !id(noc_teraz)) {
+                id(noc_teraz) = true;
+                id(glosnosc_dzien) = id(external_media_player).volume;
+                id(dzwiek_dzien) = id(wake_sound).state;
+                float v = id(glosnosc_noc).state / 100.0f;
+                if (id(external_media_player).volume > v) id(external_media_player).make_call().set_volume(v).perform();
+                id(wake_sound).turn_off();
+              } else if (!noc && id(noc_teraz)) {
+                id(noc_teraz) = false;
+                id(external_media_player).make_call().set_volume(id(glosnosc_dzien)).perform();
+                if (id(dzwiek_dzien)) id(wake_sound).turn_on();
+              }
+
+script:
+  - id: budzik_dzwon
+    mode: restart
+    then:
+      - lambda: |-
+          if (!id(budzik_aktywny)) { id(budzik_aktywny) = true; id(drzemki_zostalo) = (int) id(drzemki_ile).state; }
+          id(budzik_wylacz) = false;
+      - switch.turn_on: timer_ringing
+  - id: budzik_drzemka
+    mode: restart
+    then:
+      - delay: !lambda return (uint32_t) id(drzemka_min).state * 60000;
+      - if:
+          condition:
+            lambda: return id(budzik_aktywny);
+          then:
+            - script.execute: budzik_dzwon
+  - id: budzik_koniec
+    then:
+      - lambda: |-
+          id(budzik_wylacz) = true; id(budzik_aktywny) = false;
+      - script.stop: budzik_drzemka
+      - switch.turn_off: timer_ringing
+  - id: szum_graj
+    mode: restart
+    then:
+      - script.execute: enable_repeat_one
+      - lambda: |-
+          std::string r = id(szum_rodzaj).current_option();
+          std::string f = r.rfind("Różowy", 0) == 0 ? "szum_rozowy" : (r == "Deszcz" ? "szum_deszcz" : "szum_brazowy");
+          id(external_media_player).make_call().set_media_url("audio-file://" + f).set_announcement(true).perform();
+      - if:
+          condition:
+            lambda: return id(szum_minut).state > 0;
+          then:
+            - delay: !lambda return (uint32_t) id(szum_minut).state * 60000;
+            - switch.turn_off: szum_wlaczony
+
+interval:
+  # Koniec dzwonienia budzika: klik / „stop” = drzemka, przytrzymanie lub przycisk = wyłącz.
+  - interval: 500ms
+    then:
+      - lambda: |-
+          bool dz = id(timer_ringing).state;
+          if (id(dzwonek_byl) && !dz && id(budzik_aktywny)) {
+            if (id(budzik_wylacz) || id(drzemki_zostalo) <= 0) { id(budzik_aktywny) = false; }
+            else { id(drzemki_zostalo)--; id(budzik_drzemka).execute(); }
+          }
+          id(dzwonek_byl) = dz;
+
+audio_file:
+  - id: szum_brazowy
+    file: ${duch_url}/firmware/dzwieki/szum_brazowy.flac
+  - id: szum_rozowy
+    file: ${duch_url}/firmware/dzwieki/szum_rozowy.flac
+  - id: szum_deszcz
+    file: ${duch_url}/firmware/dzwieki/szum_deszcz.flac
+
+binary_sensor:
+  # Przytrzymanie przycisku przy dzwoniącym budziku = wyłącz (bez drzemki).
+  - platform: template
+    id: przytrzymanie
+    internal: true
+    lambda: return id(center_button).state;
+    filters:
+      - delayed_on: 900ms
+    on_press:
+      - if:
+          condition:
+            lambda: return id(budzik_aktywny) && id(timer_ringing).state;
+          then:
+            - script.execute: budzik_koniec
+  # Gesty lokalne (działają bez HA): co robi 2× i 3× – ustawiane w encjach wyżej.
+  - platform: gpio
+    id: przycisk_lokalny
+    internal: true
+    pin:
+      number: GPIO0
+      inverted: true
+      allow_other_uses: true
+    on_multi_click:
+      - timing: [ON for at most 1s, OFF for at most 0.25s, ON for at most 1s, OFF for at least 0.25s]
+        then:
+          - lambda: |-
+              if (id(disable_buttons).state) return;
+              std::string g = id(gest_2x).current_option();
+              if (g == "Szum do spania") id(szum_wlaczony).toggle();
+              else if (g == "Budzik wł./wył.") id(budzik_wlaczony).toggle();
+      - timing: [ON for at most 1s, OFF for at most 0.25s, ON for at most 1s, OFF for at most 0.25s, ON for at most 1s, OFF for at least 0.25s]
+        then:
+          - lambda: |-
+              if (id(disable_buttons).state) return;
+              std::string g = id(gest_3x).current_option();
+              if (g == "Szum do spania") id(szum_wlaczony).toggle();
+              else if (g == "Budzik wł./wył.") id(budzik_wlaczony).toggle();
+
+  - platform: status
+    id: polaczenie_ha
+    name: "🔌 Połączenie z HA"
+    entity_category: diagnostic
