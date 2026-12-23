@@ -40,6 +40,11 @@ def znajdz_pokoj(hass, tekst: str):
     return trafione[0][1]
 
 
+_WEWNETRZNY = re.compile(
+    r"urz[aą]dzeni|device|_ups|ups_|procesor|cpu|chip|bateri|akumul|lampk|zasilacz|router|serwer|wewn[eę]trzn|internal",
+    re.I)
+
+
 def temperatura_pokoju(hass, area_id: str) -> float | None:
     from homeassistant.helpers import device_registry as dr, entity_registry as er  # noqa: PLC0415
 
@@ -62,12 +67,17 @@ def temperatura_pokoju(hass, area_id: str) -> float | None:
         if e.domain == "climate" and st.attributes.get("current_temperature") is not None:
             klimat.append(float(st.attributes["current_temperature"]))
         elif e.domain == "sensor" and st.attributes.get("device_class") == "temperature":
+            if e.entity_category or _WEWNETRZNY.search(f"{e.entity_id} {st.attributes.get('friendly_name', '')}"):
+                continue  # temperatura samego urządzenia (UPS, lampka, procesor) – nie pokoju
             try:
                 termometry.append(float(st.state))
             except ValueError:
                 pass
-    wart = termometry or klimat
-    return sum(wart) / len(wart) if wart else None
+    wart = sorted(termometry or klimat)
+    if not wart:
+        return None
+    n = len(wart)
+    return wart[n // 2] if n % 2 else (wart[n // 2 - 1] + wart[n // 2]) / 2  # mediana: jeden dziwny czujnik nie psuje
 
 
 def _miejscownik(nazwa: str) -> str:
@@ -91,11 +101,11 @@ def odpowiedz(hass, tekst: str) -> str | None:
     t = temperatura_pokoju(hass, pokoj.id)
     if t is None:
         return random.choice([f"Tam nie mam termometru, {w} nic nie mierzy.", f"{w.capitalize()} nie mam czujnika temperatury."])
-    from .liczby import po_ludzku  # noqa: PLC0415
+    from .liczby import po_ludzku, stopnie  # noqa: PLC0415
 
     ile = po_ludzku(t)
     st = round(t)
-    jedn = "stopnia" if "," in ile else "stopni"
+    jedn = stopnie(ile)
     zdania = [f"{ile} {jedn}.", f"Jest {ile} {jedn}.", f"Teraz {ile} {jedn}."]
     if st >= 24:
         zdania += [f"{ile} {jedn}, ciepło."]

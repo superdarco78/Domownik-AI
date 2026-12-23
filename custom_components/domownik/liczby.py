@@ -25,3 +25,8 @@ def po_ludzku(v: float, los: random.Random | None = None) -> str:
     else:
         luzem = [f"{pref}{cale} i pół", f"jakieś {pref}{cale} i pół"]
     return r.choice([dokladnie, dokladnie, *luzem])
+
+
+def stopnie(ile: str) -> str:
+    """Odmiana: „20,7 stopnia”, „20 i pół stopnia”, ale „21 stopni”, „niecałe 21 stopni”."""
+    return "stopnia" if ("," in ile or "pół" in ile) else "stopni"

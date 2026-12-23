@@ -157,10 +157,10 @@ def _slowny_ulamek(m: re.Match) -> str:
     g = {k: (v or "").lower() for k, v in m.groupdict().items()}
     cale = _DZIESIATKI.get(g["d"], 0) + _JEDN.get(g["dj"], 0) + _NASCIE.get(g["n"], 0) + _JEDN.get(g["j"], 0)
     f = _JEDN.get(g["f"], 0)
-    from .liczby import po_ludzku  # noqa: PLC0415
+    from .liczby import po_ludzku, stopnie  # noqa: PLC0415
 
     ile = po_ludzku(cale + f / 10)
-    return ile + ((" stopnia" if "," in ile else " stopni") if g["st"] else "")
+    return ile + (" " + stopnie(ile) if g["st"] else "")
 
 
 def _bez_powtorzenia_pytania(tekst: str, pytanie: str) -> str:
@@ -187,7 +187,7 @@ def _na_mowe(tekst: str, wstep: str = "") -> str:
             v = float(f"{m.group(1)}.{m.group(2)}")
         except ValueError:
             return m.group(0)
-        from .liczby import po_ludzku  # noqa: PLC0415
+        from .liczby import po_ludzku, stopnie  # noqa: PLC0415
 
         return po_ludzku(v)
 
