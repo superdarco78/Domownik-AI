@@ -74,6 +74,7 @@ NOWOSCI = {
         "⚡ Mówi i robi naraz: „Gaszę światło w salonie” i światło gaśnie w trakcie zdania",
         "🎲 Za każdym razem inne słowa przy prostych poleceniach (bez powtórek ostatnich ośmiu)",
         "👂 Szybki słuch prostych poleceń: dwa słuchy naraz, proste polecenie bierze z szybszego",
+        "🔗 Wspólne przełączniki (np. ciągła rozmowa) działają teraz na wszystkie Duchy, nie tylko na Claude",
         "🔇 Koniec akcji z tła: po poleceniu Duch przestaje słuchać, a 1–2 słowa z tła („Duch”, „Odsącz”) ignoruje",
     ],
     "0.9.2": [

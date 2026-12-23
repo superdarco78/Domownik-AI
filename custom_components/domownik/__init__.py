@@ -72,7 +72,20 @@ class Engine:
     @property
     def options(self) -> dict[str, Any]:
         # ustawienia z przełączników urządzenia (bez przeładowania integracji)
-        return {**DEFAULTS, **self.entry.data, **self.entry.options, **self.memory.data.get("ustawienia", {})}
+        # Wspólne przełączniki są tylko przy głównym Duchu – ich ustawienia obowiązują wszystkie Duchy.
+        glowne: dict[str, Any] = {}
+        try:
+            from .rece import _engine  # noqa: PLC0415
+
+            g = _engine(self.hass)
+            if g is not None and g is not self:
+                from .switch import OPCJE  # noqa: PLC0415
+
+                wsp = {o[0] for o in OPCJE} | {"nabu_odpowiedz", "nabu_glos_noc"}
+                glowne = {k: v for k, v in g.memory.data.get("ustawienia", {}).items() if k in wsp}
+        except Exception:  # noqa: BLE001
+            pass
+        return {**DEFAULTS, **self.entry.data, **self.entry.options, **self.memory.data.get("ustawienia", {}), **glowne}
 
     def ustaw(self, klucz: str, wartosc) -> None:
         self.memory.data.setdefault("ustawienia", {})[klucz] = wartosc
