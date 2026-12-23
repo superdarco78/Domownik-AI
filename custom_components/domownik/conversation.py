@@ -47,9 +47,15 @@ async def async_setup_entry(
 _IMIE_SAMO = re.compile(r"^(?:no\s+|to\s+)?(?:ja,?\s+|tu\s+|jestem\s+)?(?P<n>[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]{3,15})(?:\s+tu|\s+jestem|\s+z tej strony)?[.!]?$", re.I)
 _KONIEC = re.compile(r"\b(dzi[eę]k\w*|to wszystko|koniec|wystarczy|dobranoc|na razie|nic wi[eę]cej|dobra,? dzi|spadaj|cicho)\b", re.I)
 # „Stop” do Ducha = koniec rozmowy i nasłuchu. Nic innego w domu się nie zmienia.
+_IMIE_DUCHA = r"(?:duch\w*|echo|domk\w*|duszk\w*)"
 _STOP_DUCHA = re.compile(
-    r"^\W*(?:duch\w*[,\s]+)?(?:stop|st[oó]j|przesta[nń]\w*|wycisz si[eę]|ucisz si[eę]|zamilcz|cisza|cicho(?: b[aą]d[zź])?|"
-    r"koniec(?: rozmowy)?|zako[nń]cz\w*|wycisz\w*|ucisz\w*|wy[lł][aą]cz to|zamknij si[eę]|nie s[lł]uchaj|wy[lł][aą]cz si[eę]|daj spok[oó]j|sp[oó]kój|milcz|do[sś][cć])\W*$",
+    r"^\W*(?:(?:okej|hej|halo|s[lł]uchaj)\W+)?(?:"
+    # samo „stop”/„stój” dotyczy Ducha tylko z jego imieniem; „pauza”/„stop” bez imienia idą do TV i filmów
+    rf"{_IMIE_DUCHA}\W+(?:stop|st[oó]j|cisza|cicho|wy[lł][aą]cz si[eę]|pauza)|(?:stop|st[oó]j|cisza|cicho)\W+{_IMIE_DUCHA}|"
+    r"dzi[eę]kuj[eę](?: ci)?|dzi[eę]ki|wystarczy|przesta[nń](?: m[oó]wi[cć]| gada[cć])?|koniec(?: rozmowy)?|zako[nń]cz\w*|"
+    r"wycisz si[eę]|wycisza|ucisz si[eę]|zamilcz|milcz|cicho b[aą]d[zź]|zamknij si[eę]|nie s[lł]uchaj|id[zź] spa[cć]|"
+    r"daj spok[oó]j|do widzenia|na razie|to wszystko|nic wi[eę]cej"
+    rf")(?:\W+{_IMIE_DUCHA})?\W*$",
     re.I,
 )
 _TAK_NIE = re.compile(r"^\W*(tak|nie|jasne|pewnie|dobra|okej|ok|zgoda|no|mhm|ani)\b", re.I)

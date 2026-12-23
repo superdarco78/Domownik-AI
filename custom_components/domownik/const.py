@@ -70,12 +70,15 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.9.4": [
+        "✋ Komendy tylko dla Ducha (bez AI): „dziękuję”, „wystarczy”, „koniec rozmowy”, „idź spać”, „Duchu, stop” – samo „stop” i „pauza” dalej dla TV",
+    ],
     "0.9.3": [
         "⚡ Mówi i robi naraz: „Gaszę światło w salonie” i światło gaśnie w trakcie zdania",
         "🎲 Za każdym razem inne słowa przy prostych poleceniach (bez powtórek ostatnich ośmiu)",
         "👂 Szybki słuch prostych poleceń: dwa słuchy naraz, proste polecenie bierze z szybszego",
         "🔗 Wspólne przełączniki (np. ciągła rozmowa) działają teraz na wszystkie Duchy, nie tylko na Claude",
-        "✋ „Stop”, „wycisz się”, „przestań”, „koniec”, „zakończ” = Duch milknie i przestaje słuchać, nic innego nie rusza",
+        "✋ Komendy tylko dla Ducha (bez AI): „dziękuję”, „wystarczy”, „koniec rozmowy”, „idź spać”, „Duchu, stop”, „cisza, Duchu” – milknie i przestaje słuchać, nic innego nie rusza. Samo „stop” i „pauza” dalej dla TV i filmów",
         "🔇 Koniec akcji z tła: po poleceniu Duch przestaje słuchać, a 1–2 słowa z tła („Duch”, „Odsącz”) ignoruje",
     ],
     "0.9.2": [

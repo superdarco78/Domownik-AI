@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
 URL = "/domownik_frontend"
-WERSJA = "0.9.3"
+WERSJA = "0.9.4"
 
 
 async def async_zarejestruj(hass: HomeAssistant) -> None:
