@@ -216,6 +216,8 @@ def _na_mowe(tekst: str, wstep: str = "") -> str:
     if random.random() > 0.15:
         t = _IMIE_W_SRODKU.sub("", t)
         t = _IMIE_NA_POCZATKU.sub("", t)
+    t = re.sub(r"^\s*\[\s*ZROZUMIA[ŁL]EM\s*:[^\]]*\]\s*", "", t, flags=re.I)  # znacznik nigdy do człowieka
+    t = re.sub(r"([.!?…])(?=[A-ZĄĆĘŁŃÓŚŹŻ])", r"\1 ", t)  # „prognozę.Teraz” → „prognozę. Teraz”
     t = t.strip()
     return t[:1].upper() + t[1:] if t else tekst
 
@@ -439,6 +441,15 @@ def _wpadka(hass, prosba: str, odpowiedz: str) -> None:
         pass
 
 
+def _tylko_slowo_budzenia(tekst: str | None) -> bool:
+    """Samo „Okej Nabu/Duchu” (także przekręcone przez słuch: „okej na bo”, „ok nabo”)."""
+    t = re.sub(r"[^\w\s]", " ", (tekst or "").lower())
+    t = re.sub(r"\b(ok(ej|ay|e)?|hej|hey|halo|s[lł]uchaj|no|eee*|yyy*)\b", " ", t)
+    t = re.sub(r"\bna\s*b[ouóu]\w?\b", " ", t)
+    t = re.sub(r"\b(duch\w*|echo|domk\w*|duszk\w*|nabu|nabo|nab[oó]j)\b", " ", t)
+    return not t.strip()
+
+
 class DomownikAgent(conversation.ConversationEntity):
     """Agent: charakter + pamięć + obraz domu, a myśli wybrany „mózg”."""
 
@@ -490,6 +501,15 @@ class DomownikAgent(conversation.ConversationEntity):
             self._zapisz_w_dzienniku(user_input, "telewizor", "", t0)
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=False
+            )
+        if (not user_input.satellite_id and _tylko_slowo_budzenia(user_input.text)
+                and re.search(r"na\s*b[oóu]|nab|duch|duszk|echo|domk", (user_input.text or "").lower())):
+            # Telefon: w trakcie rozmowy ktoś powtórzył „Okej Nabu” – to nie polecenie, słuchaj dalej.
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech("Słucham.")
+            self._zapisz_w_dzienniku(user_input, "samo_slowo", "Słucham.", t0)
+            return conversation.ConversationResult(
+                response=response, conversation_id=user_input.conversation_id, continue_conversation=True
             )
         if self._samo_slowo(user_input):
             response = intent.IntentResponse(language=user_input.language)
@@ -596,10 +616,7 @@ class DomownikAgent(conversation.ConversationEntity):
         Pomysł z forów HA: taki zapis odrzucić po cichu zamiast pytać „słucham?”."""
         if not user_input.satellite_id:
             return False
-        t = re.sub(r"[^\w\s]", " ", (user_input.text or "").lower())
-        t = re.sub(r"\b(ok(ej|ay)?|hej|hey|halo|s[lł]uchaj|no|eee*|yyy*)\b", " ", t)
-        t = re.sub(r"\b(duch\w*|echo|domk\w*|duszk\w*|nabu)\b", " ", t)
-        return not t.strip()
+        return _tylko_slowo_budzenia(user_input.text)
 
     def _szum_w_dogrywce(self, user_input) -> bool:
         """Dogrywka bez słowa budzenia łapie też dom: telewizor, rozmowy, echo. Jedno-dwa słowa,
@@ -622,12 +639,14 @@ class DomownikAgent(conversation.ConversationEntity):
         """Głośnik (Nabu): po odpowiedzi słucha dalej, bez ponownego „Okej Duchu”.
 
         Koniec, gdy domownik się żegna („dzięki”, „to wszystko”), po kilku turach bez pytań albo
-        gdy nic nie powie (głośnik sam przestaje słuchać po ciszy). Telefon bez zmian.
+        gdy nic nie powie (głośnik i telefon same przestają słuchać po ciszy).
         """
         try:
-            if not user_input.satellite_id or not mowa or not self._engine.options.get("rozmowa_ciagla", True):
+            if not mowa or not self._engine.options.get("rozmowa_ciagla", True):
                 return result
-            klucz = f"{DOMAIN}_ciagla_{user_input.satellite_id}"
+            # Telefon też słucha dalej (bez ponownego słowa budzenia); klucz = satelita albo rozmowa.
+            kto = user_input.satellite_id or getattr(user_input, "device_id", None) or f"tel_{user_input.conversation_id}"
+            klucz = f"{DOMAIN}_ciagla_{kto}"
             if _KONIEC.search(user_input.text or ""):
                 self.hass.data.pop(klucz, None)
                 return dataclasses.replace(result, continue_conversation=False)
@@ -1050,7 +1069,12 @@ class DomownikAgent(conversation.ConversationEntity):
         self.hass.data[f"{DOMAIN}_konteksty"] = {user_input.context.id}
         brains = [b for b in (opts[CONF_AGENT], opts.get("agent_backup")) if b and b != self.entity_id]
         klucz_watku = f"{self.entity_id}:{dev_key or person or 'dom'}"
-        cid = _watek(self.hass, klucz_watku, user_input.conversation_id)
+        # Mózg (Claude/Gemini) dostaje WŁASNY numer rozmowy, inny niż okno Assist. Inaczej telefon pokazywał
+        # surowy tekst mózgu na żywo (z „[ZROZUMIAŁEM: …]”, sklejone „prognozę.Teraz”), zanim Duch go oczyścił,
+        # a głos szedł dopiero później. Teraz tekst i głos dostają to samo, gotowe zdanie naraz.
+        pub = _watek(self.hass, klucz_watku, user_input.conversation_id) or user_input.conversation_id
+        mapa = self.hass.data.setdefault(f"{DOMAIN}_mozg_cid", {})
+        cid = mapa.get(pub)
         result = None
         for brain in brains:
             try:
@@ -1159,14 +1183,20 @@ class DomownikAgent(conversation.ConversationEntity):
                 pass
         self.hass.data[f"{DOMAIN}_konteksty"] = set()
         self.hass.data[f"{DOMAIN}_ostatnia_odp"] = answer
-        _zapisz_watek(self.hass, klucz_watku, result.conversation_id or cid)
-        if answer.rstrip().endswith("?") and not result.continue_conversation:
+        if result.conversation_id and pub:
+            mapa[pub] = result.conversation_id
+            if user_input.conversation_id:
+                mapa[user_input.conversation_id] = result.conversation_id
+            if len(mapa) > 200:
+                for k in list(mapa)[:100]:
+                    mapa.pop(k, None)
+        _zapisz_watek(self.hass, klucz_watku, pub)
+        result = conversation.ConversationResult(
+            response=result.response,
+            conversation_id=pub,
             # Duch o coś zapytał – mikrofon otwiera się sam, bez ponownego „Hej”.
-            result = conversation.ConversationResult(
-                response=result.response,
-                conversation_id=result.conversation_id or cid,
-                continue_conversation=True,
-            )
+            continue_conversation=result.continue_conversation or answer.rstrip().endswith("?"),
+        )
         if not _PODDAJE.search(answer):
             engine.memory.add_episode(person, text, answer, result.conversation_id or user_input.conversation_id)
         return result

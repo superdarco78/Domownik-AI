@@ -70,6 +70,11 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.10.1": [
+        "📱 Telefon: tekst i głos dostają to samo gotowe zdanie naraz (bez surowego tekstu na żywo i znaczników)",
+        "🗣️ Telefon słucha dalej po odpowiedzi; powtórzone „Okej Nabu” w trakcie rozmowy = „Słucham.”",
+        "🐟 Domyślny głos nie wymusza wolnego Gemini – najpierw szybki Fish",
+    ],
     "0.10.0": [
         "🙋 Duch sam zagaduje – z wyczuciem: po powrocie do domu, w spokojny wieczór; nigdy w nocy ani przy filmie",
         "💬 Odpisz z powiadomienia: rozmowa z Duchem przez telefon poza domem, bez otwierania aplikacji",
