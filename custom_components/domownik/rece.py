@@ -622,7 +622,7 @@ def async_register(hass: HomeAssistant) -> None:
                 api=self,
                 api_prompt="\n\n".join(czesci),
                 llm_context=llm_context,
-                tools=[Szukaj(), Czytaj(), Zapisz(), Cofnij(), Diagnoza(), Logi(), Napraw(), CoSieDzialo(),
+                tools=[Internet(), Szukaj(), Czytaj(), Zapisz(), Cofnij(), Diagnoza(), Logi(), Napraw(), CoSieDzialo(),
                        CoWiedziec(), EkranTv(), CoZrobilem(), *(n() for n in nauka.NARZEDZIA)],
             )
 
@@ -683,6 +683,44 @@ def dziennik_tekst(hass: HomeAssistant, ile: int = 6) -> str:
         + (f" {w['dane']}" if w.get("dane") else "")
         for w in dz
     )
+
+
+class Internet(llm.Tool):
+    name = "duch_internet"
+    description = (
+        "Szukaj w internecie: aktualności, sport, ceny, przepisy, ciekawostki, kto/co/kiedy, wszystko spoza domu. "
+        "Użyj zawsze, gdy pytanie dotyczy świata i nie masz własnej wyszukiwarki albo nie jesteś pewien świeżych faktów."
+    )
+    parameters = vol.Schema({vol.Required("pytanie"): str})
+
+    async def async_call(self, hass, tool_input, llm_context):
+        pytanie = str(tool_input.tool_args.get("pytanie", ""))[:300]
+        if hass.data.get("domownik_w_sieci"):
+            return {"z_internetu": "użyj swojej własnej wyszukiwarki"}
+        hass.data["domownik_w_sieci"] = True
+        try:
+            return await self._szukaj(hass, pytanie)
+        finally:
+            hass.data.pop("domownik_w_sieci", None)
+
+    async def _szukaj(self, hass, pytanie):
+        import asyncio  # noqa: PLC0415
+
+        for agent in ("conversation.jezyk_ai", "conversation.jezyk_chatgpt"):
+            if hass.states.get(agent) is None:
+                continue
+            try:
+                wynik = await asyncio.wait_for(hass.services.async_call(
+                    "conversation", "process",
+                    {"agent_id": agent, "language": "pl",
+                     "text": "Wyszukaj to w internecie i podaj krótko same świeże fakty (2–4 zdania, bez linków): " + pytanie},
+                    blocking=True, return_response=True), timeout=20)
+                mowa = (((wynik or {}).get("response") or {}).get("speech") or {}).get("plain", {}).get("speech")
+                if mowa:
+                    return {"z_internetu": mowa}
+            except Exception:  # noqa: BLE001
+                continue
+        return {"z_internetu": "teraz nie dosięgnąłem sieci – powiedz, co wiesz sam, i zaznacz, że to z pamięci"}
 
 
 class CoZrobilem(llm.Tool):
