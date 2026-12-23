@@ -24,3 +24,16 @@ def test_okazje():
     t, g = linia(date(2026, 12, 24))
     assert "Wigilia" in t and g == "[warm]"
     assert linia(date(2026, 3, 3)) == ("", None)
+
+
+def test_szybko_zapamietaj_i_gdzie(monkeypatch):
+    from custom_components.domownik import rzeczy
+
+    st = {}
+    monkeypatch.setattr(rzeczy, "_st", lambda h: st)
+    monkeypatch.setattr(rzeczy, "_zapisz", lambda h: None)
+    assert rzeczy.szybko(None, "zapamiętaj, że kluczyki od auta są w szufladzie w przedpokoju")
+    assert st["rzeczy"][0]["gdzie"] == "w szufladzie w przedpokoju"
+    assert "szufladzie" in rzeczy.szybko(None, "gdzie są kluczyki?")
+    assert rzeczy.szybko(None, "gdzie jest pilot") is None
+    assert rzeczy.szybko(None, "zapal światło") is None

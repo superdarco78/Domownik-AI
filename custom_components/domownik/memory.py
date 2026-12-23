@@ -97,13 +97,26 @@ class Memory:
         return fact
 
     def forget(self, phrase: str) -> int:
+        """Nie kasuje na zawsze: wspomnienie idzie do „wyłączonych” (można przywrócić)."""
         words = _words(phrase)
-        before = len(self.data["facts"])
-        self.data["facts"] = [
-            f for f in self.data["facts"] if not (words and words <= _words(f["text"]))
-        ]
+        zostaja, wylaczone = [], self.data.setdefault("facts_off", [])
+        for f in self.data["facts"]:
+            (wylaczone if words and words <= _words(f["text"]) else zostaja).append(f)
+        n = len(self.data["facts"]) - len(zostaja)
+        self.data["facts"] = zostaja
+        del wylaczone[:-100]
         self.save()
-        return before - len(self.data["facts"])
+        return n
+
+    def restore(self, phrase: str) -> int:
+        words = _words(phrase)
+        off = self.data.setdefault("facts_off", [])
+        wroc = [f for f in off if words and words & _words(f["text"])]
+        for f in wroc:
+            off.remove(f)
+            self.data["facts"].append(f)
+        self.save()
+        return len(wroc)
 
     # ---------- zdarzenia ----------
     def add_episode(self, person: str | None, said: str, answer: str, conv: str | None = None) -> None:

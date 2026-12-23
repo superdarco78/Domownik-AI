@@ -535,6 +535,18 @@ class DomownikAgent(conversation.ConversationEntity):
 
         if not nauczka:
             try:
+                from . import rzeczy  # noqa: PLC0415
+
+                if zd := rzeczy.szybko(self.hass, text):
+                    self.hass.data[f"{DOMAIN}_droga"] = "rzeczy"
+                    response = intent.IntentResponse(language=user_input.language)
+                    response.async_set_speech(zd)
+                    return conversation.ConversationResult(
+                        response=response, conversation_id=user_input.conversation_id
+                    )
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Szybkie rzeczy pominięte", exc_info=True)
+            try:
                 from . import temperatura  # noqa: PLC0415
 
                 if zd := temperatura.odpowiedz(self.hass, text):

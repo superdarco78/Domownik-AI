@@ -174,7 +174,12 @@ class Engine:
             noc_wzmianka = na_powitanie(self.hass)
 
             events.insert(0, ("poranek", Zdarzenie(g, "poranek", {"co": "pierwsze spotkanie dnia – przywitaj się, powiedz 1 ciekawą rzecz na dziś", "dom": house_snapshot(self.hass)[:400], "noc": noc_wzmianka}), []))
+        from .rzeczy import spokoj_teraz  # noqa: PLC0415
+
+        spokoj = spokoj_teraz(self.hass)
         for key, zdarzenie, encje in events:
+            if spokoj and zdarzenie.rodzaj not in ("alarm_czujnik", "dym", "zalanie"):
+                continue  # „daj mi spokój” – tylko pilne
             # alarm czujnika (dym, gaz, zalanie) powtarza się co 15 min, dopóki trwa
             if not self.memory.cooldown_ok(key, 0.25 if zdarzenie.rodzaj == "alarm_czujnik" else PROACTIVE_COOLDOWN_H):
                 continue
