@@ -15,7 +15,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import sytuacja
+from . import glos, sytuacja
 
 _LOGGER = logging.getLogger(__name__)
 ZRODLO = "stt.sluch_ducha"
@@ -87,6 +87,7 @@ class UchoDucha(stt.SpeechToTextEntity):
             _LOGGER.warning("Ucho Ducha: brak %s", ZRODLO)
             return stt.SpeechResult(None, stt.SpeechResultState.ERROR)
         ramki: list[float] = []
+        surowe = bytearray()
         pcm = metadata.codec == stt.AudioCodecs.PCM and metadata.bit_rate == stt.AudioBitRates.BITRATE_16
 
         async def przez() -> AsyncIterable[bytes]:
@@ -96,6 +97,8 @@ class UchoDucha(stt.SpeechToTextEntity):
                         ramki.append(sytuacja.glosnosc_pcm(kawalek))
                     except Exception:  # noqa: BLE001
                         pass
+                if pcm and len(surowe) < glos.MAX_BAJTOW:
+                    surowe.extend(kawalek)
                 yield kawalek
 
         metoda = getattr(zrodlo, "internal_async_process_audio_stream", None) or zrodlo.async_process_audio_stream
@@ -107,6 +110,13 @@ class UchoDucha(stt.SpeechToTextEntity):
                 _LOGGER.debug("Ucho Ducha: %.1f dBFS → %s", db, poziom)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Ucho Ducha: pomiar pominięty", exc_info=True)
+        glos.zapamietaj_ostatni(self.hass, None)
+        if surowe and wynik.text:
+            try:
+                wek = await self.hass.async_add_executor_job(glos.odcisk, bytes(surowe))
+                glos.zapamietaj_ostatni(self.hass, wek)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Ucho Ducha: odcisk głosu pominięty", exc_info=True)
         return wynik
 
     @property

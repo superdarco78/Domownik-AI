@@ -86,6 +86,7 @@
         "data": {
           "samonaprawa": "Night self-repair and morning report",
           "pamiec_rzeczy": "Remember where things are",
+          "odcisk_glosu": "Recognise people by voice (local, no recordings)",
           "dopytywanie": "When unsure",
           "ai_task_entity": "AI task for summaries (optional)"
         }

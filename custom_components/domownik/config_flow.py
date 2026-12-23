@@ -127,6 +127,7 @@ _NOWE = {
     "powitanie_rano": (True, sel.BooleanSelector),
     "przypomnienia_zdarzen": (True, sel.BooleanSelector),
     "przyciszanie": (True, sel.BooleanSelector),
+    "odcisk_glosu": (True, sel.BooleanSelector),
 }
 
 DZIALY = {
@@ -135,7 +136,7 @@ DZIALY = {
     "glos": ["tts_entity", "media_player", "notify_service", "tempo", "szept_z_sytuacji", "emocje_w_glosie",
              "przyciszanie"],
     "noc": ["noc_tylko_panel", "noc_z_sytuacji", "quiet_start", "quiet_end"],
-    "nauka": ["samonaprawa", "pamiec_rzeczy", "dopytywanie", "ai_task_entity"],
+    "nauka": ["samonaprawa", "pamiec_rzeczy", "odcisk_glosu", "dopytywanie", "ai_task_entity"],
     "internet": ["luzna_rozmowa", "internet", "proactive"],
     "bezpieczenstwo": ["autonomy", "straznik", "goscie_prywatnosc"],
     "okazje": ["okazje", "powitanie_rano", "przypomnienia_zdarzen"],

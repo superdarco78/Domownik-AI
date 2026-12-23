@@ -86,6 +86,7 @@
         "data": {
           "samonaprawa": "Nocna samonaprawa i raport rano w panelu",
           "pamiec_rzeczy": "Pamięć rzeczy („kluczyki są w szufladzie”)",
+          "odcisk_glosu": "Poznawaj domowników po głosie (lokalnie, bez nagrań)",
           "dopytywanie": "Gdy nie rozumie",
           "ai_task_entity": "Zadania AI do podsumowań (opcjonalnie)"
         }

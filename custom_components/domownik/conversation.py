@@ -500,6 +500,16 @@ class DomownikAgent(conversation.ConversationEntity):
                 zgadniety = zg[0]
         except Exception:  # noqa: BLE001
             pass
+        po_glosie, glos_dziecka = None, False
+        if opts.get("odcisk_glosu", True):
+            try:
+                from . import glos  # noqa: PLC0415
+
+                po_glosie, glos_dziecka = glos.przy_rozmowie(self.hass, person)
+            except Exception:  # noqa: BLE001
+                pass
+        if po_glosie and not person:
+            zgadniety = po_glosie
         note = ""
         teraz = dt_util.now()
 
@@ -664,6 +674,13 @@ class DomownikAgent(conversation.ConversationEntity):
         if pod := _podpowiedz(text):
             dyn.append(pod)
         dyn.append(_SLUCH)
+        if po_glosie and person and po_glosie != person:
+            dyn.append(
+                f"KTO MÓWI: konto to {person}, ale głos brzmi jak {po_glosie}. Mów do tej osoby, której głos słychać, "
+                "ale nie komentuj tego. Zamki, alarm i bramę dalej tylko po wyraźnym „tak”."
+            )
+        if glos_dziecka and opts.get("dzieci_prosciej", True):
+            dyn.append("GŁOS DZIECKA: odpowiedz prościej, ciepło i krótko.")
         if zgadniety and not person:
             dyn.append(
                 f"KTO MÓWI: po stylu mówienia to chyba {zgadniety} (pewności nie ma). Nie mów tego na głos; "
