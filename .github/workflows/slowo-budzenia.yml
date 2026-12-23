@@ -45,6 +45,7 @@ jobs:
             cechy_poz_pl
             cechy_poz_en
             cechy_neg_pl
+            cechy_neg_tv
           key: cechy-${{ matrix.slowo }}-${{ hashFiles('wakeword/generuj_pl.py', 'wakeword/cechy.py', 'wakeword/szum.py') }}
       - name: Polskie głosy Piper
         if: steps.cache.outputs.cache-hit != 'true'
@@ -58,7 +59,7 @@ jobs:
           ls -la glosy
       - name: Próbki PL (słowo + trudne podobne słowa)
         if: steps.cache.outputs.cache-hit != 'true'
-        run: python wakeword/generuj_pl.py glosy poz_pl neg_pl 3000 2000 ${{ matrix.slowo }} && ls poz_pl | wc -l && ls neg_pl | wc -l
+        run: python wakeword/generuj_pl.py glosy poz_pl neg_pl 3000 2000 ${{ matrix.slowo }} neg_tv 2500 && ls poz_pl | wc -l && ls neg_pl | wc -l && ls neg_tv | wc -l
       - name: Próbki z wielu głosów (angielski generator, polska wymowa w przybliżeniu)
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -83,7 +84,8 @@ jobs:
           python wakeword/cechy.py poz_pl cechy_poz_pl 2
           python wakeword/cechy.py poz_en cechy_poz_en 1
           python wakeword/cechy.py neg_pl cechy_neg_pl 1
-          rm -rf poz_pl poz_en neg_pl
+          python wakeword/cechy.py neg_tv cechy_neg_tv 1
+          rm -rf poz_pl poz_en neg_pl neg_tv
       - name: Zapamiętaj cechy (następny trening szybciej)
         if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -92,6 +94,7 @@ jobs:
             cechy_poz_pl
             cechy_poz_en
             cechy_neg_pl
+            cechy_neg_tv
           key: cechy-${{ matrix.slowo }}-${{ hashFiles('wakeword/generuj_pl.py', 'wakeword/cechy.py', 'wakeword/szum.py') }}
       - name: Gotowe negatywy microWakeWord
         run: |

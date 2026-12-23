@@ -14,12 +14,13 @@ c = {
         {"features_dir": "cechy_poz_en", "sampling_weight": 1.0, "penalty_weight": 1.0, "truth": True,
          "truncation_strategy": "truncate_start", "type": "mmap"},
         neg("cechy_neg_pl", 4.0),
+        neg("cechy_neg_tv", 8.0),  # polska mowa jak z telewizora
         neg("negative_datasets/speech", 10.0),
         neg("negative_datasets/dinner_party", 10.0),
         neg("negative_datasets/no_speech", 5.0),
         neg("negative_datasets/dinner_party_eval", 0.0, "split"),
     ],
-    "training_steps": [12000],
+    "training_steps": [15000],
     "positive_class_weight": [1],
     "negative_class_weight": [20],
     "learning_rates": [0.001],
@@ -27,8 +28,9 @@ c = {
     "time_mask_max_size": [0], "time_mask_count": [0], "freq_mask_max_size": [0], "freq_mask_count": [0],
     "eval_step_interval": 500,
     "clip_duration_ms": 1500,
-    "target_minimization": 0.9,
-    "minimization_metric": None,
+    # najpierw jak najmniej fałszywych budzeń na godzinę, dopiero potem czułość
+    "target_minimization": 0.3,
+    "minimization_metric": "ambient_false_positives_per_hour",
     "maximization_metric": "average_viable_recall",
 }
 yaml.dump(c, open("training_parameters.yaml", "w"))

@@ -422,6 +422,53 @@ NEG = ["okej", "duchu", "ducha", "dobrze", "okej, dzięki", "o, kurczę", "ok na
        "dukat", "eko", "echa", "doktor", "ochota", "o kurde", "kej", "mucha", "ucho", "buchu", "ruchu", "duszno"]
 
 
+# Zwykła polska mowa jak z telewizora (wiadomości, pogoda, sport, reklamy, seriale).
+# Model uczył się wcześniej „cudzej mowy” tylko z angielskiego – polska mowa z TV była dla niego nowa
+# i potrafiła go obudzić. Te zdania uczą go, że zwykła polska rozmowa to NIE słowo budzenia.
+_KTO = ["rząd", "premier", "prezydent", "minister zdrowia", "policja", "straż pożarna", "nasz reporter",
+        "prezes klubu", "trener reprezentacji", "mieszkańcy Krakowa", "lekarze", "naukowcy z Poznania",
+        "kierowcy", "rolnicy", "uczniowie", "sąd okręgowy", "synoptycy", "sklep internetowy", "bank centralny",
+        "pani Anna", "pan Marek", "nasi goście", "dziennikarze", "sąsiedzi", "burmistrz", "piłkarze Legii"]
+_CO = ["zapowiedział zmiany", "ostrzega przed oblodzeniem", "poinformował o wypadku", "przedstawił nowy plan",
+       "zdobyli dwa gole", "obniżył stopy procentowe", "apelują o ostrożność", "otworzyli nową drogę",
+       "przegrali po dogrywce", "zaprasza na promocję", "szukają świadków", "podnieśli ceny paliwa",
+       "przygotowali niespodziankę", "rozmawiali o budżecie", "zebrali pieniądze na szpital",
+       "opowiedział o swojej podróży", "nie zgadza się z decyzją", "wprowadza nowe przepisy"]
+_GDZIE = ["w Warszawie", "na Mazowszu", "nad morzem", "w górach", "na autostradzie A2", "w Sejmie",
+          "na stadionie", "w szkole", "w centrum miasta", "za granicą", "w całym kraju", "na Śląsku",
+          "w studiu", "w szpitalu", "na dworcu", "w Gdańsku", "we Wrocławiu", "pod Łodzią"]
+_KIEDY = ["dzisiaj rano", "wczoraj wieczorem", "w przyszłym tygodniu", "od poniedziałku", "jeszcze w tym roku",
+          "przed świętami", "po południu", "w nocy", "o godzinie ósmej", "w weekend", "za kilka dni"]
+_WTRACENIA = ["Szanowni państwo,", "Dobry wieczór,", "Witamy po przerwie.", "Uwaga, ważna wiadomość.",
+              "Prognoza pogody.", "Wiadomości sportowe.", "A teraz reklama.", "Zostańcie z nami.",
+              "Co o tym myślisz?", "No i widzisz,", "Słuchaj, Kasia,", "Mamo, gdzie są klucze?",
+              "Przepraszam bardzo,", "Halo, słyszysz mnie?", "Nie wierzę!", "To niemożliwe.", "Tak, oczywiście."]
+_POGODA = ["Temperatura od minus dwóch do pięciu stopni.", "Na zachodzie przelotne opady deszczu.",
+           "Wiatr słaby i umiarkowany.", "Ciśnienie spada.", "Jutro więcej słońca.", "W nocy możliwe przymrozki."]
+_LICZBY = ["dwadzieścia procent", "trzy miliony złotych", "piętnaście osób", "czterdzieści kilometrów",
+           "sto dwadzieścia tysięcy", "dziewięćdziesiąt minut", "pięć lat", "siedem goli", "dwa tysiące dwadzieścia sześć"]
+
+
+def mowa_tv(ile: int, ziarno: int = 7) -> list[str]:
+    """Losowe polskie zdania w stylu telewizji (bez słów budzenia)."""
+    rng = random.Random(ziarno)
+    zakazane = ("duch", "echo", "domk", "duszk", "nabu")
+    wynik = []
+    while len(wynik) < ile:
+        r = rng.random()
+        if r < 0.45:
+            z = f"{rng.choice(_KTO).capitalize()} {rng.choice(_CO)} {rng.choice(_GDZIE)} {rng.choice(_KIEDY)}."
+        elif r < 0.6:
+            z = f"{rng.choice(_POGODA)} {rng.choice(_POGODA)}"
+        elif r < 0.8:
+            z = f"{rng.choice(_WTRACENIA)} {rng.choice(_KTO)} {rng.choice(_CO)}, to aż {rng.choice(_LICZBY)}."
+        else:
+            z = f"{rng.choice(_WTRACENIA)} {rng.choice(_WTRACENIA)} {rng.choice(_KIEDY).capitalize()} {rng.choice(_GDZIE)}."
+        if not any(k in z.lower() for k in zakazane):
+            wynik.append(z)
+    return wynik
+
+
 def _zapisz(sciezka: Path, pcm: np.ndarray, sr: int, przesun: float) -> None:
     x = pcm.astype(np.float32)
     if przesun != 1.0:  # zmiana wysokości i barwy przez resampling (jak szybciej/wolniej puszczona taśma)
@@ -459,3 +506,5 @@ if __name__ == "__main__":
     print("głosy:", len(glosy))
     generuj(glosy, POZ, Path(poz), int(ile_p), 1)
     generuj(glosy, NEG, Path(neg), int(ile_n), 2)
+    if len(sys.argv) > 8:  # polska mowa „z telewizora” jako dodatkowe negatywy
+        generuj(glosy, mowa_tv(3000), Path(sys.argv[7]), int(sys.argv[8]), 3)
