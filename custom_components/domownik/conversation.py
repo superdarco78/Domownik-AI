@@ -46,6 +46,12 @@ async def async_setup_entry(
 
 _IMIE_SAMO = re.compile(r"^(?:no\s+|to\s+)?(?:ja,?\s+|tu\s+|jestem\s+)?(?P<n>[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]{3,15})(?:\s+tu|\s+jestem|\s+z tej strony)?[.!]?$", re.I)
 _KONIEC = re.compile(r"\b(dzi[eę]k\w*|to wszystko|koniec|wystarczy|dobranoc|na razie|nic wi[eę]cej|dobra,? dzi|spadaj|cicho)\b", re.I)
+# „Stop” do Ducha = koniec rozmowy i nasłuchu. Nic innego w domu się nie zmienia.
+_STOP_DUCHA = re.compile(
+    r"^\W*(?:duch\w*[,\s]+)?(?:stop|st[oó]j|przesta[nń]\w*|wycisz si[eę]|ucisz si[eę]|zamilcz|cisza|cicho(?: b[aą]d[zź])?|"
+    r"koniec(?: rozmowy)?|zako[nń]cz\w*|wycisz\w*|ucisz\w*|wy[lł][aą]cz to|zamknij si[eę]|nie s[lł]uchaj|wy[lł][aą]cz si[eę]|daj spok[oó]j|sp[oó]kój|milcz|do[sś][cć])\W*$",
+    re.I,
+)
 _TAK_NIE = re.compile(r"^\W*(tak|nie|jasne|pewnie|dobra|okej|ok|zgoda|no|mhm|ani)\b", re.I)
 _POPRAWKA = re.compile(r"\bnie (?:t[aąeęo]|ten|tę|tamt\w*|tu|tutaj|tam)\b|\bpomyli\w*|\bnie o (?:to|tę|ten|tą)\b|\bźle\b|\bnie ta lamp\w*", re.I)
 _LOGGER = logging.getLogger(__name__)
@@ -402,6 +408,15 @@ class DomownikAgent(conversation.ConversationEntity):
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech("")
             self._zapisz_w_dzienniku(user_input, "echo", "", t0)
+            return conversation.ConversationResult(
+                response=response, conversation_id=user_input.conversation_id, continue_conversation=False
+            )
+        if _STOP_DUCHA.search(user_input.text or ""):
+            if user_input.satellite_id:
+                self.hass.data.pop(f"{DOMAIN}_ciagla_{user_input.satellite_id}", None)
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech("")
+            self._zapisz_w_dzienniku(user_input, "stop", "", t0)
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=False
             )

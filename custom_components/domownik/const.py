@@ -75,6 +75,7 @@ NOWOSCI = {
         "🎲 Za każdym razem inne słowa przy prostych poleceniach (bez powtórek ostatnich ośmiu)",
         "👂 Szybki słuch prostych poleceń: dwa słuchy naraz, proste polecenie bierze z szybszego",
         "🔗 Wspólne przełączniki (np. ciągła rozmowa) działają teraz na wszystkie Duchy, nie tylko na Claude",
+        "✋ „Stop”, „wycisz się”, „przestań”, „koniec”, „zakończ” = Duch milknie i przestaje słuchać, nic innego nie rusza",
         "🔇 Koniec akcji z tła: po poleceniu Duch przestaje słuchać, a 1–2 słowa z tła („Duch”, „Odsącz”) ignoruje",
     ],
     "0.9.2": [
