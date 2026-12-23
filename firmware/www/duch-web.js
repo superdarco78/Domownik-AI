@@ -10,42 +10,47 @@
     { t: "⏰ Budzik", k: ["budzik", "drzemk"], kolor: "#ff9800" },
     { t: "🎲 Zabawy", k: ["kostk", "orzel", "wynik"], kolor: "#9c27b0" },
     { t: "🕯️ Lampka i pierścień", k: ["lampka", "led ring", "pierscien"], kolor: "#ffb300" },
-    { t: "⏲️ Minutnik, stoper, pomodoro", k: ["minutnik", "stoper", "pomodoro"], kolor: "#e91e63" },
+    { t: "⏲️ Minutnik, stoper, praca z przerwami", k: ["minutnik", "stoper", "pomodoro"], kolor: "#e91e63" },
     { t: "🌫️ Szum do spania", k: ["szum"], kolor: "#607d8b" },
     { t: "🛠️ Stan i naprawa", k: ["sila", "wi-fi", "temperatura", "czas pracy", "polaczenie", "restart", "firmware", "oprogramowanie"], kolor: "#78909c" },
     { t: "🌙 Noc", k: ["noc"], kolor: "#3f51b5" },
     { t: "👆 Przycisk i pokrętło", k: ["przycisk", "pokretlo", "disable", "blokada", "button"], kolor: "#26a69a" },
   ];
   const css = `
-  :root{--tlo:#0f1218;--kaf:#1a1f29;--kaf2:#222938;--txt:#e9edf3;--sz:#9aa4b2;--ak:#009ac7}
-  @media (prefers-color-scheme: light){:root{--tlo:#f2f4f7;--kaf:#fff;--kaf2:#f6f8fb;--txt:#1b2430;--sz:#5b6676}}
-  body.duch{margin:0;background:var(--tlo);color:var(--txt);font:15px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-  body.duch > esp-app{display:none}
-  body.duch.lista > esp-app{display:block}
-  .d-top{display:flex;align-items:center;gap:14px;padding:18px 20px 6px}
-  .d-ghost{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:30px;
-    background:radial-gradient(circle at 30% 30%,#7c5cff,#009ac7);box-shadow:0 0 0 0 #7c5cff88;transition:box-shadow .4s}
-  .d-ghost.slucha{animation:puls 1.2s infinite}
-  @keyframes puls{0%{box-shadow:0 0 0 0 #7c5cffaa}100%{box-shadow:0 0 0 18px #7c5cff00}}
-  .d-top h1{font-size:20px;margin:0}.d-top small{color:var(--sz)}
+  body.duch{margin:0;min-height:100vh;color:#eef2f8;font:15px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:radial-gradient(1200px 600px at 15% -10%,#3b2a7a 0,transparent 60%),radial-gradient(900px 500px at 100% 0,#00546e 0,transparent 55%),#0b0e16}
+  body.duch > esp-app{display:none} body.duch.lista > esp-app{display:block;background:#fff;color:#222}
+  .d-top{display:flex;align-items:center;gap:18px;padding:22px 22px 8px;max-width:1400px;margin:auto}
+  .d-ring{width:78px;height:78px;border-radius:50%;flex:none;position:relative;
+    background:conic-gradient(from 0deg,#7c5cff,#00c2ff,#7c5cff);animation:obrot 8s linear infinite;box-shadow:0 0 30px #7c5cff66}
+  .d-ring::after{content:"👻";position:absolute;inset:8px;border-radius:50%;background:#0b0e16;display:grid;place-items:center;font-size:32px;animation:obrot 8s linear infinite reverse}
+  .d-ring.slucha{animation-duration:1.2s;box-shadow:0 0 50px #00c2ffaa}
+  @keyframes obrot{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.d-ring,.d-ring::after{animation:none}}
+  .d-top h1{font-size:28px;margin:0;letter-spacing:-.5px}.d-top small{color:#a9b3c4}
   .d-top .d-btn{margin-left:auto}
-  .d-stat{display:flex;gap:8px;flex-wrap:wrap;padding:4px 20px 10px}
-  .d-chip{background:var(--kaf);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--sz)}
-  .d-chip b{color:var(--txt)}
-  .d-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;padding:6px 20px 30px}
-  .d-sek{background:var(--kaf);border-radius:18px;padding:14px;border-top:4px solid var(--k)}
-  .d-sek h2{font-size:15px;margin:0 0 10px}
-  .d-kafle{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
-  .d-k{background:var(--kaf2);border-radius:14px;padding:10px 12px;min-height:58px;display:flex;flex-direction:column;
-    justify-content:space-between;cursor:default;user-select:none;transition:transform .08s,background .2s;border:1px solid transparent}
-  .d-k.klik{cursor:pointer}.d-k.klik:active{transform:scale(.97)}
-  .d-k.on{background:color-mix(in srgb,var(--k) 28%,var(--kaf2));border-color:var(--k)}
-  .d-k .n{font-size:13px;color:var(--sz)}.d-k .v{font-size:17px;font-weight:600}
+  .d-stat{display:flex;gap:8px;flex-wrap:wrap;padding:6px 22px 14px;max-width:1400px;margin:auto}
+  .d-chip{background:#ffffff12;border:1px solid #ffffff1f;border-radius:999px;padding:7px 13px;font-size:13px;color:#a9b3c4;backdrop-filter:blur(8px)}
+  .d-chip b{color:#fff}
+  .d-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px;padding:4px 22px 40px;max-width:1400px;margin:auto}
+  .d-sek{background:linear-gradient(160deg,color-mix(in srgb,var(--k) 22%,#151a26),#121621 55%);border:1px solid #ffffff14;border-radius:22px;padding:16px;
+    box-shadow:0 10px 30px #0006}
+  .d-sek h2{font-size:16px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .d-sek h2::after{content:"";flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--k),transparent)}
+  .d-kafle{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:9px}
+  .d-k{background:#ffffff0d;border:1px solid #ffffff12;border-radius:16px;padding:11px 12px;min-height:66px;display:flex;flex-direction:column;
+    justify-content:space-between;gap:6px;transition:transform .08s,background .25s,box-shadow .25s;user-select:none}
+  .d-k.klik{cursor:pointer}.d-k.klik:hover{background:#ffffff18}.d-k.klik:active{transform:scale(.96)}
+  .d-k.on{background:color-mix(in srgb,var(--k) 38%,#151a26);border-color:var(--k);box-shadow:0 0 22px color-mix(in srgb,var(--k) 45%,transparent)}
+  .d-k .n{font-size:13px;color:#c3cbd8}.d-k .v{font-size:17px;font-weight:650}
+  .d-k .sw{width:42px;height:24px;border-radius:12px;background:#ffffff26;position:relative;transition:background .2s}
+  .d-k .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s}
+  .d-k.on .sw{background:var(--k)}.d-k.on .sw::after{left:21px}
   .d-k.szer{grid-column:1/-1}
-  .d-k input[type=range]{width:100%;accent-color:var(--k)}
-  .d-k select,.d-k input[type=time]{width:100%;background:var(--kaf);color:var(--txt);border:1px solid #ffffff22;border-radius:10px;padding:6px;font-size:14px}
-  .d-btn{background:var(--kaf);color:var(--txt);border:1px solid #ffffff22;border-radius:12px;padding:8px 12px;cursor:pointer;font-size:13px}
-  .d-ring{width:64px;height:64px;border-radius:50%;margin:auto;background:conic-gradient(var(--k) var(--p),#ffffff15 0)}
+  .d-k input[type=range]{width:100%;accent-color:var(--k);height:28px}
+  .d-k select,.d-k input[type=time]{width:100%;background:#0b0e16;color:#eef2f8;border:1px solid #ffffff2a;border-radius:11px;padding:8px;font-size:15px;color-scheme:dark}
+  .d-btn{background:#ffffff14;color:#eef2f8;border:1px solid #ffffff2a;border-radius:12px;padding:9px 14px;cursor:pointer;font-size:13px}
+  .d-play{width:34px;height:34px;border-radius:50%;background:var(--k);display:grid;place-items:center;font-size:14px;color:#fff}
   `;
   // Prostsze nazwy (te same co w HA). Nazw w firmware nie zmieniamy, bo od nich zależą identyfikatory encji.
   const PROSTE = {
@@ -80,11 +85,11 @@
     const nz = `<div class="n">${nazwa(e)}</div>`;
     if (d === "switch" || d === "light" || d === "binary_sensor") {
       const on = String(e.state).toUpperCase() === "ON" || e.value === true;
-      el.innerHTML = nz + `<div class="v">${on ? "włączone" : "wyłączone"}</div>`;
+      el.innerHTML = nz + (d === "binary_sensor" ? `<div class="v">${on ? "tak" : "nie"}</div>` : `<div class="sw"></div>`);
       if (on) el.classList.add("on");
       if (d !== "binary_sensor") { el.classList.add("klik"); el.onclick = () => wyslij(e, "toggle"); }
     } else if (d === "button") {
-      el.innerHTML = nz + `<div class="v">▶︎</div>`; el.classList.add("klik"); el.onclick = () => wyslij(e, "press");
+      el.innerHTML = nz + `<div class="d-play">▶</div>`; el.classList.add("klik"); el.onclick = () => wyslij(e, "press");
     } else if (d === "number") {
       el.classList.add("szer");
       el.innerHTML = nz + `<div class="v">${Math.round(e.value)}${e.uom ? " " + e.uom : ""}</div>` +
@@ -134,8 +139,8 @@
     const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
     document.body.classList.add("duch");
     const top = document.createElement("div");
-    top.innerHTML = `<div class="d-top"><div class="d-ghost" id="dghost">👻</div><div><h1>Nabu – Domowy Duch</h1>
-      <small>Strona w samym głośniku · działa też bez Home Assistanta</small></div>
+    top.innerHTML = `<div class="d-top"><div class="d-ring" id="dghost"></div><div><h1>Nabu – Domowy Duch</h1>
+      <small>Strona w samym głośniku · działa też bez Home Assistanta · wersja 3.2</small></div>
       <button class="d-btn" id="dlista">Lista techniczna</button></div><div class="d-stat" id="dchip"></div><div class="d-grid" id="dgrid"></div>`;
     document.body.prepend(top);
     grid = top.querySelector("#dgrid"); chipy = top.querySelector("#dchip"); duch = top.querySelector("#dghost");

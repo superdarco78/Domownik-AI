@@ -850,3 +850,5 @@ web_server:
   port: 80
   version: 3
   local: true
+  # Kafelkowa strona Ducha nad zwykłą listą (lista zostaje pod „Lista techniczna”).
+  js_include: www/duch-web.js
