@@ -1,10 +1,14 @@
-name: 🗣️ Słowa budzenia „Okej Duchu” i „Okej Echo”
+name: 🗣️ Słowa budzenia Ducha (trening na GitHubie)
 
 on:
   push:
     branches: [claude/project-thread-qd6tzb]
     paths: ["wakeword/*.py", ".github/workflows/slowo-budzenia.yml"]
   workflow_dispatch:
+    inputs:
+      slowa:
+        description: "Które słowa trenować (lista JSON)"
+        default: '["hej_duchu","halo_duchu","halo_echo","duszku","domowniku","kompanie","strazniku","zjawo"]'
 
 permissions:
   contents: write
@@ -14,9 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - slowo: okej_duchu
-          - slowo: okej_echo
+        # samo wypchnięcie zmian trenuje nowe słowa (Okej Duchu / Okej Echo już są); inne można wybrać ręcznie
+        slowo: ${{ fromJSON(inputs.slowa || '["hej_duchu","halo_duchu","halo_echo","duszku","domowniku","kompanie","strazniku","zjawo"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

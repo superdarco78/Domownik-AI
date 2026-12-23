@@ -70,6 +70,12 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.9.3": [
+        "⚡ Mówi i robi naraz: „Gaszę światło w salonie” i światło gaśnie w trakcie zdania",
+        "🎲 Za każdym razem inne słowa przy prostych poleceniach (bez powtórek ostatnich ośmiu)",
+        "👂 Szybki słuch prostych poleceń: dwa słuchy naraz, proste polecenie bierze z szybszego",
+        "🔇 Koniec akcji z tła: po poleceniu Duch przestaje słuchać, a 1–2 słowa z tła („Duch”, „Odsącz”) ignoruje",
+    ],
     "0.9.2": [
         "⏰ Budzik z Ducha dzwoni przez budzik w samym Nabu (drzemka i wyłączenie działają też bez HA)",
         "🌙 Gdy Nabu ma własny tryb nocny, Duch nie ścisza go drugi raz",

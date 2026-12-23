@@ -46,6 +46,7 @@ async def async_setup_entry(
 
 _IMIE_SAMO = re.compile(r"^(?:no\s+|to\s+)?(?:ja,?\s+|tu\s+|jestem\s+)?(?P<n>[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]{3,15})(?:\s+tu|\s+jestem|\s+z tej strony)?[.!]?$", re.I)
 _KONIEC = re.compile(r"\b(dzi[eę]k\w*|to wszystko|koniec|wystarczy|dobranoc|na razie|nic wi[eę]cej|dobra,? dzi|spadaj|cicho)\b", re.I)
+_TAK_NIE = re.compile(r"^\W*(tak|nie|jasne|pewnie|dobra|okej|ok|zgoda|no|mhm|ani)\b", re.I)
 _POPRAWKA = re.compile(r"\bnie (?:t[aąeęo]|ten|tę|tamt\w*|tu|tutaj|tam)\b|\bpomyli\w*|\bnie o (?:to|tę|ten|tą)\b|\bźle\b|\bnie ta lamp\w*", re.I)
 _LOGGER = logging.getLogger(__name__)
 
@@ -404,6 +405,13 @@ class DomownikAgent(conversation.ConversationEntity):
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=False
             )
+        if self._szum_w_dogrywce(user_input):
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech("")
+            self._zapisz_w_dzienniku(user_input, "szum", "", t0)
+            return conversation.ConversationResult(
+                response=response, conversation_id=user_input.conversation_id, continue_conversation=False
+            )
         self.hass.data[f"{DOMAIN}_droga"] = "ai"
         przed_uslug = len(self.hass.data.get(f"{DOMAIN}_tura_uslugi") or [])
         try:
@@ -425,7 +433,9 @@ class DomownikAgent(conversation.ConversationEntity):
             droga = "blad"
         self._zapisz_w_dzienniku(user_input, droga, mowa, t0)
         result = await self._pasek_w_telefonie(user_input, result, mowa, przed_uslug)
-        return self._ciagla_rozmowa(user_input, result, mowa)
+        # lista usług tury zeruje się na starcie drogi AI, więc niepusta = Duch coś zrobił w tej turze
+        akcja = droga == "szybka" or (droga == "ai" and bool(self.hass.data.get(f"{DOMAIN}_tura_uslugi")))
+        return self._ciagla_rozmowa(user_input, result, mowa, akcja)
 
     async def _pasek_w_telefonie(self, user_input, result, mowa: str, przed: int):
         """Telefon nie ma pierścienia Nabu: pod odpowiedzią pasek w tym samym kolorze i z poziomem
@@ -461,7 +471,24 @@ class DomownikAgent(conversation.ConversationEntity):
             _LOGGER.debug("Pasek w telefonie pominięty", exc_info=True)
             return result
 
-    def _ciagla_rozmowa(self, user_input, result, mowa: str):
+    def _szum_w_dogrywce(self, user_input) -> bool:
+        """Dogrywka bez słowa budzenia łapie też dom: telewizor, rozmowy, echo. Jedno-dwa słowa,
+        które nie są jasnym poleceniem ani odpowiedzią („Duch”, „Odsącz.”), to szum, nie rozkaz.
+        Wtedy Duch nic nie robi, nic nie mówi i przestaje słuchać."""
+        try:
+            if not user_input.satellite_id:
+                return False
+            n, kiedy = self.hass.data.get(f"{DOMAIN}_ciagla_{user_input.satellite_id}", (0, 0.0))
+            if not n or time.monotonic() - kiedy > 25:
+                return False
+            t = (user_input.text or "").strip()
+            if len(t.split()) > 2 or _SZYBKIE.search(t) or _TAK_NIE.search(t) or _KONIEC.search(t):
+                return False
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _ciagla_rozmowa(self, user_input, result, mowa: str, akcja: bool = False):
         """Głośnik (Nabu): po odpowiedzi słucha dalej, bez ponownego „Okej Duchu”.
 
         Koniec, gdy domownik się żegna („dzięki”, „to wszystko”), po kilku turach bez pytań albo
@@ -477,7 +504,9 @@ class DomownikAgent(conversation.ConversationEntity):
             n, kiedy = self.hass.data.get(klucz, (0, 0.0))
             n = n + 1 if time.monotonic() - kiedy < 90 else 1
             self.hass.data[klucz] = (n, time.monotonic())
-            dalej = result.continue_conversation or mowa.rstrip().endswith("?") or n <= 4
+            # Po wykonanym poleceniu nie słucha dalej (stąd brały się akcje z tła). Po rozmowie: dalej,
+            # gdy padło pytanie albo to dopiero 1.–2. tura.
+            dalej = result.continue_conversation or mowa.rstrip().endswith("?") or (not akcja and n <= 2)
             return dataclasses.replace(result, continue_conversation=dalej)
         except Exception:  # noqa: BLE001
             return result
@@ -506,6 +535,14 @@ class DomownikAgent(conversation.ConversationEntity):
         wbudowane rozpoznawanie HA – ułamek sekundy zamiast kilku sekund modelu AI."""
         if not _SZYBKIE.search(text) or _NIE_SZYBKO.search(text) or len(text.split()) > 8:
             return None
+        if self._engine.options.get("najpierw_mowa", True):
+            from . import zapowiedz  # noqa: PLC0415
+
+            if await zapowiedz.rozpoznaj(self.hass, user_input) and (zd := zapowiedz.zdanie(self.hass, text)):
+                zapowiedz.wykonaj_w_tle(self.hass, user_input, float(self._engine.options.get("opoznienie_akcji", zapowiedz.OPOZNIENIE_S)))
+                r = intent.IntentResponse(language=user_input.language)
+                r.async_set_speech(zd)
+                return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
         try:
             wynik = await conversation.async_converse(
                 self.hass,

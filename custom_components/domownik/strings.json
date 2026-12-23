@@ -97,6 +97,8 @@
         "data": {
           "luzna_rozmowa": "Small talk about anything",
           "rozmowa_ciagla": "Continuous conversation on speakers",
+          "najpierw_mowa": "Speak and act at once for simple commands",
+          "szybkie_ucho": "Fast hearing for simple commands",
           "internet": "Fresh facts from the internet",
           "proactive": "Speaks up on its own",
           "nabu_gesty": "Voice PE button gestures (2× light, 3× good night, long = quiet house)",

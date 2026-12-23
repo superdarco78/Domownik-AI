@@ -7,6 +7,7 @@ Gdy coś pójdzie nie tak z pomiarem, słuch działa dalej jak dawniej.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterable
 
@@ -19,6 +20,9 @@ from . import glos, sytuacja
 
 _LOGGER = logging.getLogger(__name__)
 ZRODLO = "stt.sluch_ducha"
+# Szybkie ucho: słuch Nabu Casa podaje tekst praktycznie w chwili końca mowy. Wygrywa tylko przy
+# prostych poleceniach (światło, rolety, głośność); rozmowa zawsze czeka na dokładny słuch Gemini.
+SZYBKIE_UCHO = "stt.home_assistant_cloud"
 _KLUCZ = "domownik_ucho_wpis"
 
 
@@ -102,7 +106,7 @@ class UchoDucha(stt.SpeechToTextEntity):
                 yield kawalek
 
         metoda = getattr(zrodlo, "internal_async_process_audio_stream", None) or zrodlo.async_process_audio_stream
-        wynik = await metoda(metadata, przez())
+        wynik = await self._wyscig(metadata, przez(), metoda)
         try:
             if ramki and wynik.text:
                 db = sytuacja.glosnosc_mowy(ramki)
@@ -118,6 +122,81 @@ class UchoDucha(stt.SpeechToTextEntity):
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("Ucho Ducha: odcisk głosu pominięty", exc_info=True)
         return wynik
+
+    def _szybkie(self):
+        if not self._opcja("szybkie_ucho", True):
+            return None
+        try:
+            e = stt.async_get_speech_to_text_entity(self.hass, SZYBKIE_UCHO)
+        except Exception:  # noqa: BLE001
+            return None
+        return e if e is not None and "pl-PL" in (e.supported_languages or []) else None
+
+    def _opcja(self, klucz, domyslne):
+        try:
+            from .rece import _engine  # noqa: PLC0415
+
+            e = _engine(self.hass)
+            return e.options.get(klucz, domyslne) if e is not None else domyslne
+        except Exception:  # noqa: BLE001
+            return domyslne
+
+    async def _wyscig(self, metadata, zrodlo_strumien, metoda):
+        """Ten sam dźwięk idzie naraz do dwóch uszu. Proste polecenie bierzemy z szybszego."""
+        szybkie = self._szybkie()
+        if szybkie is None:
+            return await metoda(metadata, zrodlo_strumien)
+        from .conversation import _NIE_SZYBKO, _SZYBKIE  # noqa: PLC0415
+
+        kolejki = (asyncio.Queue(), asyncio.Queue())
+
+        async def pompa() -> None:
+            try:
+                async for k in zrodlo_strumien:
+                    for q in kolejki:
+                        q.put_nowait(k)
+            finally:
+                for q in kolejki:
+                    q.put_nowait(None)
+
+        async def z(q) -> AsyncIterable[bytes]:
+            while (k := await q.get()) is not None:
+                yield k
+
+        meta2 = stt.SpeechMetadata(
+            language=metadata.language, format=metadata.format, codec=metadata.codec,
+            bit_rate=metadata.bit_rate, sample_rate=metadata.sample_rate, channel=metadata.channel,
+        )
+        m2 = getattr(szybkie, "internal_async_process_audio_stream", None) or szybkie.async_process_audio_stream
+        t_pompa = self.hass.async_create_task(pompa())
+        t_dokladne = self.hass.async_create_task(metoda(metadata, z(kolejki[0])))
+        t_szybkie = self.hass.async_create_task(m2(meta2, z(kolejki[1])))
+
+        def polecenie(w) -> bool:
+            t = (getattr(w, "text", None) or "").strip()
+            return bool(t) and bool(_SZYBKIE.search(t)) and not _NIE_SZYBKO.search(t) and len(t.split()) <= 8
+
+        try:
+            czekam = {t_dokladne, t_szybkie}
+            while czekam:
+                gotowe, czekam = await asyncio.wait(czekam, return_when=asyncio.FIRST_COMPLETED)
+                if t_dokladne in gotowe:
+                    w = t_dokladne.result() if not t_dokladne.exception() else None
+                    if w is not None and w.text:
+                        return w
+                    if t_szybkie.done() and not t_szybkie.exception() and t_szybkie.result().text:
+                        return t_szybkie.result()
+                    if not czekam:
+                        return w or stt.SpeechResult(None, stt.SpeechResultState.ERROR)
+                    continue
+                if t_szybkie in gotowe and not t_szybkie.exception() and polecenie(t_szybkie.result()):
+                    _LOGGER.debug("Ucho Ducha: szybkie ucho wygrało: %s", t_szybkie.result().text)
+                    return t_szybkie.result()
+            return stt.SpeechResult(None, stt.SpeechResultState.ERROR)
+        finally:
+            for t in (t_dokladne, t_szybkie):
+                if not t.done():
+                    t.cancel()
 
     @property
     def extra_state_attributes(self):
