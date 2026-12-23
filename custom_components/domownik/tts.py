@@ -202,9 +202,12 @@ class GlosDucha(TextToSpeechEntity):
             u = ustawienia_glosu(self.hass)
         except Exception:  # noqa: BLE001
             u = {}
-        ext, dane, _ = await async_mow(
-            self.hass, tekst, language, options.get("voice"), options.get("style"), u.get("znacznik")
-        )
+        # Domyślny głos z ustawień encji to NIE wybór użytkownika – wtedy najpierw Fish (szybki, jego głos),
+        # Gemini tylko gdy ktoś świadomie wybrał inny głos. (Wcześniej domyślny „podcaster” wymuszał wolne Gemini ~4 s.)
+        glos = options.get("voice")
+        if glos == DOMYSLNY_GLOS:
+            glos = None
+        ext, dane, _ = await async_mow(self.hass, tekst, language, glos, options.get("style"), u.get("znacznik"))
         try:
             nowe = await wyrownaj(self.hass, dane, u.get("glosnosc"), u.get("tempo"))
             if nowe:
