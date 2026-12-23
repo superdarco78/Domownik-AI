@@ -427,7 +427,15 @@ select:
     restore_value: true
     options: ["Oryginalny", "Duszek", "Dzwoneczek", "Krótki ton", "Klik", "Brak"]
     initial_option: "Oryginalny"
-  - id: !extend wake_word_sensitivity
+  # fabryczny wybór czułości zastąpiony polskim (tylko !extend dokleiłby opcje do angielskich)
+  - id: !remove wake_word_sensitivity
+  - platform: template
+    id: wake_word_sensitivity
+    name: "Wake word sensitivity"
+    icon: mdi:tune-variant
+    entity_category: config
+    optimistic: true
+    restore_value: true
     initial_option: "Mało czuły (mniej pomyłek)"
     options: ["Mało czuły (mniej pomyłek)", "Średnio czuły", "Bardzo czuły"]
     on_value:
@@ -618,7 +626,11 @@ time:
 
 script:
   # Dźwięk po słowie budzenia do wyboru (reszta dźwięków bez zmian).
-  - id: !extend play_sound
+  - id: !remove play_sound
+  - id: play_sound
+    parameters:
+      priority: bool
+      sound_file: string
     then:
       - if:
           condition:
