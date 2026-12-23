@@ -203,6 +203,14 @@ def ton_tury(hass, tekst: str, teraz: datetime, nastroj_ducha: str = "", osoba: 
         czesci.append(f"Twoje uczucie przy tej akcji: {akcja}.")
     if nastroj_ducha:
         czesci.append(f"Twój własny nastrój ({nastroj_ducha}) może lekko zabarwić słowa, ale domownik jest ważniejszy.")
+    try:
+        from .okazje import linia  # noqa: PLC0415
+
+        okaz, okaz_glos = linia(teraz.date())
+        if okaz:
+            czesci.append(okaz)
+    except Exception:  # noqa: BLE001
+        okaz_glos = None
     slowa = random.sample(_SLOWNIK_PORY[nazwa], 2)
     czesci.append(
         "Pokaż uczucie słowami jak człowiek (np. „uff”, „o, fajnie”, „no trudno”, „ojej”), ale za każdym razem inaczej; "
@@ -241,6 +249,8 @@ def ton_tury(hass, tekst: str, teraz: datetime, nastroj_ducha: str = "", osoba: 
         emo_znak = _ZNACZNIKI.get(emo[0]) if emo else None
         if not emo_znak and re.search(r"kawa[łl]|żart|śmieszn", tekst, re.I):
             emo_znak = "[playful]"
+        if not emo_znak and not znacznik and okaz_glos:
+            emo_znak = okaz_glos  # święto: cieplejszy głos
         hass.data[KLUCZ_GLOS] = {
             "glosnosc": g,
             "tempo": p.get("tempo"),

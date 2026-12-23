@@ -604,9 +604,9 @@ def async_register(hass: HomeAssistant) -> None:
     if hass.data.get(f"{DOMAIN}_rece"):
         return
 
-    from . import nauka  # noqa: PLC0415
+    from . import nauka, rzeczy  # noqa: PLC0415
 
-    for _n in (*nauka.NARZEDZIA, CoZrobilem):
+    for _n in (*nauka.NARZEDZIA, *rzeczy.NARZEDZIA, CoZrobilem, Internet):
         _oslon(_n)
 
     class Rece(llm.API):
@@ -623,10 +623,12 @@ def async_register(hass: HomeAssistant) -> None:
                 api_prompt="\n\n".join(czesci),
                 llm_context=llm_context,
                 tools=[Internet(), Szukaj(), Czytaj(), Zapisz(), Cofnij(), Diagnoza(), Logi(), Napraw(), CoSieDzialo(),
-                       CoWiedziec(), EkranTv(), CoZrobilem(), *(n() for n in nauka.NARZEDZIA)],
+                       CoWiedziec(), EkranTv(), CoZrobilem(), *(n() for n in nauka.NARZEDZIA),
+                       *(n() for n in rzeczy.NARZEDZIA)],
             )
 
     _sluchaj_wlasnych_dzialan(hass)
+    rzeczy.async_sluchaj(hass)
     try:
         hass.data[f"{DOMAIN}_rece"] = llm.async_register_api(hass, Rece(hass=hass, id=API_ID, name=API_NAME))
     except Exception:  # noqa: BLE001 – np. już zarejestrowane
@@ -739,6 +741,8 @@ class CoZrobilem(llm.Tool):
 @callback
 def async_unregister(hass: HomeAssistant) -> None:
     if unsub := hass.data.pop(f"{DOMAIN}_dziennik_unsub", None):
+        unsub()
+    if unsub := hass.data.pop(f"{DOMAIN}_rzeczy_unsub", None):
         unsub()
     if unreg := hass.data.pop(f"{DOMAIN}_rece", None):
         unreg()
