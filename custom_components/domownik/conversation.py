@@ -225,6 +225,10 @@ _SZYBKIE = re.compile(
     r"[sś]cisz|pog[lł]o[sś]nij|ustaw (temperatur|jasno)|jaka (jest )?temperatura w|ile stopni (jest )?w)",
     re.I,
 )
+# „nie ściszaj telewizora” / „ściszaj telewizor” / „wyłącz ściszanie telewizora” = przełącznik ściszania przy słuchaniu Nabu
+_SCISZANIE_TV = re.compile(
+    r"^\s*(?:(?P<nie>nie|przesta[nń]|wy[lł][aą]cz)\s+)?(?:w[lł][aą]cz\s+)?(?:wy)?[sś]cisza(?:j|nie)\s+"
+    r"(?:tv|telewizor\w*|telewizj\w*|telewizji)\b", re.I)
 _NIE_SZYBKO = re.compile(r"zamek|zamk[ni]|drzwi|bram|alarm|gara[zż]|i powiedz|a potem|oraz|wszystk|je |go |to\b", re.I)
 
 
@@ -775,6 +779,17 @@ class DomownikAgent(conversation.ConversationEntity):
         self.hass.data.setdefault(f"{DOMAIN}_konteksty", set()).add(user_input.context.id)
         if satelita := getattr(user_input, "satellite_id", None):
             self.hass.data[f"{DOMAIN}_nabu_rozmowa"] = satelita
+        if m := _SCISZANIE_TV.match(text):
+            from .rece import _engine as _glowny  # noqa: PLC0415
+
+            wl = not m["nie"]
+            for e in {engine, _glowny(self.hass)} - {None}:
+                e.ustaw("przyciszanie", wl)
+            self.hass.data[f"{DOMAIN}_droga"] = "szybka"
+            r = intent.IntentResponse(language=user_input.language)
+            r.async_set_speech("Dobra, będę ściszał telewizor, gdy słucham." if wl
+                               else "Dobra, nie ściszam już telewizora, gdy słucham.")
+            return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
         if not nauczka and (szybko := await self._szybka_sciezka(user_input, text)) is not None:
             self.hass.data[f"{DOMAIN}_droga"] = "szybka"
             return szybko
