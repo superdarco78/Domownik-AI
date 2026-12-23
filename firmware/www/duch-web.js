@@ -140,7 +140,7 @@
     document.body.classList.add("duch");
     const top = document.createElement("div");
     top.innerHTML = `<div class="d-top"><div class="d-ring" id="dghost"></div><div><h1>Nabu – Domowy Duch</h1>
-      <small>Strona w samym głośniku · działa też bez Home Assistanta · wersja 3.3.5</small></div>
+      <small>Strona w samym głośniku · działa też bez Home Assistanta · wersja 3.4</small></div>
       <button class="d-btn" id="dlista">Lista techniczna</button></div><div class="d-stat" id="dchip"></div><div class="d-grid" id="dgrid"></div>`;
     document.body.prepend(top);
     grid = top.querySelector("#dgrid"); chipy = top.querySelector("#dchip"); duch = top.querySelector("#dghost");

@@ -16,15 +16,23 @@ substitutions:
 # Każde ma własny przełącznik „👂 Słowo: …” na stronie urządzenia. Sloty HA zostają na słowa fabryczne.
 micro_wake_word:
   models:
+    # 3.4: modele z treningu 23.12 (polska mowa z TV jako negatywy). Próg = 0 fałszywych/h w teście.
     - model: ${duch_url}/wakeword/model/okej_duchu.json
       id: okej_duchu
       internal: true
-      sliding_window_size: 8
-    - model: ${duch_url}/wakeword/model/okej_echo.json
-      id: okej_echo
+      probability_cutoff: 0.98
+    - model: ${duch_url}/wakeword/model/okej_duszku.json
+      id: okej_duszku
       internal: true
-      sliding_window_size: 8
-      probability_cutoff: 0.92
+      probability_cutoff: 0.73
+    - model: ${duch_url}/wakeword/model/sluchaj_duszku.json
+      id: sluchaj_duszku
+      internal: true
+      probability_cutoff: 0.93
+    - model: ${duch_url}/wakeword/model/okej_domku.json
+      id: okej_domku
+      internal: true
+      probability_cutoff: 0.58
 
 globals:
   - id: pomodoro_faza
@@ -256,16 +264,38 @@ switch:
     turn_off_action:
       - micro_wake_word.disable_model: okej_duchu
   - platform: template
-    id: slowo_okej_echo
-    name: "👂 Słowo: Okej Echo"
+    id: slowo_okej_duszku
+    name: "👂 Słowo: Okej Duszku"
     icon: mdi:ear-hearing
     entity_category: config
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
     turn_on_action:
-      - micro_wake_word.enable_model: okej_echo
+      - micro_wake_word.enable_model: okej_duszku
     turn_off_action:
-      - micro_wake_word.disable_model: okej_echo
+      - micro_wake_word.disable_model: okej_duszku
+  - platform: template
+    id: slowo_sluchaj_duszku
+    name: "👂 Słowo: Słuchaj Duszku"
+    icon: mdi:ear-hearing
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - micro_wake_word.enable_model: sluchaj_duszku
+    turn_off_action:
+      - micro_wake_word.disable_model: sluchaj_duszku
+  - platform: template
+    id: slowo_okej_domku
+    name: "👂 Słowo: Okej Domku"
+    icon: mdi:ear-hearing
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - micro_wake_word.enable_model: okej_domku
+    turn_off_action:
+      - micro_wake_word.disable_model: okej_domku
   - platform: template
     id: budzik_wlaczony
     name: "⏰ Budzik włączony"
@@ -572,13 +602,13 @@ select:
         std::string v(x.c_str());
         if (v.rfind("Mało", 0) == 0) {
           id(okay_nabu).set_probability_cutoff(217); id(hey_jarvis).set_probability_cutoff(247); id(hey_mycroft).set_probability_cutoff(253);
-          id(okej_duchu).set_probability_cutoff(254); id(okej_echo).set_probability_cutoff(251);
+          id(okej_duchu).set_probability_cutoff(250); id(okej_duszku).set_probability_cutoff(186); id(sluchaj_duszku).set_probability_cutoff(237); id(okej_domku).set_probability_cutoff(148);
         } else if (v.rfind("Bardzo", 0) == 0) {
           id(okay_nabu).set_probability_cutoff(143); id(hey_jarvis).set_probability_cutoff(212); id(hey_mycroft).set_probability_cutoff(237);
-          id(okej_duchu).set_probability_cutoff(240); id(okej_echo).set_probability_cutoff(217);
+          id(okej_duchu).set_probability_cutoff(242); id(okej_duszku).set_probability_cutoff(107); id(sluchaj_duszku).set_probability_cutoff(179); id(okej_domku).set_probability_cutoff(120);
         } else {
           id(okay_nabu).set_probability_cutoff(176); id(hey_jarvis).set_probability_cutoff(235); id(hey_mycroft).set_probability_cutoff(242);
-          id(okej_duchu).set_probability_cutoff(250); id(okej_echo).set_probability_cutoff(235);
+          id(okej_duchu).set_probability_cutoff(247); id(okej_duszku).set_probability_cutoff(120); id(sluchaj_duszku).set_probability_cutoff(214); id(okej_domku).set_probability_cutoff(138);
         }
   - platform: template
     id: budzik_dni
@@ -632,7 +662,7 @@ select:
     name: "🎛️ Pokrętło steruje teraz"
     icon: mdi:knob
     optimistic: true
-    restore_value: true
+    restore_value: false
     options: ["Głośność Nabu", "Światło", "Grzanie", "Głośność TV", "Rolety", "Sceny"]
     initial_option: "Głośność Nabu"
   - platform: template
