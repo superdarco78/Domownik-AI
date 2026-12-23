@@ -68,7 +68,8 @@ def _echo(hass, tekst: str) -> bool:
         return False
     teraz = time.monotonic()
     for kiedy, mowa in hass.data.get(f"{DOMAIN}_mowione", []):
-        if teraz - kiedy > 180:
+        # echo słychać tylko wtedy, gdy Duch mówi albo chwilę po tym (ok. 12 znaków na sekundę mowy + zapas)
+        if teraz - kiedy > len(mowa) / 12 + 12:
             continue
         if t in mowa or difflib.SequenceMatcher(None, t, mowa[: len(t) + 40]).ratio() > 0.6:
             return True
@@ -138,6 +139,43 @@ _IMIE_NA_POCZATKU = re.compile(r"^(Darek|Darku|Dariusz|Dariuszu)[,!.]\s*")
 _GRZECZNOSCI = re.compile(r"^(Prosz[eę] bardzo|Oczywi[sś]cie|Jasne)[,.!]\s*", re.I)
 
 
+_JEDN = {"jeden": 1, "jedna": 1, "dwa": 2, "dwie": 2, "trzy": 3, "cztery": 4, "pięć": 5, "sześć": 6,
+         "siedem": 7, "osiem": 8, "dziewięć": 9}
+_NASCIE = {"dziesięć": 10, "jedenaście": 11, "dwanaście": 12, "trzynaście": 13, "czternaście": 14,
+           "piętnaście": 15, "szesnaście": 16, "siedemnaście": 17, "osiemnaście": 18, "dziewiętnaście": 19}
+_DZIESIATKI = {"dwadzieścia": 20, "trzydzieści": 30, "czterdzieści": 40}
+_J = "|".join(_JEDN)
+_SLOWNY_UL = re.compile(
+    rf"\b(?:(?P<d>{'|'.join(_DZIESIATKI)})(?:\s+(?P<dj>{_J}))?|(?P<n>{'|'.join(_NASCIE)})|(?P<j>{_J}))"
+    rf"\s+i\s+(?P<f>{_J})\s+dziesi[aą]t(?:ych|e|a)(?P<st>\s+stopnia)?",
+    re.I,
+)
+
+
+def _slowny_ulamek(m: re.Match) -> str:
+    """„dwadzieścia i siedem dziesiątych stopnia” → „21 stopni” (zaokrąglone, jak mówi człowiek)."""
+    g = {k: (v or "").lower() for k, v in m.groupdict().items()}
+    cale = _DZIESIATKI.get(g["d"], 0) + _JEDN.get(g["dj"], 0) + _NASCIE.get(g["n"], 0) + _JEDN.get(g["j"], 0)
+    f = _JEDN.get(g["f"], 0)
+    wynik = f"{cale} i pół" if 4 <= f <= 6 else str(cale + (1 if f > 6 else 0))
+    return wynik + (" stopni" if g["st"] else "")
+
+
+def _bez_powtorzenia_pytania(tekst: str, pytanie: str) -> str:
+    """Model czasem zaczyna od powtórzenia pytania („Słucham, co słychać w domu?”) – wycinamy to."""
+    if not pytanie or not tekst:
+        return tekst
+    m = re.match(r"\s*([^.!?]{3,120}[.!?])\s*(.+)", tekst, re.S)
+    if not m:
+        return tekst
+    pierwsze, reszta = _n(m.group(1)), m.group(2)
+    p = _n(pytanie)
+    if len(p) >= 6 and (p in pierwsze and len(pierwsze) <= len(p) + 18
+                        or difflib.SequenceMatcher(None, pierwsze, p).ratio() > 0.75):
+        return reszta
+    return tekst
+
+
 def _na_mowe(tekst: str, wstep: str = "") -> str:
     """Pod głos: liczby zaokrąglone do pół („21 i pół”), imię rzadko, bez grzecznościowych wstępów."""
     import random  # noqa: PLC0415
@@ -155,7 +193,9 @@ def _na_mowe(tekst: str, wstep: str = "") -> str:
             return f"{cale} i pół"
         return str(cale + (1 if v >= 0 else -1))
 
-    t = _LICZBA.sub(_zaokr, tekst or "")
+    t = _bez_powtorzenia_pytania(tekst or "", wstep)
+    t = _SLOWNY_UL.sub(_slowny_ulamek, t)
+    t = _LICZBA.sub(_zaokr, t)
     if not re.search(r"dzi[eę]k|prosz[eę]", wstep or "", re.I):
         t = _GRZECZNOSCI.sub("", t)
     if random.random() > 0.15:
@@ -494,6 +534,20 @@ class DomownikAgent(conversation.ConversationEntity):
                     )
             except Exception:  # noqa: BLE001
                 pass
+
+        if not nauczka:
+            try:
+                from . import temperatura  # noqa: PLC0415
+
+                if zd := temperatura.odpowiedz(self.hass, text):
+                    self.hass.data[f"{DOMAIN}_droga"] = "temperatura"
+                    response = intent.IntentResponse(language=user_input.language)
+                    response.async_set_speech(zd)
+                    return conversation.ConversationResult(
+                        response=response, conversation_id=user_input.conversation_id
+                    )
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Szybka temperatura pominięta", exc_info=True)
 
         if not nauczka and (szybko := await self._szybka_sciezka(user_input, text)) is not None:
             self.hass.data[f"{DOMAIN}_droga"] = "szybka"

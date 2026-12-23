@@ -83,3 +83,25 @@ def test_ucho_przepuszcza_dzwiek_i_mierzy():
     wynik = asyncio.run(e.async_process_audio_stream(meta, strumien()))
     assert wynik.text == "zgaś światło" and len(odebrane) == 4
     assert s.poziom_mowy(h) in ("normalnie", "glosno")
+
+
+def test_mowa_bez_powtorzenia_i_ulamkow():
+    from custom_components.domownik.conversation import _na_mowe
+
+    t = _na_mowe("Słucham, co słychać w domu? Na dworze pięć stopni.", "co słychać w domu")
+    assert t.startswith("Na dworze")
+    t = _na_mowe("W salonie dwadzieścia i siedem dziesiątych stopnia, termostat trzyma dwadzieścia jeden.", "co słychać")
+    assert "21 stopni" in t and "dziesiątych" not in t
+    assert "19 i pół" in _na_mowe("Jest dziewiętnaście i pięć dziesiątych stopnia.", "ile stopni")
+
+
+def test_echo_tylko_chwile_po_mowie():
+    import time
+    from custom_components.domownik.conversation import _echo, _zapamietaj_mowe
+
+    h = MagicMock(); h.data = {}
+    _zapamietaj_mowe(h, "Słucham, co słychać w domu? Na dworze pięć stopni.")
+    assert _echo(h, "co słychać w domu na dworze pięć stopni")
+    m = h.data["domownik_mowione"]
+    m[-1] = (time.monotonic() - 60, m[-1][1])
+    assert not _echo(h, "co słychać w domu")  # minutę później to już prawdziwe pytanie
