@@ -605,6 +605,13 @@ class DomownikAgent(conversation.ConversationEntity):
             "glos": glos,
             "ocena": ocena_polecenia(droga, mowa, czas_s),
         })
+        if ocena_polecenia(droga, mowa, czas_s) in ("niezrozumiane", "blad"):
+            try:
+                from . import kronika  # noqa: PLC0415
+
+                kronika.po_pomylce(self.hass, user_input.text or "", mowa or "")
+            except Exception:  # noqa: BLE001
+                pass
 
     async def _szybka_sciezka(self, user_input, text: str):
         """Proste polecenia (światło, rolety, głośność, temperatura w pokoju) robi od razu
@@ -874,6 +881,13 @@ class DomownikAgent(conversation.ConversationEntity):
                     "TWOJE OSTATNIE DZIAŁANIA (usługi, które SAM wywołałeś – gdy pytają „jak/przez co”, podaj stąd "
                     "usługę i encję):\n" + dz
                 )
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from . import kronika  # noqa: PLC0415
+
+            if kr := kronika.do_rozmowy(self.hass, person or po_glosie):
+                dyn.append(kr)
         except Exception:  # noqa: BLE001
             pass
         if pod := _podpowiedz(text):

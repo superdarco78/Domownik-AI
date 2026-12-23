@@ -70,6 +70,16 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.9.8": [
+        "📔 Pamiętnik Ducha: co noc wpis o dniu z jego komentarzem („co pisałeś w zeszłą środę?”, „rok w naszym domu”)",
+        "📦 Kapsuła czasu: „przypomnij mi to za rok” – wiadomość wraca danego dnia rano",
+        "🔧 Książka serwisowa domu: filtry, przeglądy, baterie – Duch sam przypomina o terminie",
+        "📖 Bajka w odcinkach dla dzieci – co wieczór ciąg dalszy z tymi samymi bohaterami",
+        "🧵 Wraca do niedokończonych spraw, pamięta żarty rodziny, relacja dojrzewa z czasem",
+        "🗣️ Czysta polszczyzna w głosie: bez gwiazdek i emotek, skróty i jednostki czytane po polsku, słownik wymowy",
+        "💡 Pomysł dnia: nocą sam szuka w internecie pomysłów pod Twój dom, rano proponuje (robi po „tak”)",
+        "🛠️ Po pomyłce sam szuka w internecie, jak to zrobić, i zapisuje sposób – delikatnie, gdy serwer ma luz",
+    ],
     "0.9.7": [
         "🎛️ Panel Duch → zakładka „Pokrętło Nabu”: kreator trybów – dodawaj i usuwaj urządzenia, ustaw, co mówi Nabu",
         "🗣️ Głosem: „nie ściszaj telewizora” / „ściszaj telewizor”",

@@ -216,7 +216,9 @@ class GlosDucha(TextToSpeechEntity):
     async def async_get_tts_audio(self, message: str, language: str, options: dict[str, Any]) -> TtsAudioType:
         from .nabu import bez_paska  # noqa: PLC0415
 
-        return await self._kawalek(bez_paska(message) or message, language, options)
+        from .polszczyzna import oczysc_dla  # noqa: PLC0415
+
+        return await self._kawalek(oczysc_dla(self.hass, bez_paska(message) or message), language, options)
 
     async def async_stream_tts_audio(self, request: TTSAudioRequest) -> TTSAudioResponse:
         """Mówi zdanie po zdaniu: pierwsze leci od razu, kolejne liczą się w tle równolegle.
@@ -227,6 +229,9 @@ class GlosDucha(TextToSpeechEntity):
 
         tekst = "".join([c async for c in request.message_gen])
         tekst = bez_paska(tekst) or tekst
+        from .polszczyzna import oczysc_dla  # noqa: PLC0415
+
+        tekst = oczysc_dla(self.hass, tekst)
         kawalki = podziel_na_zdania(tekst)
         t0 = time.monotonic()
         sem = asyncio.Semaphore(2)

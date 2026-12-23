@@ -402,6 +402,11 @@ class Engine:
                 "DZIEŃ: <1–2 zdania, co się działo>\n"
                 "NASTRÓJ: <jedno słowo, jak się czujesz po tym dniu>\n"
                 "MYŚL: <krótka myśl na jutro>\n"
+                "PAMIĘTNIK: <2–3 zdania wpisu do Twojego pamiętnika o tym dniu, z Twoim komentarzem i humorem, jak w "
+                "prawdziwym pamiętniku>\n"
+                "WĄTEK(<imię>): <niedokończona sprawa z rozmów, do której warto wrócić za kilka dni – jako krótkie "
+                "pytanie, np. „czy auto już wróciło z warsztatu?”; 0–3 linie>\n"
+                "ŻART: <z czego domownicy się dziś śmiali albo zabawny moment, jeśli był; 0–2 linie>\n"
                 "FAKT(<imię albo dom>): <trwały wniosek o kimś, tylko pewny; 0–5 takich linii>\n"
                 "LEKCJA: <kiedy> | <jak to zrobić następnym razem w Home Assistant: jakie narzędzie duch_*, "
                 "jaka usługa, jaka encja> (0–5 linii, z rozmów i z wpadek; nigdy „nie da się”)"
@@ -411,6 +416,8 @@ class Engine:
         if not text:
             return
         mood = note = ""
+        from . import kronika  # noqa: PLC0415
+
         for line in text.splitlines():
             line = line.strip()
             if line.startswith("DZIEŃ:"):
@@ -419,6 +426,12 @@ class Engine:
                 mood = line[8:]
             elif line.startswith("MYŚL:"):
                 note = line[5:]
+            elif line.startswith("PAMIĘTNIK:"):
+                kronika.dopisz_pamietnik(self.hass, day.date(), line[10:])
+            elif m := re.match(r"WĄTEK\((?P<who>[^)]*)\):\s*(?P<t>.+)", line):
+                kronika.dopisz_watek(self.hass, m["who"], m["t"])
+            elif line.startswith("ŻART:"):
+                kronika.dopisz_zart(self.hass, line[5:])
             elif line.startswith("LEKCJA:") and "|" in line:
                 kiedy, jak = (c.strip() for c in line[7:].split("|", 1))
                 if kiedy and jak:
