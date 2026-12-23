@@ -518,11 +518,13 @@ class DomownikAgent(conversation.ConversationEntity):
             if re.search(r"\b(duch\w*|echo|domk\w*|duszk\w*|ty|tobie|ciebie|ci|powiedz|sprawd[zź]|w[lł][aą]cz|wy[lł][aą]cz|"
                          r"zapal|zga[sś]|ustaw|poka[zż]|przypomnij|dodaj|zagraj|pu[sś][cć])\b", t, re.I):
                 return False
-            gra = any(s.state in ("playing", "on") for s in self.hass.states.async_all("media_player")
-                      if s.attributes.get("device_class") == "tv" or "tv" in s.entity_id)
-            return gra
+            return self._tv_gra()
         except Exception:  # noqa: BLE001
             return False
+
+    def _tv_gra(self) -> bool:
+        return any(s.state in ("playing", "on") for s in self.hass.states.async_all("media_player")
+                   if s.attributes.get("device_class") == "tv" or "tv" in s.entity_id)
 
     def _samo_slowo(self, user_input) -> bool:
         """Głośnik usłyszał tylko słowo budzenia (czasem kilka razy) albo nic – np. z telewizora.
@@ -666,8 +668,18 @@ class DomownikAgent(conversation.ConversationEntity):
                     glos.nazwij(self.hass, imie)
                     person = imie
                     engine.memory.add_fact(f"Duch poznał głos: {imie}", imie, importance=3)
-                g = glos.przy_rozmowie(self.hass, person)
+                tv = bool(user_input.satellite_id) and self._tv_gra()
+                g = glos.przy_rozmowie(self.hass, person, tv)
                 po_glosie, glos_dziecka, zapytaj_kto = g["kto"], g["dziecko"], g["zapytaj"]
+                if g.get("obcy") and opts.get("filtr_glosu_tv", True) and not _SZYBKIE.search(text) \
+                        and not re.search(r"\b(duch\w*|echo|domk\w*|duszk\w*)\b", text, re.I):
+                    # TV gra, a głos nie pasuje do nikogo z domu – to pewnie telewizor: cisza
+                    response = intent.IntentResponse(language=user_input.language)
+                    response.async_set_speech("")
+                    self._zapisz_w_dzienniku(user_input, "telewizor", "", time.monotonic())
+                    return conversation.ConversationResult(
+                        response=response, conversation_id=user_input.conversation_id, continue_conversation=False
+                    )
             except Exception:  # noqa: BLE001
                 pass
         if not person and po_glosie:
@@ -878,8 +890,8 @@ class DomownikAgent(conversation.ConversationEntity):
             except Exception:  # noqa: BLE001
                 pass
             dyn.append(
-                "NIEZNANY GŁOS: nie znasz jeszcze tego głosu. Zrób, o co prosi, a na końcu raz, lekko i krótko zapytaj, "
-                "z kim gadasz (np. „A tak w ogóle, z kim mam przyjemność?”). Nie tłumacz po co."
+                "NIEZNANY GŁOS: pierwszy raz słyszysz ten głos. Zrób, o co prosi, a na końcu raz, krótko i lekko zapytaj, "
+                "kto mówi (np. „A ty to kto? Jeszcze nie znam twojego głosu.”). Imię z odpowiedzi zapamiętasz sam."
             )
         if glos_dziecka and opts.get("dzieci_prosciej", True):
             dyn.append("GŁOS DZIECKA: odpowiedz prościej, ciepło i krótko.")

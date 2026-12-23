@@ -87,6 +87,7 @@
           "samonaprawa": "Nocna samonaprawa i raport rano w panelu",
           "pamiec_rzeczy": "Pamięć rzeczy („kluczyki są w szufladzie”)",
           "odcisk_glosu": "Poznawaj domowników po głosie (lokalnie, bez nagrań)",
+          "filtr_glosu_tv": "Przy włączonym TV słuchaj tylko znanych głosów (lektor jest ignorowany)",
           "weryfikacja": "Sprawdzaj po sobie, czy polecenie zadziałało (i ponów raz)",
           "dopytywanie": "Gdy nie rozumie",
           "ai_task_entity": "Zadania AI do podsumowań (opcjonalnie)"

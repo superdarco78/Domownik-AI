@@ -47,6 +47,18 @@ globals:
     type: bool
     restore_value: false
     initial_value: "false"
+  - id: bank_ms
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: bank_rgb
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: budzik_przez_ducha
+    type: bool
+    restore_value: false
+    initial_value: "false"
   - id: budzik_aktywny
     type: bool
     restore_value: false
@@ -282,6 +294,20 @@ switch:
           id: external_media_player
           announcement: true
   - platform: template
+    id: cichy_dzwonek
+    name: "🔕 Minutnik i budzik bez dźwięku (tylko światło)"
+    icon: mdi:bell-off
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+  # Duch (HA) włącza to, gdy sam przejął budzenie – inaczej po 45 s dzwoni zwykły dzwonek (działa bez HA).
+  - platform: template
+    id: duch_budzi
+    name: "⏰ Budzik – Duch właśnie budzi"
+    icon: mdi:robot-happy
+    entity_category: diagnostic
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+  - platform: template
     id: duch_pokretlo
     name: Pokrętło dla Ducha
     icon: mdi:knob
@@ -295,6 +321,11 @@ event:
     name: Pokrętło
     icon: mdi:rotate-right
     event_types: [w_prawo, w_lewo]
+  - platform: template
+    id: budzik_event
+    name: "⏰ Budzik – zdarzenie"
+    icon: mdi:alarm-note
+    event_types: [dzwoni, drzemka, wylacz]
 
 light:
   - id: !extend led_ring
@@ -353,11 +384,25 @@ sensor:
           then:
             - if:
                 condition:
-                  and:
-                    - switch.is_on: duch_pokretlo
-                    - binary_sensor.is_off: center_button
+                  switch.is_on: duch_pokretlo
                 then:
-                  - event.trigger: {id: duch_pokretlo_event, event_type: w_prawo}
+                  # przytrzymany przycisk + obrót = wybór, czym steruje pokrętło (najwyżej co 0,7 s)
+                  - if:
+                      condition:
+                        binary_sensor.is_on: center_button
+                      then:
+                        - lambda: |-
+                            if (millis() - id(bank_ms) < 700) return;
+                            id(bank_ms) = millis();
+                            id(bank_pokretla).make_call().select_next(true).perform();
+                      else:
+                        - if:
+                            condition:
+                              lambda: 'std::string b = id(bank_pokretla).current_option(); return b == "Głośność Nabu";'
+                            then:
+                              - script.execute: {id: control_volume, increase_volume: true}
+                            else:
+                              - event.trigger: {id: duch_pokretlo_event, event_type: w_prawo}
                 else:
                   - if:
                       condition:
@@ -381,11 +426,25 @@ sensor:
           then:
             - if:
                 condition:
-                  and:
-                    - switch.is_on: duch_pokretlo
-                    - binary_sensor.is_off: center_button
+                  switch.is_on: duch_pokretlo
                 then:
-                  - event.trigger: {id: duch_pokretlo_event, event_type: w_lewo}
+                  # przytrzymany przycisk + obrót = wybór, czym steruje pokrętło (najwyżej co 0,7 s)
+                  - if:
+                      condition:
+                        binary_sensor.is_on: center_button
+                      then:
+                        - lambda: |-
+                            if (millis() - id(bank_ms) < 700) return;
+                            id(bank_ms) = millis();
+                            id(bank_pokretla).make_call().select_previous(true).perform();
+                      else:
+                        - if:
+                            condition:
+                              lambda: 'std::string b = id(bank_pokretla).current_option(); return b == "Głośność Nabu";'
+                            then:
+                              - script.execute: {id: control_volume, increase_volume: false}
+                            else:
+                              - event.trigger: {id: duch_pokretlo_event, event_type: w_lewo}
                 else:
                   - if:
                       condition:
@@ -488,7 +547,7 @@ select:
     entity_category: config
     optimistic: true
     restore_value: true
-    options: ["Duch (wg sytuacji)", "Szum do spania", "Budzik wł./wył.", "Nic"]
+    options: ["Duch (wg sytuacji)", "Szum do spania", "Budzik wł./wył.", "Nic", "Światło w pokoju", "Skrót dnia / dobranoc", "Cisza w domu", "Radio", "Telewizor wł./wył.", "Lampka nocna", "Znajdź telefon"]
     initial_option: "Duch (wg sytuacji)"
   - platform: template
     id: gest_3x
@@ -497,8 +556,36 @@ select:
     entity_category: config
     optimistic: true
     restore_value: true
-    options: ["Duch (wg sytuacji)", "Szum do spania", "Budzik wł./wył.", "Nic"]
+    options: ["Duch (wg sytuacji)", "Szum do spania", "Budzik wł./wył.", "Nic", "Światło w pokoju", "Skrót dnia / dobranoc", "Cisza w domu", "Radio", "Telewizor wł./wył.", "Lampka nocna", "Znajdź telefon"]
     initial_option: "Duch (wg sytuacji)"
+  - platform: template
+    id: gest_dlugo
+    name: "👆 Przycisk przytrzymany robi"
+    icon: mdi:gesture-tap-hold
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options: ["Duch (wg sytuacji)", "Szum do spania", "Budzik wł./wył.", "Nic", "Światło w pokoju", "Skrót dnia / dobranoc", "Cisza w domu", "Radio", "Telewizor wł./wył.", "Lampka nocna", "Znajdź telefon"]
+    initial_option: "Duch (wg sytuacji)"
+  # Przytrzymaj przycisk i obróć pokrętło = wybór, czym steruje pokrętło (kolor na pierścieniu).
+  - platform: template
+    id: bank_pokretla
+    name: "🎛️ Pokrętło steruje teraz"
+    icon: mdi:knob
+    optimistic: true
+    restore_value: true
+    options: ["Głośność Nabu", "Światło", "Grzanie", "Głośność TV", "Rolety"]
+    initial_option: "Głośność Nabu"
+    on_value:
+      - script.execute: bank_pokaz
+  - platform: template
+    id: budzik_czym
+    name: "⏰ Budzik – czym budzi"
+    icon: mdi:alarm-note
+    optimistic: true
+    restore_value: true
+    options: ["Duch: za każdym razem coś innego", "Wiadomość od Ducha (pogoda, plan dnia)", "Muzyka lub radio", "Zwykły dzwonek"]
+    initial_option: "Duch: za każdym razem coś innego"
 
 button:
   # Na czas filmu / wiadomości: głośnik nie słucha wcale, potem sam wraca (pomysł z forów HA).
@@ -580,6 +667,12 @@ button:
     icon: mdi:alarm-off
     on_press:
       - script.execute: budzik_koniec
+  - platform: template
+    id: budzik_drzemka_btn
+    name: "⏰ Drzemka teraz"
+    icon: mdi:sleep
+    on_press:
+      - script.execute: budzik_drzemka_teraz
   - platform: template
     id: budzik_test
     name: "⏰ Zadzwoń teraz (test budzika)"
@@ -679,6 +772,7 @@ script:
             else if (o == "Krótki ton") f = "budzenie_ton";
             else if (o == "Klik") f = "budzenie_klik";
           }
+          if (f == "timer_finished_sound" && id(cichy_dzwonek).state) return;  // tylko światło
           if ((id(external_media_player).state != media_player::MediaPlayerState::MEDIA_PLAYER_STATE_ANNOUNCING) || priority) {
             id(external_media_player)->make_call().set_media_url("audio-file://" + f).set_announcement(true).perform();
           }
@@ -741,7 +835,41 @@ script:
       - lambda: |-
           if (!id(budzik_aktywny)) { id(budzik_aktywny) = true; id(drzemki_zostalo) = (int) id(drzemki_ile).state; }
           id(budzik_wylacz) = false;
-      - switch.turn_on: timer_ringing
+      # Budzik od Ducha: HA dostaje zdarzenie i budzi muzyką / wiadomością. Gdy HA milczy 45 s – zwykły dzwonek.
+      - if:
+          condition:
+            and:
+              - api.connected:
+              - lambda: 'std::string c = id(budzik_czym).current_option(); return c != "Zwykły dzwonek";'
+          then:
+            - lambda: id(budzik_przez_ducha) = true;
+            - switch.turn_off: duch_budzi
+            - event.trigger: {id: budzik_event, event_type: dzwoni}
+            - delay: 45s
+            - if:
+                condition:
+                  lambda: return id(budzik_aktywny) && !id(duch_budzi).state;
+                then:
+                  - lambda: id(budzik_przez_ducha) = false;
+                  - switch.turn_on: timer_ringing
+          else:
+            - lambda: id(budzik_przez_ducha) = false;
+            - switch.turn_on: timer_ringing
+  # Drzemka teraz (klik przycisku, „drzemka” głosem przez Ducha, przycisk w HA).
+  - id: budzik_drzemka_teraz
+    then:
+      - if:
+          condition:
+            switch.is_on: timer_ringing
+          then:
+            - switch.turn_off: timer_ringing  # drzemkę liczy interval niżej
+          else:
+            - lambda: |-
+                if (!id(budzik_aktywny)) return;
+                if (id(drzemki_zostalo) <= 0) { id(budzik_koniec).execute(); return; }
+                id(drzemki_zostalo)--; id(budzik_drzemka).execute();
+      - switch.turn_off: duch_budzi
+      - event.trigger: {id: budzik_event, event_type: drzemka}
   - id: budzik_drzemka
     mode: restart
     then:
@@ -757,6 +885,36 @@ script:
           id(budzik_wylacz) = true; id(budzik_aktywny) = false;
       - script.stop: budzik_drzemka
       - switch.turn_off: timer_ringing
+      - if:
+          condition:
+            lambda: return id(budzik_przez_ducha);
+          then:
+            - lambda: id(budzik_przez_ducha) = false;
+            - switch.turn_off: duch_budzi
+            - event.trigger: {id: budzik_event, event_type: wylacz}
+  # Pierścień na 1,5 s pokazuje kolor tego, czym steruje pokrętło.
+  - id: bank_pokaz
+    mode: restart
+    then:
+      - lambda: |-
+          if (id(bank_rgb) == 0) {
+            auto c = id(voice_assistant_leds).current_values;
+            id(bank_rgb) = (1u << 24) | ((uint32_t) (c.get_red() * 255) << 16) | ((uint32_t) (c.get_green() * 255) << 8) | (uint32_t) (c.get_blue() * 255);
+          }
+          std::string b = id(bank_pokretla).current_option();
+          float r = 0.24f, g = 0.55f, n = 1.0f;
+          if (b == "Światło") { r = 1.0f; g = 0.75f; n = 0.27f; }
+          else if (b == "Grzanie") { r = 1.0f; g = 0.27f; n = 0.16f; }
+          else if (b == "Głośność TV") { r = 0.6f; g = 0.3f; n = 1.0f; }
+          else if (b == "Rolety") { r = 0.2f; g = 0.85f; n = 0.4f; }
+          id(voice_assistant_leds).make_call().set_rgb(r, g, n).perform();
+      - script.execute: control_leds_center_button_touched
+      - delay: 1500ms
+      - lambda: |-
+          uint32_t c = id(bank_rgb);
+          id(bank_rgb) = 0;
+          if (c) id(voice_assistant_leds).make_call().set_rgb(((c >> 16) & 255) / 255.0f, ((c >> 8) & 255) / 255.0f, (c & 255) / 255.0f).perform();
+      - script.execute: control_leds
   - id: szum_graj
     mode: restart
     then:
@@ -816,7 +974,7 @@ binary_sensor:
     on_press:
       - if:
           condition:
-            lambda: return id(budzik_aktywny) && id(timer_ringing).state;
+            lambda: return id(budzik_aktywny) && (id(timer_ringing).state || id(budzik_przez_ducha));
           then:
             - script.execute: budzik_koniec
   # Gesty lokalne (działają bez HA): co robi 2× i 3× – ustawiane w encjach wyżej.
@@ -825,6 +983,11 @@ binary_sensor:
     internal: true
     lambda: return id(center_button).state;
     on_multi_click:
+      # klik przy budziku od Ducha = drzemka (zwykły dzwonek obsługuje oryginał)
+      - timing: [ON for at most 1s, OFF for at least 0.5s]
+        then:
+          - lambda: |-
+              if (id(budzik_aktywny) && id(budzik_przez_ducha) && !id(timer_ringing).state) id(budzik_drzemka_teraz).execute();
       - timing: [ON for at most 1s, OFF for at most 0.25s, ON for at most 1s, OFF for at least 0.25s]
         then:
           - lambda: |-
@@ -832,6 +995,7 @@ binary_sensor:
               std::string g = id(gest_2x).current_option();
               if (g == "Szum do spania") id(szum_wlaczony).toggle();
               else if (g == "Budzik wł./wył.") id(budzik_wlaczony).toggle();
+              else if (g == "Lampka nocna") id(lampka_nocna).toggle();
       - timing: [ON for at most 1s, OFF for at most 0.25s, ON for at most 1s, OFF for at most 0.25s, ON for at most 1s, OFF for at least 0.25s]
         then:
           - lambda: |-
@@ -839,6 +1003,7 @@ binary_sensor:
               std::string g = id(gest_3x).current_option();
               if (g == "Szum do spania") id(szum_wlaczony).toggle();
               else if (g == "Budzik wł./wył.") id(budzik_wlaczony).toggle();
+              else if (g == "Lampka nocna") id(lampka_nocna).toggle();
 
   - platform: status
     id: polaczenie_ha
@@ -849,6 +1014,6 @@ binary_sensor:
 web_server:
   port: 80
   version: 3
-  local: true
+  local: false
   # Kafelkowa strona Ducha nad zwykłą listą (lista zostaje pod „Lista techniczna”).
   js_include: www/duch-web.js

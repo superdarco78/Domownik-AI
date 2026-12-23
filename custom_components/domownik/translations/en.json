@@ -87,6 +87,7 @@
           "samonaprawa": "Night self-repair and morning report",
           "pamiec_rzeczy": "Remember where things are",
           "odcisk_glosu": "Recognise people by voice (local, no recordings)",
+          "filtr_glosu_tv": "While the TV is on, only listen to known voices",
           "weryfikacja": "Check that commands worked (retry once)",
           "dopytywanie": "When unsure",
           "ai_task_entity": "AI task for summaries (optional)"

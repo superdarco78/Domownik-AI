@@ -70,6 +70,14 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.9.5": [
+        "🔇 Gdy Nabu słucha, TV i soundbar w pokoju są wyciszone, muzyka ściszona – po odpowiedzi wraca",
+        "🧑 Nowy głos: Duch od razu pyta „kto to?” i zapamiętuje; przy włączonym TV słucha tylko znanych głosów",
+        "👆 Gesty przycisku z wyborem (2×, 3×, przytrzymanie): światło, skrót dnia, cisza, radio, TV, szum, lampka, znajdź telefon",
+        "🎛️ Pokrętło: przytrzymaj i obróć = światło / grzanie / głośność / TV / rolety (kolor na pierścieniu)",
+        "⏰ Budzik od Ducha: za każdym razem coś innego, „drzemka” / „wyłącz” bez słowa budzenia, potem plan dnia",
+        "🤫 Samo słowo budzenia (np. z TV) = cisza; 3 fałszywe budzenia w godzinę → głośnik sam mniej czuły",
+    ],
     "0.9.4": [
         "📺 Nie reaguje na mowę z telewizora: długi wywód bez polecenia i bez imienia Ducha, gdy gra TV, jest ignorowany",
         "✋ Komendy tylko dla Ducha (bez AI): „dziękuję”, „wystarczy”, „koniec rozmowy”, „idź spać”, „Duchu, stop” – samo „stop” i „pauza” dalej dla TV",

@@ -205,14 +205,22 @@ _KLUCZ_TURY = "domownik_glos_tura"
 _PYT = "domownik_glos_pytanie"
 
 
-def przy_rozmowie(hass, osoba_z_konta: str | None) -> dict:
+def obcy(prof: dict, wek: list[float]) -> bool:
+    """Głos daleki od wszystkich znanych osób (≥5 próbek) – np. lektor w TV. Bez znanych osób: False."""
+    znani = [v for k, v in prof.items() if not k.startswith("?") and v.get("n", 0) >= _MIN_PROBEK]
+    if not znani:
+        return False
+    return min(_odl(wek, v["sr"], _rozrzut(v)) for v in znani) > 3.0
+
+
+def przy_rozmowie(hass, osoba_z_konta: str | None, tv_gra: bool = False) -> dict:
     """Uczy się sam i mówi, kto to po głosie.
 
     Zwraca {"kto": imię|None, "dziecko": bool, "zapytaj": bool}. Konto w telefonie
     tylko przyspiesza naukę; bez niego (Nabu, tablet, cudzy telefon) Duch grupuje
     nieznane głosy i raz pyta „z kim gadam?”, a imię zapamiętuje.
     """
-    out = {"kto": None, "dziecko": False, "zapytaj": False}
+    out = {"kto": None, "dziecko": False, "zapytaj": False, "obcy": False}
     wek = ostatni(hass)
     if not wek:
         return out
@@ -229,11 +237,15 @@ def przy_rozmowie(hass, osoba_z_konta: str | None) -> dict:
         out["kto"] = zgad[0]
         if zgad[1] >= 0.7:
             ucz(prof, zgad[0], wek)
+    elif tv_gra:
+        # przy grającym TV nie zakładamy nowych głosów (lektor, aktorzy) i nie pytamy „kto to?”
+        out["obcy"] = obcy(prof, wek)
     else:
         g = _klaster(prof, wek)
         ucz(prof, g, wek)
         tura["grupa"] = g
-        if prof[g]["n"] >= 3 and not prof[g].get("pytano"):
+        # nowy głos: pytamy od razu za pierwszym razem (Dariusz 23.12), potem już nie
+        if not prof[g].get("pytano"):
             out["zapytaj"] = True
     hass.data[_KLUCZ_TURY] = tura
     return out
