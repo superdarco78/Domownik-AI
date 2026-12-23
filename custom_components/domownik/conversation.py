@@ -7,6 +7,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 import random
 import difflib
 import logging
+import dataclasses
 import re
 import time
 from typing import Literal
@@ -44,6 +45,7 @@ async def async_setup_entry(
 
 
 _IMIE_SAMO = re.compile(r"^(?:no\s+|to\s+)?(?:ja,?\s+|tu\s+|jestem\s+)?(?P<n>[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]{3,15})(?:\s+tu|\s+jestem|\s+z tej strony)?[.!]?$", re.I)
+_KONIEC = re.compile(r"\b(dzi[eę]k\w*|to wszystko|koniec|wystarczy|dobranoc|na razie|nic wi[eę]cej|dobra,? dzi|spadaj|cicho)\b", re.I)
 _POPRAWKA = re.compile(r"\bnie (?:t[aąeęo]|ten|tę|tamt\w*|tu|tutaj|tam)\b|\bpomyli\w*|\bnie o (?:to|tę|ten|tą)\b|\bźle\b|\bnie ta lamp\w*", re.I)
 _LOGGER = logging.getLogger(__name__)
 
@@ -421,7 +423,28 @@ class DomownikAgent(conversation.ConversationEntity):
         if result.response.response_type == intent.IntentResponseType.ERROR or mowa == _ERR:
             droga = "blad"
         self._zapisz_w_dzienniku(user_input, droga, mowa, t0)
-        return result
+        return self._ciagla_rozmowa(user_input, result, mowa)
+
+    def _ciagla_rozmowa(self, user_input, result, mowa: str):
+        """Głośnik (Nabu): po odpowiedzi słucha dalej, bez ponownego „Okej Duchu”.
+
+        Koniec, gdy domownik się żegna („dzięki”, „to wszystko”), po kilku turach bez pytań albo
+        gdy nic nie powie (głośnik sam przestaje słuchać po ciszy). Telefon bez zmian.
+        """
+        try:
+            if not user_input.satellite_id or not mowa or not self._engine.options.get("rozmowa_ciagla", True):
+                return result
+            klucz = f"{DOMAIN}_ciagla_{user_input.satellite_id}"
+            if _KONIEC.search(user_input.text or ""):
+                self.hass.data.pop(klucz, None)
+                return dataclasses.replace(result, continue_conversation=False)
+            n, kiedy = self.hass.data.get(klucz, (0, 0.0))
+            n = n + 1 if time.monotonic() - kiedy < 90 else 1
+            self.hass.data[klucz] = (n, time.monotonic())
+            dalej = result.continue_conversation or mowa.rstrip().endswith("?") or n <= 4
+            return dataclasses.replace(result, continue_conversation=dalej)
+        except Exception:  # noqa: BLE001
+            return result
 
     def _zapisz_w_dzienniku(self, user_input, droga: str, mowa: str, t0: float) -> None:
         czas_s = round(time.monotonic() - t0, 2)

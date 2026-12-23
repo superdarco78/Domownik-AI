@@ -96,6 +96,7 @@
         "title": "🌍 Conversation and internet",
         "data": {
           "luzna_rozmowa": "Small talk about anything",
+          "rozmowa_ciagla": "Continuous conversation on speakers",
           "internet": "Fresh facts from the internet",
           "proactive": "Speaks up on its own"
         }
