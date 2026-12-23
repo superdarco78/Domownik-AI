@@ -132,16 +132,58 @@ def _rozrzut(p: dict) -> list[float]:
 
 
 def kto(prof: dict, wek: list[float]) -> tuple[str, float] | None:
-    """(osoba, pewność 0–1) gdy ≥2 osoby mają po ≥5 próbek, inaczej None."""
-    gotowe = {k: v for k, v in prof.items() if v.get("n", 0) >= _MIN_PROBEK}
-    if len(gotowe) < 2:
+    """(osoba, pewność 0–1) wśród znanych osób z ≥5 próbkami, inaczej None."""
+    gotowe = {k: v for k, v in prof.items() if not k.startswith("?") and v.get("n", 0) >= _MIN_PROBEK}
+    if not gotowe:
         return None
     wyn = sorted((_odl(wek, p["sr"], _rozrzut(p)), o) for o, p in gotowe.items())
-    (d1, o1), (d2, _) = wyn[0], wyn[1]
+    d1, o1 = wyn[0]
     if d1 > 2.5:
         return None
+    if len(wyn) == 1:
+        return (o1, 0.5) if d1 < 1.2 else None
+    d2 = wyn[1][0]
     pewnosc = max(0.0, min(1.0, (d2 - d1) / max(d2, 1e-6) * 2))
     return (o1, pewnosc) if pewnosc >= 0.4 else None
+
+
+def _klaster(prof: dict, wek: list[float]) -> str:
+    """Nieznany głos → najbliższa grupa „?n” albo nowa (najwyżej 6 grup)."""
+    grupy = [(k, v) for k, v in prof.items() if k.startswith("?")]
+    best = None
+    for k, v in grupy:
+        d = _odl(wek, v["sr"], _rozrzut(v) if v["n"] >= 3 else [1.0] * len(wek))
+        if d < 1.6 and (best is None or d < best[0]):
+            best = (d, k)
+    if best:
+        return best[1]
+    if len(grupy) >= 6:
+        del prof[min(grupy, key=lambda kv: kv[1].get("n", 0))[0]]
+    i = 1
+    while f"?{i}" in prof:
+        i += 1
+    return f"?{i}"
+
+
+def nazwij(hass, imie: str) -> bool:
+    """Ostatni nieznany głos dostaje imię (np. po „Kuba” w odpowiedzi na „z kim gadam?”)."""
+    t = hass.data.get(_KLUCZ_TURY) or {}
+    g = hass.data.pop(_PYT, None)
+    g = g[1] if g and time.monotonic() - g[0] < 300 else t.get("grupa")
+    prof = _profile(hass)
+    if not g or g not in prof:
+        if t.get("wek"):
+            ucz(prof, imie, t["wek"])
+            return True
+        return False
+    grupa = prof.pop(g)
+    cel = prof.get(imie)
+    if not cel or cel.get("n", 0) < grupa.get("n", 0):
+        prof[imie] = grupa
+    else:
+        ucz(prof, imie, grupa["sr"])
+    hass.data[_KLUCZ_TURY] = None
+    return True
 
 
 def pasuje(prof: dict, osoba: str, wek: list[float]) -> bool:
@@ -159,18 +201,61 @@ def dziecko(wek: list[float]) -> bool:
     return bool(t) and math.exp(t) >= 250
 
 
-def przy_rozmowie(hass, osoba_z_konta: str | None) -> tuple[str | None, bool]:
-    """Uczy się z konta i zwraca (kto po głosie, czy dziecko) dla bieżącej wypowiedzi."""
+_KLUCZ_TURY = "domownik_glos_tura"
+_PYT = "domownik_glos_pytanie"
+
+
+def przy_rozmowie(hass, osoba_z_konta: str | None) -> dict:
+    """Uczy się sam i mówi, kto to po głosie.
+
+    Zwraca {"kto": imię|None, "dziecko": bool, "zapytaj": bool}. Konto w telefonie
+    tylko przyspiesza naukę; bez niego (Nabu, tablet, cudzy telefon) Duch grupuje
+    nieznane głosy i raz pyta „z kim gadam?”, a imię zapamiętuje.
+    """
+    out = {"kto": None, "dziecko": False, "zapytaj": False}
     wek = ostatni(hass)
     if not wek:
-        return None, False
-    hass.data[_KLUCZ] = None  # jedna próbka = jedna wypowiedź
+        return out
+    hass.data[_KLUCZ] = None
     prof = _profile(hass)
+    out["dziecko"] = dziecko(wek)
     zgad = kto(prof, wek)
-    if osoba_z_konta:
-        if pasuje(prof, osoba_z_konta, wek):
-            ucz(prof, osoba_z_konta, wek)
+    tura = {"wek": wek, "grupa": None}
+    if osoba_z_konta and pasuje(prof, osoba_z_konta, wek):
+        ucz(prof, osoba_z_konta, wek)
         if zgad and zgad[0] != osoba_z_konta and zgad[1] >= 0.6:
-            return zgad[0], dziecko(wek)
-        return None, dziecko(wek)
-    return (zgad[0] if zgad else None), dziecko(wek)
+            out["kto"] = zgad[0]
+    elif zgad:
+        out["kto"] = zgad[0]
+        if zgad[1] >= 0.7:
+            ucz(prof, zgad[0], wek)
+    else:
+        g = _klaster(prof, wek)
+        ucz(prof, g, wek)
+        tura["grupa"] = g
+        if prof[g]["n"] >= 3 and not prof[g].get("pytano"):
+            out["zapytaj"] = True
+    hass.data[_KLUCZ_TURY] = tura
+    return out
+
+
+def oznacz_pytanie(hass) -> None:
+    """Duch właśnie zapytał „z kim gadam?” – czekamy chwilę na imię."""
+    g = (hass.data.get(_KLUCZ_TURY) or {}).get("grupa")
+    prof = _profile(hass)
+    if g and g in prof:
+        prof[g]["pytano"] = True
+        hass.data[_PYT] = (time.monotonic(), g)
+
+
+_NIE_IMIONA = {"tak", "nie", "dobra", "dobrze", "okej", "spoko", "super", "dzięki", "dzieki", "nikt", "ja", "halo",
+               "czekaj", "stop", "wiesz", "jasne", "pewnie", "mhm", "aha", "dobranoc", "cześć", "hej", "siema"}
+
+
+def to_imie(slowo: str) -> bool:
+    return slowo.lower() not in _NIE_IMIONA
+
+
+def czeka_na_imie(hass, sek: float = 150) -> bool:
+    p = hass.data.get(_PYT)
+    return bool(p) and time.monotonic() - p[0] < sek

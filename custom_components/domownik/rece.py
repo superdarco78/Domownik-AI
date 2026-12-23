@@ -634,6 +634,9 @@ def async_register(hass: HomeAssistant) -> None:
     _sluchaj_wlasnych_dzialan(hass)
     rzeczy.async_sluchaj(hass)
     straz.async_start(hass)
+    from . import weryfikacja  # noqa: PLC0415
+
+    weryfikacja.async_start(hass)
     try:
         hass.data[f"{DOMAIN}_rece"] = llm.async_register_api(hass, Rece(hass=hass, id=API_ID, name=API_NAME))
     except Exception:  # noqa: BLE001 – np. już zarejestrowane
@@ -753,6 +756,9 @@ def async_unregister(hass: HomeAssistant) -> None:
     from . import straz  # noqa: PLC0415
 
     straz.async_stop(hass)
+    from . import weryfikacja  # noqa: PLC0415
+
+    weryfikacja.async_stop(hass)
     if unsub := hass.data.pop(f"{DOMAIN}_rzeczy_unsub", None):
         unsub()
     if unreg := hass.data.pop(f"{DOMAIN}_rece", None):

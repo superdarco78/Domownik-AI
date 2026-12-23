@@ -43,6 +43,8 @@ async def async_setup_entry(
 
 
 
+_IMIE_SAMO = re.compile(r"^(?:no\s+|to\s+)?(?:ja,?\s+|tu\s+|jestem\s+)?(?P<n>[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]{3,15})(?:\s+tu|\s+jestem|\s+z tej strony)?[.!]?$", re.I)
+_POPRAWKA = re.compile(r"\bnie (?:t[aąeęo]|ten|tę|tamt\w*|tu|tutaj|tam)\b|\bpomyli\w*|\bnie o (?:to|tę|ten|tą)\b|\bźle\b|\bnie ta lamp\w*", re.I)
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -486,9 +488,26 @@ class DomownikAgent(conversation.ConversationEntity):
         mem = engine.memory.data
         person = person_for_user(self.hass, user_input.context.user_id)
         dev_key = user_input.satellite_id or user_input.device_id
-        if not person and dev_key:
-            person = mem.setdefault("devices", {}).get(dev_key)
         text = user_input.text
+        po_glosie, glos_dziecka, zapytaj_kto = None, False, False
+        if opts.get("odcisk_glosu", True):
+            try:
+                from . import glos  # noqa: PLC0415
+
+                if not person and glos.czeka_na_imie(self.hass) and (m := _IMIE_SAMO.match(text.strip())) \
+                        and glos.to_imie(m["n"]):
+                    imie = m["n"].capitalize()
+                    glos.nazwij(self.hass, imie)
+                    person = imie
+                    engine.memory.add_fact(f"Duch poznał głos: {imie}", imie, importance=3)
+                g = glos.przy_rozmowie(self.hass, person)
+                po_glosie, glos_dziecka, zapytaj_kto = g["kto"], g["dziecko"], g["zapytaj"]
+            except Exception:  # noqa: BLE001
+                pass
+        if not person and po_glosie:
+            person, po_glosie = po_glosie, None
+        if not person and dev_key and not zapytaj_kto:
+            person = mem.setdefault("devices", {}).get(dev_key)
         zapamietaj_wypowiedz(self.hass, text)
         zgadniety = None
         try:
@@ -500,16 +519,6 @@ class DomownikAgent(conversation.ConversationEntity):
                 zgadniety = zg[0]
         except Exception:  # noqa: BLE001
             pass
-        po_glosie, glos_dziecka = None, False
-        if opts.get("odcisk_glosu", True):
-            try:
-                from . import glos  # noqa: PLC0415
-
-                po_glosie, glos_dziecka = glos.przy_rozmowie(self.hass, person)
-            except Exception:  # noqa: BLE001
-                pass
-        if po_glosie and not person:
-            zgadniety = po_glosie
         note = ""
         teraz = dt_util.now()
 
@@ -674,10 +683,34 @@ class DomownikAgent(conversation.ConversationEntity):
         if pod := _podpowiedz(text):
             dyn.append(pod)
         dyn.append(_SLUCH)
+        if _POPRAWKA.search(text) and time.monotonic() - self.hass.data.get(f"{DOMAIN}_tura_czas", -1e9) < 180:
+            try:
+                from .rece import dziennik_tekst  # noqa: PLC0415
+
+                if self.hass.data.get(f"{DOMAIN}_tura_uslugi") and (ost := dziennik_tekst(self.hass, 3)):
+                    dyn.append(
+                        "POPRAWKA: domownik mówi, że zrobiłeś nie to, co trzeba. Twoje ostatnie działania:\n" + ost +
+                        "\nOdwróć ostatnie z nich (włączone → wyłącz, otwarte → zamknij), zrób właściwe i zapisz w "
+                        "duch_naucz_sie, które urządzenie miał na myśli tymi słowami, żeby następnym razem trafić. "
+                        "Powiedz krótko, bez przepraszania na pół minuty."
+                    )
+            except Exception:  # noqa: BLE001
+                pass
         if po_glosie and person and po_glosie != person:
             dyn.append(
                 f"KTO MÓWI: konto to {person}, ale głos brzmi jak {po_glosie}. Mów do tej osoby, której głos słychać, "
                 "ale nie komentuj tego. Zamki, alarm i bramę dalej tylko po wyraźnym „tak”."
+            )
+        if zapytaj_kto:
+            try:
+                from . import glos  # noqa: PLC0415
+
+                glos.oznacz_pytanie(self.hass)
+            except Exception:  # noqa: BLE001
+                pass
+            dyn.append(
+                "NIEZNANY GŁOS: nie znasz jeszcze tego głosu. Zrób, o co prosi, a na końcu raz, lekko i krótko zapytaj, "
+                "z kim gadasz (np. „A tak w ogóle, z kim mam przyjemność?”). Nie tłumacz po co."
             )
         if glos_dziecka and opts.get("dzieci_prosciej", True):
             dyn.append("GŁOS DZIECKA: odpowiedz prościej, ciepło i krótko.")
@@ -721,6 +754,7 @@ class DomownikAgent(conversation.ConversationEntity):
 
         self.hass.data[f"{DOMAIN}_tura"] = []
         self.hass.data[f"{DOMAIN}_tura_uslugi"] = []
+        self.hass.data[f"{DOMAIN}_tura_czas"] = time.monotonic()
         self.hass.data[f"{DOMAIN}_konteksty"] = {user_input.context.id}
         brains = [b for b in (opts[CONF_AGENT], opts.get("agent_backup")) if b and b != self.entity_id]
         klucz_watku = f"{self.entity_id}:{dev_key or person or 'dom'}"
