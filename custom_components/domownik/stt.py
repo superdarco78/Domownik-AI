@@ -178,8 +178,13 @@ class UchoDucha(stt.SpeechToTextEntity):
 
         try:
             czekam = {t_dokladne, t_szybkie}
+            dokladne_puste = False
             while czekam:
                 gotowe, czekam = await asyncio.wait(czekam, return_when=asyncio.FIRST_COMPLETED)
+                if t_szybkie in gotowe and dokladne_puste and not t_szybkie.exception() and t_szybkie.result().text:
+                    # dokładne ucho nic nie usłyszało (np. Gemini zwróciło pusto) – bierzemy chmurę Nabu Casa
+                    _LOGGER.debug("Ucho Ducha: zapas z chmury: %s", t_szybkie.result().text)
+                    return t_szybkie.result()
                 if t_dokladne in gotowe:
                     w = t_dokladne.result() if not t_dokladne.exception() else None
                     if w is not None and w.text:
@@ -188,6 +193,7 @@ class UchoDucha(stt.SpeechToTextEntity):
                         return t_szybkie.result()
                     if not czekam:
                         return w or stt.SpeechResult(None, stt.SpeechResultState.ERROR)
+                    dokladne_puste = True
                     continue
                 if t_szybkie in gotowe and not t_szybkie.exception() and polecenie(t_szybkie.result()):
                     _LOGGER.debug("Ucho Ducha: szybkie ucho wygrało: %s", t_szybkie.result().text)
