@@ -48,7 +48,7 @@ ZGODA = re.compile(
     r"pewnie|leci|go)\b",
     re.I,
 )
-WRAZLIWE = ("lock.", "alarm_control_panel.", "cover.brama", "cover.garaz", "cover.gate", "cover.garage")
+WRAZLIWE = ("lock.", "alarm_control_panel.", "cover.brama", "cover.garaz", "cover.gate", "cover.garage", "domofon", "furtk")
 RODZAJE = ("automatyzacja", "skrypt", "scena")
 
 API_PROMPT = (

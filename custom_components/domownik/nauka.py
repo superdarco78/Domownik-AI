@@ -58,7 +58,7 @@ _ZAWSZE_PYTAJ_DOMENY = {
     "automation", "script", "scene", "input_text", "zone", "person", "config", "frontend",
 }
 _ZAWSZE_PYTAJ_USLUGI = {"cover.open_cover", "cover.toggle", "valve.open_valve"}
-_SLOWA_WRAZLIWE = ("brama", "gate", "furtk", "zamek", "lock", "alarm", "garaz", "garage")
+_SLOWA_WRAZLIWE = ("brama", "gate", "furtk", "zamek", "lock", "alarm", "garaz", "garage", "domofon")
 # Zwykłe, odwracalne sterowanie – człowiek wydał polecenie, więc robi od razu.
 _ODWRACALNE = {
     "light", "switch", "fan", "media_player", "remote", "androidtv", "input_boolean", "input_number",
