@@ -358,9 +358,12 @@ sensor:
     accuracy_decimals: 0
     update_interval: 1s
     lambda: |-
-      static float ost = 0;
-      if (id(stoper_dziala)) ost = (millis() - id(stoper_start)) / 1000.0f;
+      // wysyła tylko przy zmianie (stoja = cisza w logach i w bazie HA)
+      static float ost = 0, wyslane = -1;
+      if (id(stoper_dziala)) ost = (int) ((millis() - id(stoper_start)) / 1000);
       else if (id(stoper_start) == 0) ost = 0;
+      if (ost == wyslane) return {};
+      wyslane = ost;
       return ost;
   - platform: uptime
     name: "⏳ Czas pracy od włączenia"
@@ -693,25 +696,41 @@ text_sensor:
     icon: mdi:timer-cog
     update_interval: 5s
     lambda: |-
-      if (id(pomodoro_faza) == 0) return {"wyłączone"};
-      int zost = (int) (((int32_t) (id(pomodoro_koniec) - millis())) / 60000) + 1;
-      if (zost < 0) zost = 0;
-      std::string f = id(pomodoro_faza) % 2 == 1 ? "praca" : "przerwa";
-      return {f + " " + std::to_string((id(pomodoro_faza) + 1) / 2) + "/4, zostało " + std::to_string(zost) + " min"};
+      static std::string wyslane;
+      std::string t = "wyłączone";
+      if (id(pomodoro_faza) != 0) {
+        int zost = (int) (((int32_t) (id(pomodoro_koniec) - millis())) / 60000) + 1;
+        if (zost < 0) zost = 0;
+        std::string f = id(pomodoro_faza) % 2 == 1 ? "praca" : "przerwa";
+        t = f + " " + std::to_string((id(pomodoro_faza) + 1) / 2) + "/4, zostało " + std::to_string(zost) + " min";
+      }
+      if (t == wyslane) return {};
+      wyslane = t;
+      return t;
   - platform: template
     name: "🎲 Wynik zabawy"
     icon: mdi:dice-5
     update_interval: 2s
-    lambda: return {id(wynik_zabawy)};
+    lambda: |-
+      static std::string wyslane = "\x01";
+      if (id(wynik_zabawy) == wyslane) return {};
+      wyslane = id(wynik_zabawy);
+      return wyslane;
   - platform: template
     id: budzik_nastepny
     name: "⏰ Następny budzik"
     icon: mdi:alarm-check
     update_interval: 60s
     lambda: |-
-      if (!id(budzik_wlaczony).state) return {"wyłączony"};
-      char b[16]; snprintf(b, sizeof(b), "%02d:%02d", id(budzik_godzina).hour, id(budzik_godzina).minute);
-      return {std::string(b) + " (" + id(budzik_dni).current_option() + ")"};
+      static std::string wyslane;
+      std::string t = "wyłączony";
+      if (id(budzik_wlaczony).state) {
+        char b[16]; snprintf(b, sizeof(b), "%02d:%02d", id(budzik_godzina).hour, id(budzik_godzina).minute);
+        t = std::string(b) + " (" + id(budzik_dni).current_option() + ")";
+      }
+      if (t == wyslane) return {};
+      wyslane = t;
+      return t;
 
 time:
   - platform: sntp
