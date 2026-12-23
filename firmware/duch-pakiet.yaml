@@ -294,6 +294,48 @@ switch:
           id: external_media_player
           announcement: true
   - platform: template
+    id: tryb_swiatlo
+    name: "🎛️ Tryb w kółku: Światło"
+    icon: mdi:knob
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: template
+    id: tryb_grzanie
+    name: "🎛️ Tryb w kółku: Ogrzewanie"
+    icon: mdi:knob
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: template
+    id: tryb_glosnosc
+    name: "🎛️ Tryb w kółku: Głośność głośnika"
+    icon: mdi:knob
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: template
+    id: tryb_tv
+    name: "🎛️ Tryb w kółku: Głośność TV"
+    icon: mdi:knob
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: template
+    id: tryb_rolety
+    name: "🎛️ Tryb w kółku: Rolety"
+    icon: mdi:knob
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: template
+    id: tryb_sceny
+    name: "🎛️ Tryb w kółku: Sceny"
+    icon: mdi:knob
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: template
     id: klik_tryb
     name: "👆 Klik pokrętła zmienia tryb (rozmowa tylko głosem)"
     icon: mdi:gesture-tap
@@ -317,6 +359,7 @@ switch:
   - platform: template
     id: duch_pokretlo
     name: Pokrętło dla Ducha
+    internal: true
     icon: mdi:knob
     entity_category: config
     optimistic: true
@@ -404,8 +447,7 @@ sensor:
                         - lambda: |-
                             if (millis() - id(bank_ms) < 700) return;
                             id(bank_ms) = millis();
-                            id(bank_pokretla).make_call().select_next(true).perform();
-                            id(bank_pokaz).execute();
+                            id(bank_dalej).execute(1);
                       else:
                         - if:
                             condition:
@@ -555,6 +597,7 @@ select:
   - platform: template
     id: gest_2x
     name: "👆 Przycisk 2× robi"
+    internal: true
     icon: mdi:gesture-double-tap
     entity_category: config
     optimistic: true
@@ -573,6 +616,7 @@ select:
   - platform: template
     id: gest_dlugo
     name: "👆 Przycisk przytrzymany robi"
+    internal: true
     icon: mdi:gesture-tap-hold
     entity_category: config
     optimistic: true
@@ -586,7 +630,7 @@ select:
     icon: mdi:knob
     optimistic: true
     restore_value: true
-    options: ["Światło", "Grzanie", "Głośność Nabu", "Głośność TV", "Rolety"]
+    options: ["Światło", "Grzanie", "Głośność Nabu", "Głośność TV", "Rolety", "Sceny"]
     initial_option: "Światło"
   - platform: template
     id: budzik_czym
@@ -918,7 +962,31 @@ script:
             - lambda: id(budzik_przez_ducha) = false;
             - switch.turn_off: duch_budzi
             - event.trigger: {id: budzik_event, event_type: wylacz}
-  # Pierścień na 1,5 s pokazuje kolor tego, czym steruje pokrętło.
+  # Następny tryb pokrętła (pomija tryby wyłączone przełącznikami „Tryb w kółku”).
+  - id: bank_dalej
+    parameters:
+      ile: int
+    then:
+      - switch.turn_on: duch_pokretlo
+      - lambda: |-
+          auto wl = [](const std::string &b) -> bool {
+            if (b == "Światło") return id(tryb_swiatlo).state;
+            if (b == "Grzanie") return id(tryb_grzanie).state;
+            if (b == "Głośność Nabu") return id(tryb_glosnosc).state;
+            if (b == "Głośność TV") return id(tryb_tv).state;
+            if (b == "Rolety") return id(tryb_rolety).state;
+            if (b == "Sceny") return id(tryb_sceny).state;
+            return true;
+          };
+          for (int k = 0; k < ile; k++) {
+            for (int j = 0; j < 6; j++) {
+              id(bank_pokretla).make_call().select_next(true).perform();
+              std::string b = id(bank_pokretla).current_option();
+              if (wl(b)) break;
+            }
+          }
+      - script.execute: bank_pokaz
+  # Pierścień na 3 s pokazuje kolor tego, czym steruje pokrętło.
   - id: bank_pokaz
     mode: restart
     then:
@@ -933,6 +1001,7 @@ script:
           else if (b == "Grzanie") { r = 1.0f; g = 0.27f; n = 0.16f; }
           else if (b == "Głośność TV") { r = 0.6f; g = 0.3f; n = 1.0f; }
           else if (b == "Rolety") { r = 0.2f; g = 0.85f; n = 0.4f; }
+          else if (b == "Sceny") { r = 1.0f; g = 1.0f; n = 1.0f; }
           id(voice_assistant_leds).make_call().set_rgb(r, g, n).perform();
       - script.execute: control_leds_center_button_touched
       - delay: 3s
@@ -1067,11 +1136,7 @@ binary_sensor:
                                               switch.is_on: klik_tryb
                                             then:
                                               # 👻 Duch: klik = następny tryb pokrętła (kolor na pierścieniu); rozmowa głosem
-                                              - switch.turn_on: duch_pokretlo
-                                              - select.next:
-                                                  id: bank_pokretla
-                                                  cycle: true
-                                              - script.execute: bank_pokaz
+                                              - script.execute: {id: bank_dalej, ile: 1}
                                             else:
                                               - if:
                                                   condition:
@@ -1101,11 +1166,10 @@ binary_sensor:
                     condition:
                       switch.is_on: klik_tryb
                     then:
-                      # 👻 Duch: szybkie klikanie = kilka trybów dalej (każdy klik to jeden krok)
-                      - switch.turn_on: duch_pokretlo
-                      - lambda: |-
-                          for (int i = 0; i < 2; i++) id(bank_pokretla).make_call().select_next(true).perform();
-                          id(bank_pokaz).execute();
+                      # 👻 Duch: w trybach 2× idzie do Ducha (następny pokój), bez dźwięku
+                      - event.trigger:
+                          id: button_press_event
+                          event_type: "double_press"
                     else:
                       - script.execute:
                           id: play_sound
@@ -1132,11 +1196,10 @@ binary_sensor:
                     condition:
                       switch.is_on: klik_tryb
                     then:
-                      # 👻 Duch: szybkie klikanie = kilka trybów dalej (każdy klik to jeden krok)
-                      - switch.turn_on: duch_pokretlo
-                      - lambda: |-
-                          for (int i = 0; i < 3; i++) id(bank_pokretla).make_call().select_next(true).perform();
-                          id(bank_pokaz).execute();
+                      # 👻 Duch: w trybach 3× idzie do Ducha (Twoja akcja z blueprintu), bez dźwięku
+                      - event.trigger:
+                          id: button_press_event
+                          event_type: "triple_press"
                     else:
                       - script.execute:
                           id: play_sound

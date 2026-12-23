@@ -107,7 +107,12 @@
           "nabu_pierscien": "Pierścień Nabu pokazuje kolor i poziom każdej zmiany (światło żółty, grzanie czerwony, głośność niebieski, rolety zielony)",
           "nabu_alarm": "Czerwony pierścień i dzwonek Nabu przy dymie, zalaniu, gazie, alarmie",
           "nabu_pytania": "Duch pyta „tak/nie” na Nabu (propozycje; nigdy zamki, brama, alarm)",
-          "nabu_pogoda": "Ostrzeżenia pogodowe na pierścieniu Nabu (burza, wichura, gołoledź) + wpis w panelu"
+          "nabu_pogoda": "Ostrzeżenia pogodowe na pierścieniu Nabu (burza, wichura, gołoledź) + wpis w panelu",
+          "pokretlo_swiatlo": "Pokrętło Nabu – tryb Światło steruje (puste = lampy z pokoju)",
+          "pokretlo_grzanie": "Pokrętło Nabu – tryb Ogrzewanie steruje (puste = grzejniki z pokoju)",
+          "pokretlo_tv": "Pokrętło Nabu – tryb Głośność TV steruje (puste = TV i soundbar z pokoju)",
+          "pokretlo_rolety": "Pokrętło Nabu – tryb Rolety steruje (puste = rolety z pokoju)",
+          "pokretlo_sceny": "Pokrętło Nabu – tryb Sceny: lista scen i skryptów (puste = wszystkie)"
         }
       },
       "bezpieczenstwo": {

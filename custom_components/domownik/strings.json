@@ -107,7 +107,12 @@
           "nabu_pierscien": "Voice PE ring shows colour and level of every change (light yellow, heating red, volume blue, blinds green)",
           "nabu_alarm": "Voice PE red ring and bell on smoke, flood, gas, alarm",
           "nabu_pytania": "Duch asks yes/no questions on Voice PE (proposals; never locks, gate, alarm)",
-          "nabu_pogoda": "Weather warnings on Voice PE ring (storm, gale, black ice) + note in panel"
+          "nabu_pogoda": "Weather warnings on Voice PE ring (storm, gale, black ice) + note in panel",
+          "pokretlo_swiatlo": "Voice PE dial – Light mode controls (empty = room lights)",
+          "pokretlo_grzanie": "Voice PE dial – Heating mode controls (empty = room thermostats)",
+          "pokretlo_tv": "Voice PE dial – TV volume mode controls (empty = room TV/soundbar)",
+          "pokretlo_rolety": "Voice PE dial – Blinds mode controls (empty = room covers)",
+          "pokretlo_sceny": "Voice PE dial – Scenes mode list (empty = all scenes and scripts)"
         }
       },
       "bezpieczenstwo": {

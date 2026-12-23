@@ -139,6 +139,12 @@ _NOWE = {
     "nabu_alarm": (True, sel.BooleanSelector),
     "nabu_pytania": (True, sel.BooleanSelector),
     "nabu_pogoda": (True, sel.BooleanSelector),
+    # pokrętło Nabu: które urządzenia steruje każdy tryb (puste = wszystkie z pokoju głośnika)
+    "pokretlo_swiatlo": ([], lambda: sel.EntitySelector(sel.EntitySelectorConfig(domain="light", multiple=True))),
+    "pokretlo_grzanie": ([], lambda: sel.EntitySelector(sel.EntitySelectorConfig(domain="climate", multiple=True))),
+    "pokretlo_tv": ([], lambda: sel.EntitySelector(sel.EntitySelectorConfig(domain="media_player", multiple=True))),
+    "pokretlo_rolety": ([], lambda: sel.EntitySelector(sel.EntitySelectorConfig(domain="cover", multiple=True))),
+    "pokretlo_sceny": ([], lambda: sel.EntitySelector(sel.EntitySelectorConfig(domain=["scene", "script"], multiple=True))),
 }
 
 DZIALY = {
@@ -148,7 +154,7 @@ DZIALY = {
              "przyciszanie"],
     "noc": ["noc_tylko_panel", "noc_z_sytuacji", "quiet_start", "quiet_end"],
     "nauka": ["samonaprawa", "pamiec_rzeczy", "odcisk_glosu", "weryfikacja", "dopytywanie", "ai_task_entity"],
-    "internet": ["luzna_rozmowa", "rozmowa_ciagla", "najpierw_mowa", "szybkie_ucho", "filtr_telewizora", "filtr_glosu_tv", "nabu_gesty", "nabu_pierscien", "nabu_alarm", "nabu_pytania", "nabu_pogoda", "internet", "proactive"],
+    "internet": ["luzna_rozmowa", "rozmowa_ciagla", "najpierw_mowa", "szybkie_ucho", "filtr_telewizora", "filtr_glosu_tv", "nabu_gesty", "nabu_pierscien", "nabu_alarm", "nabu_pytania", "nabu_pogoda", "pokretlo_swiatlo", "pokretlo_grzanie", "pokretlo_tv", "pokretlo_rolety", "pokretlo_sceny", "internet", "proactive"],
     "bezpieczenstwo": ["autonomy", "straznik", "goscie_prywatnosc"],
     "okazje": ["okazje", "powitanie_rano", "przypomnienia_zdarzen"],
     "mozgi": [CONF_AGENT, "agent_backup"],

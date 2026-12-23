@@ -100,7 +100,7 @@ OPCJE = (
     ("filtr_glosu_tv", "🗣️ Przy włączonym TV słucha tylko znanych głosów", "mdi:account-voice-off"),
     ("szybkie_ucho", "👂 Szybki słuch prostych poleceń", "mdi:ear-hearing"),
     ("najpierw_mowa", "⚡ Mówi i robi naraz (proste polecenia)", "mdi:lightning-bolt"),
-    ("przyciszanie", "🔉 Ściszaj muzykę, gdy mówię", "mdi:volume-low"),
+    ("przyciszanie", "🔉 Ściszaj TV i muzykę, gdy Nabu słucha lub mówi", "mdi:volume-low"),
     ("odcisk_glosu", "🧑 Poznaje głosy domowników", "mdi:account-music"),
     ("weryfikacja", "✔️ Sprawdza, czy polecenie zadziałało", "mdi:check-decagram"),
 )

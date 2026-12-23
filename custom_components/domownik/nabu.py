@@ -29,11 +29,11 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 _KLUCZ = f"{DOMAIN}_nabu"
-TRYBY = ("głośność", "światło", "grzanie", "tv", "rolety")
+TRYBY = ("głośność", "światło", "grzanie", "tv", "rolety", "sceny")
 KOLOR_TRYBU = {"światło": (255, 190, 70), "grzanie": (255, 70, 40), "głośność": (60, 140, 255),
-               "tv": (150, 80, 255), "rolety": (50, 215, 100)}
+               "tv": (150, 80, 255), "rolety": (50, 215, 100), "sceny": (255, 255, 255)}
 # opcja selecta „🎛️ Pokrętło steruje teraz” (firmware 3.3) ↔ tryb Ducha
-BANK = {"Głośność Nabu": "głośność", "Światło": "światło", "Grzanie": "grzanie", "Głośność TV": "tv", "Rolety": "rolety"}
+BANK = {"Głośność Nabu": "głośność", "Światło": "światło", "Grzanie": "grzanie", "Głośność TV": "tv", "Rolety": "rolety", "Sceny": "sceny"}
 ALARMOWE_KLASY = {"smoke", "gas", "carbon_monoxide", "moisture"}
 SCISZ_DO = 0.3
 
@@ -48,11 +48,13 @@ ROLE = {
     "👆 przycisk 2× robi": "gest_2x", "👆 przycisk 3× robi": "gest_3x", "👆 przycisk przytrzymany robi": "gest_dlugo",
     "🎛️ pokrętło steruje teraz": "bank", "⏰ budzik – zdarzenie": "budzik_ev", "⏰ budzik – czym budzi": "budzik_czym",
     "⏰ budzik – duch właśnie budzi": "duch_budzi", "⏰ drzemka teraz": "drzemka_btn", "⏰ wyłącz budzik teraz": "wylacz_btn",
+    "👆 klik pokrętła zmienia tryb (rozmowa tylko głosem)": "klik_tryb",
+    "🌙 głośność w nocy": "glos_noc",
     "🌫️ szum do spania": "szum_sw", "🕯️ lampka nocna (pierścień, ciepłe światło)": "lampka_sw", "⏰ budzik włączony": "budzik_sw",
 }
 _DOMENA_ROLI = {"przycisk": "event", "pokretlo": "event", "budzik_ev": "event", "pierscien": "light", "czulosc": "select",
                 "gest_2x": "select", "gest_3x": "select", "gest_dlugo": "select", "bank": "select", "budzik_czym": "select",
-                "poziom": "number", "dzwon_btn": "button", "drzemka_btn": "button", "wylacz_btn": "button"}
+                "poziom": "number", "glos_noc": "number", "dzwon_btn": "button", "drzemka_btn": "button", "wylacz_btn": "button"}
 
 
 def _st(hass) -> dict:
@@ -214,6 +216,10 @@ async def gest(hass: HomeAssistant, g: dict, rodzaj: str) -> str | None:
         return "alarm wyciszony"
     if g.get("duch_budzi") and (s := hass.states.get(g["duch_budzi"])) and s.state == "on":
         return None  # budzik od Ducha: klik/przytrzymanie obsługuje sam głośnik
+    if (tk := _tryb_klikowy(hass, g)) and rodzaj in ("double_press", "long_press"):
+        if rodzaj == "double_press":
+            return await nastepny_pokoj(hass, g, tk)
+        return await przytrzymaj_w_trybie(hass, g, tk)
     rola = {"double_press": "gest_2x", "triple_press": "gest_3x", "long_press": "gest_dlugo"}.get(rodzaj)
     wybor = (hass.states.get(g[rola]).state if rola and g.get(rola) and hass.states.get(g[rola]) else "Duch (wg sytuacji)")
     if wybor != "Duch (wg sytuacji)":
@@ -240,6 +246,134 @@ async def gest(hass: HomeAssistant, g: dict, rodzaj: str) -> str | None:
     if rodzaj == "long_press":
         n = await _cisza_w_domu(hass, g)
         return f"cisza w domu ({n})" if n else None
+    return None
+
+
+_DOM_TRYBU = {"światło": ("pokretlo_swiatlo", "light"), "grzanie": ("pokretlo_grzanie", "climate"),
+              "tv": ("pokretlo_tv", "media_player"), "rolety": ("pokretlo_rolety", "cover")}
+
+
+def _tryb_klikowy(hass, g: dict) -> str | None:
+    """Tryb pokrętła, gdy włączone „Klik pokrętła zmienia tryb” (wtedy 2× = pokój, przytrzymanie = wł./wył.)."""
+    if g.get("klik_tryb") and (k := hass.states.get(g["klik_tryb"])) and k.state == "on" \
+            and g.get("bank") and (b := hass.states.get(g["bank"])) and b.state in BANK:
+        return BANK[b.state]
+    return None
+
+
+def _nazwa_pokoju(hass, area_id: str | None) -> str:
+    from homeassistant.helpers import area_registry as ar  # noqa: PLC0415
+
+    a = ar.async_get(hass).async_get_area(area_id) if area_id else None
+    return a.name if a else "Cały dom"
+
+
+def _pokoje_trybu(hass, g: dict, tryb: str) -> list[str | None]:
+    """Pokoje do wyboru 2× w danym trybie: z urządzeń wybranych w Duchu albo wszystkie pokoje z takimi urządzeniami.
+    Pokój Nabu zawsze pierwszy."""
+    from .rece import _engine  # noqa: PLC0415
+
+    klucz, domena = _DOM_TRYBU[tryb]
+    o = (_engine(hass).options if _engine(hass) else {}) or {}
+    w = o.get(klucz) or []
+    w = [w] if isinstance(w, str) else list(w)
+    bez = {x.get("pierscien") for x in znajdz(hass).values()} | {x.get("media") for x in znajdz(hass).values()}
+    ency = w or [s.entity_id for s in hass.states.async_all(domena)
+                 if s.entity_id not in bez and s.state not in ("unavailable", "unknown")]
+    pokoje: list[str | None] = []
+    for e in ency:
+        p = _pokoj(hass, e)
+        if p and p not in pokoje:
+            pokoje.append(p)
+    pokoje.sort(key=lambda p: _nazwa_pokoju(hass, p))
+    if g.get("pokoj") in pokoje:
+        pokoje.remove(g["pokoj"])
+        pokoje.insert(0, g["pokoj"])
+    return pokoje
+
+
+def _pokoj_trybu(hass, g: dict, tryb: str) -> str | None:
+    pokoje = _pokoje_trybu(hass, g, tryb) if tryb in _DOM_TRYBU else []
+    wyb = _st(hass).setdefault("pokoj_trybu", {}).get((g["satelita"], tryb))
+    return wyb if wyb in pokoje else (pokoje[0] if pokoje else g.get("pokoj"))
+
+
+async def _mow_krotko(hass, g: dict, tekst: str, klucz: str = "mowa_krotka", czekaj: float = 0.8) -> None:
+    """Krótki komunikat na Nabu (bez dzwonka), tylko ostatni z szybkiej serii (obrót, klikanie). Nocą tylko światło."""
+    st = _st(hass)
+    st[klucz] = znak = time.monotonic()
+    await asyncio.sleep(czekaj)
+    if st.get(klucz) != znak or _noc(hass):
+        return
+    try:
+        await hass.services.async_call("assist_satellite", "announce", {
+            "entity_id": g["satelita"], "message": tekst, "preannounce": False}, blocking=False)
+    except Exception:
+        _LOGGER.debug("Komunikat na Nabu nie wyszedł", exc_info=True)
+
+
+def _sceny(hass) -> list[str]:
+    from .rece import _engine  # noqa: PLC0415
+
+    o = (_engine(hass).options if _engine(hass) else {}) or {}
+    w = o.get("pokretlo_sceny") or []
+    w = [w] if isinstance(w, str) else list(w)
+    if not w:
+        w = sorted((s.entity_id for s in hass.states.async_all(("scene", "script")) if s.state != "unavailable"),
+                   key=lambda e: (hass.states.get(e).name or e).lower())
+    return [e for e in w if hass.states.get(e)]
+
+
+def _nazwa(hass, e: str) -> str:
+    s = hass.states.get(e)
+    n = (s.name if s else e) or e
+    return "".join(ch for ch in n if ch.isalnum() or ch in " -–,.").strip() or n
+
+
+async def nastepny_pokoj(hass, g: dict, tryb: str) -> str | None:
+    """2× w trybie: następny pokój (Nabu mówi nazwę, pierścień mignie kolorem trybu)."""
+    if tryb not in _DOM_TRYBU:
+        return None
+    pokoje = _pokoje_trybu(hass, g, tryb)
+    if not pokoje:
+        return None
+    teraz = _pokoj_trybu(hass, g, tryb)
+    nast = pokoje[(pokoje.index(teraz) + 1) % len(pokoje)] if teraz in pokoje else pokoje[0]
+    _st(hass).setdefault("pokoj_trybu", {})[(g["satelita"], tryb)] = nast
+    nazwa = _nazwa_pokoju(hass, nast)
+    hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], 100, 1.0))
+    hass.async_create_task(_mow_krotko(hass, g, nazwa))
+    return nazwa
+
+
+async def przytrzymaj_w_trybie(hass, g: dict, tryb: str) -> str | None:
+    """Przytrzymanie przycisku = włącz/wyłącz to, czym teraz steruje pokrętło (wybrany tryb)."""
+    if tryb == "światło" and (sw := _wybrane(hass, "pokretlo_swiatlo", "light", g, {g.get("pierscien", "")})):
+        wl = any(hass.states.get(e).state == "on" for e in sw)
+        await _usluga(hass, "light", "turn_off" if wl else "turn_on", {"entity_id": sw})
+        return "światło " + ("zgaszone" if wl else "zapalone")
+    if tryb == "grzanie" and (cl := _wybrane(hass, "pokretlo_grzanie", "climate", g)):
+        wl = any(hass.states.get(e).state not in ("off",) for e in cl)
+        await _usluga(hass, "climate", "turn_off" if wl else "turn_on", {"entity_id": cl})
+        return "ogrzewanie " + ("wyłączone" if wl else "włączone")
+    if tryb in ("tv", "głośność"):
+        cele = [g["media"]] if tryb == "głośność" and g.get("media") else [
+            e for e in _wybrane(hass, "pokretlo_tv", "media_player", g, {g.get("media", "")})
+            if (s := hass.states.get(e)) and s.attributes.get("is_volume_muted") is not None]
+        if not cele:
+            return None
+        cicho = not any(hass.states.get(e).attributes.get("is_volume_muted") for e in cele)
+        await _usluga(hass, "media_player", "volume_mute", {"entity_id": cele, "is_volume_muted": cicho})
+        return ("wyciszone" if cicho else "dźwięk wrócił")
+    if tryb == "rolety" and (cv := _wybrane(hass, "pokretlo_rolety", "cover", g)):
+        await _usluga(hass, "cover", "toggle", {"entity_id": cv})
+        return "rolety ruszają"
+    if tryb == "sceny" and (lista := _sceny(hass)):
+        i = _st(hass).setdefault("scena", {}).get(g["satelita"], 0) % len(lista)
+        e = lista[i]
+        await _usluga(hass, e.split(".")[0], "turn_on", {"entity_id": e})
+        hass.async_create_task(_mow_krotko(hass, g, "Włączam " + _nazwa(hass, e)))
+        return "uruchomione: " + _nazwa(hass, e)
     return None
 
 
@@ -464,12 +598,37 @@ async def zadzwon(hass, satelita: str | None = None, budzik: str | None = None, 
 _KROK = {"światło": 6, "grzanie": 0.5}
 
 
+def _wybrane(hass, klucz: str, domena: str, g: dict, bez: set[str] = frozenset()) -> list[str]:
+    """Urządzenia wybrane dla trybu pokrętła w ustawieniach Ducha; puste = wszystkie z pokoju Nabu."""
+    from .rece import _engine
+
+    o = (_engine(hass).options if _engine(hass) else {}) or {}
+    w = o.get(klucz) or []
+    w = [w] if isinstance(w, str) else list(w)
+    w = [e for e in w if e not in bez and (s := hass.states.get(e)) and s.state not in ("unavailable", "unknown")]
+    tryb = next((t for t, (k, _d) in _DOM_TRYBU.items() if k == klucz), None)
+    pokoj = _pokoj_trybu(hass, g, tryb) if tryb else g.get("pokoj")
+    if w:
+        tu = [e for e in w if _pokoj(hass, e) == pokoj]
+        return tu or w
+    return _w_pokoju(hass, domena, pokoj, bez)
+
+
 async def obrot(hass, g: dict, kierunek: int) -> None:
     tryb = _st(hass)["tryb"].get(g["satelita"], "głośność")
     if g.get("bank") and (b := hass.states.get(g["bank"])) and b.state in BANK:
         tryb = BANK[b.state]
+    gdzie = _nazwa_pokoju(hass, _pokoj_trybu(hass, g, tryb)) if tryb in _DOM_TRYBU else ""
+    if tryb == "sceny":
+        if not (lista := _sceny(hass)):
+            return
+        sc = _st(hass).setdefault("scena", {})
+        sc[g["satelita"]] = i = (sc.get(g["satelita"], -1 if kierunek > 0 else 0) + kierunek) % len(lista)
+        hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], round((i + 1) / len(lista) * 100), 1.2))
+        hass.async_create_task(_mow_krotko(hass, g, _nazwa(hass, lista[i]), "mowa_obrot", 0.7))
+        return
     if tryb == "tv":
-        for e in _w_pokoju(hass, "media_player", g.get("pokoj"), {g.get("media", "")}):
+        for e in _wybrane(hass, "pokretlo_tv", "media_player", g, {g.get("media", "")}):
             s = hass.states.get(e)
             if s.state in ("on", "playing", "paused", "idle") and s.attributes.get("volume_level") is not None \
                     and (s.attributes.get("device_class") in ("tv", "speaker") or "tv" in e or "soundbar" in e):
@@ -479,32 +638,36 @@ async def obrot(hass, g: dict, kierunek: int) -> None:
                 return
         return
     if tryb == "rolety":
-        for c in _w_pokoju(hass, "cover", g.get("pokoj")):
+        for c in _wybrane(hass, "pokretlo_rolety", "cover", g):
             p = hass.states.get(c).attributes.get("current_position")
             if p is None:
                 continue
             nowa = max(0, min(100, int(p) + kierunek * 10))
             await _usluga(hass, "cover", "set_cover_position", {"entity_id": c, "position": nowa})
             hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], nowa, 1.2))
+            hass.async_create_task(_mow_krotko(hass, g, f"{gdzie}, rolety {nowa} procent", "mowa_obrot", 1.2))
         return
     if tryb == "światło":
-        if sw := _w_pokoju(hass, "light", g.get("pokoj"), {g.get("pierscien", "")}):
+        if sw := _wybrane(hass, "pokretlo_swiatlo", "light", g, {g.get("pierscien", "")}):
             await _usluga(hass, "light", "turn_on", {"entity_id": sw, "brightness_step_pct": kierunek * _KROK["światło"]})
             jas = max((hass.states.get(e).attributes.get("brightness") or 0) for e in sw) / 255
             hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], round(jas * 100), 1.2))
+            hass.async_create_task(_mow_krotko(hass, g, f"{gdzie}, światło", "mowa_obrot", 1.2))
     elif tryb == "grzanie":
-        for c in _w_pokoju(hass, "climate", g.get("pokoj")):
+        for c in _wybrane(hass, "pokretlo_grzanie", "climate", g):
             t = hass.states.get(c).attributes.get("temperature")
             if t is None:
                 continue
             nowa = round(float(t) + kierunek * _KROK["grzanie"], 1)
             await _usluga(hass, "climate", "set_temperature", {"entity_id": c, "temperature": nowa})
+            hass.async_create_task(_mow_krotko(hass, g, f"{gdzie} {str(nowa).replace('.', ',').removesuffix(',0')} stopnia",
+                                               "mowa_obrot", 1.2))
             hass.async_create_task(_blysk(hass, g, KOLOR_TRYBU[tryb], round(min(1, max(0, (nowa - 15) / 10)) * 100), 1.2))
             break
 
 
 NAZWA_TRYBU = {"Światło": "Światło", "Grzanie": "Ogrzewanie", "Głośność Nabu": "Głośność głośnika",
-               "Głośność TV": "Głośność telewizora", "Rolety": "Rolety"}
+               "Głośność TV": "Głośność telewizora", "Rolety": "Rolety", "Sceny": "Sceny"}
 
 
 async def powiedz_tryb(hass, g: dict, opcja: str) -> None:
@@ -875,6 +1038,12 @@ def _glos_noc(hass) -> float:
     from .rece import _engine  # noqa: PLC0415
 
     eng = _engine(hass)
+    for g in znajdz(hass).values():  # suwak w samym Nabu (działa też bez HA) ma pierwszeństwo
+        if g.get("glos_noc") and (s := hass.states.get(g["glos_noc"])) and s.state not in ("unavailable", "unknown"):
+            try:
+                return max(0.05, min(1.0, float(s.state) / 100))
+            except ValueError:
+                pass
     try:
         return max(0.05, min(1.0, float((eng.options if eng else {}).get("nabu_glos_noc", 30)) / 100))
     except (TypeError, ValueError):

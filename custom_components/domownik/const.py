@@ -70,6 +70,12 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.9.6": [
+        "🎛️ Pokrętło w każdym trybie: 2× = następny pokój (Nabu mówi nazwę), obrót = wartość z komunikatem, przytrzymanie = wł./wył.",
+        "🎬 Nowy tryb „Sceny”: obrót przewija sceny i skrypty, przytrzymanie uruchamia",
+        "🏠 W ustawieniach wybierasz urządzenia dla każdego trybu (wiele naraz) i listę scen",
+        "🧹 Bez dubli: jedna głośność nocna (z Nabu), jedno ściszanie, ukryte zbędne listy gestów",
+    ],
     "0.9.5": [
         "🔇 Gdy Nabu słucha, TV i soundbar w pokoju są wyciszone, muzyka ściszona – po odpowiedzi wraca",
         "🧑 Nowy głos: Duch od razu pyta „kto to?” i zapamiętuje; przy włączonym TV słucha tylko znanych głosów",

@@ -1,0 +1,102 @@
+blueprint:
+  name: "👆 Nabu – własne akcje przycisku i pokrętła (v1)"
+  description: >
+    Do każdego gestu przycisku i obrotu pokrętła Nabu przypisz dowolne akcje: urządzenie, scenę, skrypt,
+    automatyzację albo zdanie, które powie Duch. Działa obok Ducha: gdy w Nabu ustawisz gest na „Nic”,
+    robi tylko to, co tu wybierzesz. Przy „Klik pokrętła zmienia tryb” 2× i 3× służą do zmiany trybu,
+    więc tu działają tylko gdy ten przełącznik jest wyłączony. Wersja 1, 23.12.
+  domain: automation
+  input:
+    przycisk:
+      name: Przycisk Nabu (zdarzenie)
+      description: "Zwykle „Nabu 👆 Naciśnięcie przycisku”."
+      selector:
+        entity:
+          filter:
+            - domain: event
+    pokretlo:
+      name: Pokrętło Nabu (zdarzenie obrotu)
+      description: "Zwykle „Nabu 🎛️ Pokrętło – obrót”. Działa, gdy tryb pokrętła jest inny niż głośność głośnika."
+      default: []
+      selector:
+        entity:
+          filter:
+            - domain: event
+    tryb_filtr:
+      name: Tylko w trybie pokrętła (opcjonalnie)
+      description: "Akcje obrotu tylko wtedy, gdy „Pokrętło steruje teraz” ma ten tryb. Puste = zawsze."
+      default: ""
+      selector:
+        select:
+          options: ["", "Światło", "Grzanie", "Głośność Nabu", "Głośność TV", "Rolety"]
+    tryb_encja:
+      name: Lista „Pokrętło steruje teraz”
+      default: []
+      selector:
+        entity:
+          filter:
+            - domain: select
+    akcje_2x:
+      name: 2× klik
+      default: []
+      selector:
+        action: {}
+    akcje_3x:
+      name: 3× klik
+      default: []
+      selector:
+        action: {}
+    akcje_dlugo:
+      name: Przytrzymanie
+      default: []
+      selector:
+        action: {}
+    akcje_prawo:
+      name: Obrót w prawo
+      default: []
+      selector:
+        action: {}
+    akcje_lewo:
+      name: Obrót w lewo
+      default: []
+      selector:
+        action: {}
+
+mode: queued
+max: 10
+
+trigger_variables:
+  przycisk: !input przycisk
+  pokretlo: !input pokretlo
+
+triggers:
+  - trigger: state
+    entity_id: !input przycisk
+    not_from: ["unavailable", "unknown"]
+    id: przycisk
+  - trigger: state
+    entity_id: !input pokretlo
+    not_from: ["unavailable", "unknown"]
+    id: pokretlo
+
+variables:
+  tryb_filtr: !input tryb_filtr
+  tryb_encja: !input tryb_encja
+  rodzaj: "{{ trigger.to_state.attributes.event_type }}"
+
+actions:
+  - choose:
+      - conditions: "{{ trigger.id == 'przycisk' and rodzaj == 'double_press' }}"
+        sequence: !input akcje_2x
+      - conditions: "{{ trigger.id == 'przycisk' and rodzaj == 'triple_press' }}"
+        sequence: !input akcje_3x
+      - conditions: "{{ trigger.id == 'przycisk' and rodzaj == 'long_press' }}"
+        sequence: !input akcje_dlugo
+      - conditions: >
+          {{ trigger.id == 'pokretlo' and rodzaj == 'w_prawo'
+             and (tryb_filtr == '' or (tryb_encja and states(tryb_encja) == tryb_filtr)) }}
+        sequence: !input akcje_prawo
+      - conditions: >
+          {{ trigger.id == 'pokretlo' and rodzaj == 'w_lewo'
+             and (tryb_filtr == '' or (tryb_encja and states(tryb_encja) == tryb_filtr)) }}
+        sequence: !input akcje_lewo
