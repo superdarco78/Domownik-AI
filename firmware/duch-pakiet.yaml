@@ -441,13 +441,10 @@ binary_sensor:
           then:
             - script.execute: budzik_koniec
   # Gesty lokalne (działają bez HA): co robi 2× i 3× – ustawiane w encjach wyżej.
-  - platform: gpio
+  - platform: template
     id: przycisk_lokalny
     internal: true
-    pin:
-      number: GPIO0
-      inverted: true
-      allow_other_uses: true
+    lambda: return id(center_button).state;
     on_multi_click:
       - timing: [ON for at most 1s, OFF for at most 0.25s, ON for at most 1s, OFF for at least 0.25s]
         then:
