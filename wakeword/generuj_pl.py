@@ -17,6 +17,9 @@ SLOWA = {
                    "okéj duchu", "okej dúchu", "o kej duchu"],
     "okej_echo": ["okej echo", "okej, echo", "okej echo.", "okej echo!", "okej echo?", "okej... echo", "okéj echo",
                   "okej écho", "o kej echo"],
+    # wielu mówców (angielski LibriTTS, 900+ głosów) czyta polską wymowę w przybliżeniu
+    "okej_duchu_en": ["okay doohoo", "okay, doo hoo", "okey dookhoo", "okay doo-hoo"],
+    "okej_echo_en": ["okay echo", "okay, echo", "okey ekho", "okay ecko"],
 }
 PODOBNE = {
     "okej_duchu": ["okej ducha", "okej dusza", "okej buchu", "hej duchu", "okej echo"],
@@ -61,7 +64,7 @@ def generuj(glosy, teksty, cel: Path, ile: int, ziarno: int) -> None:  # noqa: D
 if __name__ == "__main__":
     kat, poz, neg, ile_p, ile_n, slowo = sys.argv[1:7]
     POZ = SLOWA[slowo]
-    NEG = NEG + PODOBNE[slowo]
+    NEG = NEG + PODOBNE.get(slowo, [])
     glosy = [PiperVoice.load(str(p)) for p in sorted(Path(kat).glob("*.onnx"))]
     print("głosy:", len(glosy))
     generuj(glosy, POZ, Path(poz), int(ile_p), 1)
