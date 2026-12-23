@@ -76,5 +76,5 @@ export class DuchNabu {
 export const STYL_NABU = `.krok{margin-bottom:12px}.gl{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .pk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.pk>span:first-child{color:var(--secondary-text-color);font-size:13px;min-width:90px}
 .ur{background:var(--secondary-background-color,#f5f5f5);border-radius:14px;padding:3px 4px 3px 10px;font-size:14px}
-select,input{width:100%;margin-top:8px;padding:10px;font-size:16px;border-radius:8px;border:1px solid var(--divider-color,#ccc);background:var(--card-background-color,#fff);color:var(--primary-text-color)}
+select,input{box-sizing:border-box;width:100%;margin-top:8px;padding:10px;font-size:16px;border-radius:8px;border:1px solid var(--divider-color,#ccc);background:var(--card-background-color,#fff);color:var(--primary-text-color)}
 .tabs{display:flex;gap:8px;margin-bottom:12px}`;
