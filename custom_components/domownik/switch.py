@@ -103,6 +103,12 @@ OPCJE = (
     ("przyciszanie", "🔉 Ściszaj TV i muzykę, gdy Nabu słucha lub mówi", "mdi:volume-low"),
     ("odcisk_glosu", "🧑 Poznaje głosy domowników", "mdi:account-music"),
     ("weryfikacja", "✔️ Sprawdza, czy polecenie zadziałało", "mdi:check-decagram"),
+    ("poprawka_sluchu", "🎯 Poprawia przekręcone słowa (nazwy pokoi i urządzeń)", "mdi:text-search"),
+    ("dom_deszcz", "🌧️ Ostrzega: zaraz deszcz, a okno otwarte", "mdi:weather-pouring"),
+    ("dom_pranie", "🧺 Przypomina o praniu w bębnie", "mdi:washing-machine-alert"),
+    ("dom_ups", "⚡ Mówi, gdy padnie prąd (UPS)", "mdi:power-plug-battery"),
+    ("dom_baterie", "🔋 Tygodniowy przegląd baterii", "mdi:battery-alert-variant"),
+    ("odkrywca", "💡 Szuka w nocy pomysłów i rozwiązań w internecie", "mdi:lightbulb-on"),
 )
 
 

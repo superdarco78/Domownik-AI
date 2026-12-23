@@ -569,8 +569,37 @@ class EkranTv(llm.Tool):
 _TOOLS = (Szukaj, Czytaj, Zapisz, Cofnij, Diagnoza, Logi, Napraw, CoSieDzialo, CoWiedziec, EkranTv)
 
 
+# HA 2026.10+: etykiety narzędzi (title, annotations, integration). Brak etykiety = „najmniej bezpieczne”.
+TYLKO_ODCZYT = {
+    "duch_szukaj", "duch_czytaj", "duch_diagnoza", "duch_logi", "duch_co_sie_dzialo", "duch_co_wiedziec",
+    "duch_ekran_tv", "duch_co_zrobilem", "duch_stan", "duch_obejrzyj", "duch_historia", "duch_kalendarz",
+    "duch_uslugi", "duch_pamietnik", "duch_wietrzenie", "duch_bezpieczenstwo", "duch_internet", "duch_zeszyt", "duch_statystyka",
+}
+NIEODWRACALNE = {"duch_zapisz", "duch_napraw", "duch_wykonaj", "duch_cofnij"}
+POZA_DOMEM = {"duch_internet", "duch_obejrzyj", "duch_znajdz_telefon"}
+
+
+def _etykiety(cls: type[llm.Tool]) -> None:
+    cls.integration = DOMAIN
+    if not getattr(cls, "title", None):
+        cls.title = cls.name.removeprefix("duch_").replace("_", " ").capitalize()
+    adn = getattr(llm, "ToolAnnotations", None)
+    if adn is None:
+        return
+    ro = cls.name in TYLKO_ODCZYT
+    try:
+        cls.annotations = adn(read_only=ro, destructive=cls.name in NIEODWRACALNE, idempotent=ro,
+                              open_world=cls.name in POZA_DOMEM)
+    except TypeError:
+        _LOGGER.debug("Domowy Duch: inne ToolAnnotations", exc_info=True)
+
+
 def _oslon(cls: type[llm.Tool]) -> None:
     """Każde narzędzie: błąd nigdy nie wychodzi surowy, wynik jako ToolResult (HA 2027.11+)."""
+    _etykiety(cls)
+    if getattr(cls, "_oslonione", False):
+        return
+    cls._oslonione = True
     surowe = cls.async_call
 
     async def async_call(self, hass, tool_input, llm_context):
@@ -607,10 +636,10 @@ def async_register(hass: HomeAssistant) -> None:
     if hass.data.get(f"{DOMAIN}_rece"):
         return
 
-    from . import dom, kronika, muzyka, nabu, nauka, polszczyzna, rzeczy, straz  # noqa: PLC0415
+    from . import dom, kronika, muzyka, nabu, nauka, polszczyzna, rzeczy, straz, uczenie  # noqa: PLC0415
 
     for _n in (*nauka.NARZEDZIA, *rzeczy.NARZEDZIA, *muzyka.NARZEDZIA, *straz.NARZEDZIA, *nabu.NARZEDZIA, *kronika.NARZEDZIA,
-               *polszczyzna.NARZEDZIA, *dom.NARZEDZIA, CoZrobilem, Internet):
+               *polszczyzna.NARZEDZIA, *dom.NARZEDZIA, *uczenie.NARZEDZIA, CoZrobilem, Internet):
         _oslon(_n)
 
     class Rece(llm.API):
@@ -630,7 +659,7 @@ def async_register(hass: HomeAssistant) -> None:
                        CoWiedziec(), EkranTv(), CoZrobilem(), *(n() for n in nauka.NARZEDZIA),
                        *(n() for n in rzeczy.NARZEDZIA), *(n() for n in muzyka.NARZEDZIA),
                        *(n() for n in straz.NARZEDZIA), *(n() for n in nabu.NARZEDZIA),
-                       *(n() for n in kronika.NARZEDZIA), *(n() for n in polszczyzna.NARZEDZIA), *(n() for n in dom.NARZEDZIA)],
+                       *(n() for n in kronika.NARZEDZIA), *(n() for n in polszczyzna.NARZEDZIA), *(n() for n in dom.NARZEDZIA), *(n() for n in uczenie.NARZEDZIA)],
             )
 
     _sluchaj_wlasnych_dzialan(hass)
@@ -642,6 +671,9 @@ def async_register(hass: HomeAssistant) -> None:
     nabu.async_start(hass)
     kronika.async_start(hass)
     dom.async_start(hass)
+    from . import uczenie  # noqa: PLC0415
+
+    uczenie.async_start(hass)
     try:
         hass.data[f"{DOMAIN}_rece"] = llm.async_register_api(hass, Rece(hass=hass, id=API_ID, name=API_NAME))
     except Exception:  # noqa: BLE001 – np. już zarejestrowane
@@ -771,6 +803,9 @@ def async_unregister(hass: HomeAssistant) -> None:
 
     kronika.async_stop(hass)
     dom.async_stop(hass)
+    from . import uczenie  # noqa: PLC0415
+
+    uczenie.async_stop(hass)
     if unsub := hass.data.pop(f"{DOMAIN}_rzeczy_unsub", None):
         unsub()
     if unreg := hass.data.pop(f"{DOMAIN}_rece", None):

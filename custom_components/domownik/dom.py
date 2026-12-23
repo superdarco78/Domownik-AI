@@ -362,6 +362,15 @@ class Wietrzenie(llm.Tool):
         o = ocena_wietrzenia(pokoje, dwor)
         if okna := otwarte_okna(hass):
             o["otwarte_okna"] = sorted({_pokoj(hass, e) for e in okna})
+        # wykonalność teraz (przydatność × wykonalność): pada, wichura albo mróz zmieniają radę
+        if w := next(iter(hass.states.async_all("weather")), None):
+            if w.state in ("rainy", "pouring", "snowy", "snowy-rainy", "hail", "lightning-rainy"):
+                o["teraz"] = "pada – wietrz krótko i szeroko albo poczekaj, aż przestanie"
+            elif w.state == "windy" or (w.attributes.get("wind_speed") or 0) > 50:
+                o["teraz"] = "mocno wieje – tylko krótko"
+            elif dwor := (o.get("na_dworze") or {}).get("temp"):
+                if dwor < -5:
+                    o["teraz"] = "mróz – 3–5 minut na oścież, nie uchylaj na długo"
         return o
 
 

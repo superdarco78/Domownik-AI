@@ -229,7 +229,7 @@ _SZYBKIE = re.compile(
 _SCISZANIE_TV = re.compile(
     r"^\s*(?:(?P<nie>nie|przesta[nń]|wy[lł][aą]cz)\s+)?(?:w[lł][aą]cz\s+)?(?:wy)?[sś]cisza(?:j|nie)\s+"
     r"(?:tv|telewizor\w*|telewizj\w*|telewizji)\b", re.I)
-_NIE_SZYBKO = re.compile(r"zamek|zamk[ni]|drzwi|bram|alarm|gara[zż]|i powiedz|a potem|oraz|wszystk|je |go |to\b", re.I)
+_NIE_SZYBKO = re.compile(r"zamek|zamk[aiu]\b|zamkiem|drzwi|bram|alarm|gara[zż]|i powiedz|a potem|oraz|wszystk|\b(je|go|to)\b", re.I)
 
 
 _POWIEDZONKA = (
@@ -605,6 +605,13 @@ class DomownikAgent(conversation.ConversationEntity):
             "glos": glos,
             "ocena": ocena_polecenia(droga, mowa, czas_s),
         })
+        try:
+            from . import uczenie  # noqa: PLC0415
+
+            uczenie.zapisz_pare(self.hass, user_input.text or "", droga, ocena_polecenia(droga, mowa, czas_s),
+                                self.hass.data.get(f"{DOMAIN}_tura"), self.hass.data.get(f"{DOMAIN}_tura_uslugi"), mowa)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Duch: zeszyt uczenia", exc_info=True)
         if ocena_polecenia(droga, mowa, czas_s) in ("niezrozumiane", "blad"):
             try:
                 from . import kronika  # noqa: PLC0415
@@ -800,6 +807,20 @@ class DomownikAgent(conversation.ConversationEntity):
         if not nauczka and (szybko := await self._szybka_sciezka(user_input, text)) is not None:
             self.hass.data[f"{DOMAIN}_droga"] = "szybka"
             return szybko
+        if not nauczka and opts.get("poprawka_sluchu", True) and _SZYBKIE.search(text):
+            # druga próba: słowa przekręcone przez słuch dopasowane do nazw z domu („kóchni” → „kuchni”)
+            try:
+                import dataclasses  # noqa: PLC0415
+
+                from . import dopasuj  # noqa: PLC0415
+
+                popr = dopasuj.popraw(text, dopasuj.slownik(self.hass))
+                if popr != text and (szybko := await self._szybka_sciezka(
+                        dataclasses.replace(user_input, text=popr), popr)) is not None:
+                    self.hass.data[f"{DOMAIN}_droga"] = "szybka"
+                    return szybko
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Duch: poprawka słuchu", exc_info=True)
 
         if m := _REMEMBER.match(text):
             engine.memory.add_fact(m["fact"], person, importance=4)

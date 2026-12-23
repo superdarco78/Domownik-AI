@@ -1,0 +1,22 @@
+name: Egzamin Ducha
+# Ponad 100 poleceń z oczekiwanym wynikiem + wszystkie testy – przy każdym pushu i PR.
+# Liczone na GitHubie, nie na serwerze domu. Czerwony wynik = nie wydajemy.
+on:
+  push:
+    paths: ["custom_components/**", "tests/**", ".github/workflows/egzamin.yml"]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  egzamin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Biblioteki
+        run: pip install pytest-homeassistant-custom-component numpy
+      - name: Egzamin
+        run: python -m pytest -q tests

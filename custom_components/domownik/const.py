@@ -70,6 +70,18 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.9.9": [
+        "🌧️ Zaraz deszcz, a okno otwarte – Duch ostrzega z wyprzedzeniem (prognoza co 15 minut, tylko przy otwartym oknie)",
+        "🧺 Pranie czeka w bębnie – przypomina, aż ktoś otworzy pralkę (nie w nocy)",
+        "⚡ Padł prąd – od razu mówi, na ile starczy UPS; i gdy prąd wraca",
+        "🔋 W niedzielę jedno zdanie o słabych bateriach i czujnikach, które ucichły",
+        "💨 „Wietrzyć?” – liczy wilgoć w g/m³ w pokojach i na dworze, mówi, gdzie pomoże, a gdzie osuszacz",
+        "🎯 Przekręcone przez słuch słowa („w kóchni”) dopasowuje do nazw z domu – więcej poleceń bez AI",
+        "🧠 Nie podmienia urządzeń: gdy czegoś nie ma, mówi wprost; złożone polecenia robi krok po kroku",
+        "📊 Zeszyt do własnego silnika: każde polecenie przez AI zapisuje z oceną; w poniedziałek raport, ile zrobił sam",
+        "🏆 Udany dzień 0–100: sam ocenia swój dzień, a nocą szuka sposobu na najsłabszy punkt",
+        "🏷️ Narzędzia z etykietami nowego HA (tylko odczyt / zmiana / internet), egzamin 100+ poleceń na GitHubie",
+    ],
     "0.9.8": [
         "📔 Pamiętnik Ducha: co noc wpis o dniu z jego komentarzem („co pisałeś w zeszłą środę?”, „rok w naszym domu”)",
         "📦 Kapsuła czasu: „przypomnij mi to za rok” – wiadomość wraca danego dnia rano",

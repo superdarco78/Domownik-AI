@@ -1185,6 +1185,8 @@ async def ogloszenie(hass, tekst: str, pokoj: str | None = None, noca: bool = Fa
 
 
 def _pokoj_z_nazwy(hass, nazwa: str) -> str | None:
+    from homeassistant.helpers import area_registry as ar  # noqa: PLC0415
+
     n = nazwa.lower().strip()
     for a in ar.async_get(hass).async_list_areas():
         if a.name.lower() in n or n in a.name.lower() or any(al.lower() in n for al in (a.aliases or ())):

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 from datetime import date, datetime, timedelta
 
 import voluptuous as vol
@@ -90,7 +91,9 @@ class Pamietnik(llm.Tool):
             klucze = list(wpisy)
             krok = len(klucze) // 60 + 1
             wpisy = {k: wpisy[k] for k in klucze[::krok]}
-        return {"wpisy": wpisy}
+        ud = _st(hass).get("udane_dni") or {}
+        oceny = {k: ud[k]["wynik"] for k in wpisy if k in ud and ud[k].get("wynik") is not None}
+        return {"wpisy": wpisy, **({"udany_dzien_0_100": oceny} if oceny else {})}
 
 
 # ---------- kapsuła czasu ----------
@@ -331,7 +334,15 @@ async def odkryj(hass: HomeAssistant) -> str | None:
     st = _st(hass)
     byly = [o["tytul"] for o in st.get("odkrycia", [])][-30:]
     sprzet = (mapa_mozliwosci(hass) or "")[:1800]
-    pytanie = (
+    cel = ""
+    try:
+        o = ocen_wczoraj(hass)
+        if o.get("najslabsze"):
+            cel = ("Wczoraj najsłabiej wyszło: " + _OPIS_SLABEGO[o["najslabsze"]] + ". Jeśli znajdziesz sprawdzony sposób "
+                   "na TO (prompt, szybkie zdania, słownik, krótsze odpowiedzi), wybierz go zamiast automatyzacji.\n")
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("kronika: udany dzień", exc_info=True)
+    pytanie = cel + (
         "Przeszukaj internet (forum Home Assistant, GitHub, Reddit r/homeassistant, blogi) i znajdź JEDEN nietypowy, "
         "sprawdzony u innych pomysł na automatyzację albo sprytne użycie sprzętu, który pasuje do domu z takim "
         "sprzętem:\n" + sprzet + "\nNie proponuj: " + "; ".join(byly) + ". Bez zamków, bramy i alarmu. "
@@ -526,3 +537,60 @@ def async_stop(hass: HomeAssistant) -> None:
 
 
 NARZEDZIA = [Pamietnik, Kapsula, Serwis, Bajka]
+
+
+# ---------- 🏆 udany dzień – cel całej samonauki (pomysł z robotyki: nagroda, którą Duch sam liczy) ----------
+_POPRAWKA = re.compile(r"\b(nie ta|nie to|nie tak|źle|zle|pomyliłeś|pomyliles|nie o to|miałem na myśli)\b", re.I)
+_UCISZ = re.compile(r"\b(cicho|zamknij si|daj mi spok|przestań|przestan|nie gadaj|wystarczy)\b", re.I)
+
+
+def udany_dzien(wpisy: list[dict]) -> dict:
+    """Ocena dnia 0–100 z dziennika poleceń: ile wyszło od razu, ile poprawek, uciszeń i czekania.
+    Zwraca też najsłabszy punkt – to on jest celem nocnego szukania."""
+    ludzkie = [w for w in wpisy if w.get("powiedzial") and w.get("droga") not in ("telewizor", "szum", "samo_slowo", "echo")]
+    if not ludzkie:
+        return {"wynik": None, "rozmow": 0}
+    n = len(ludzkie)
+    kary = {
+        "niezrozumiane": sum(w.get("ocena") in ("niezrozumiane", "blad") for w in ludzkie) / n,
+        "za_wolno": sum(w.get("ocena") == "za_wolno" for w in ludzkie) / n,
+        "poprawki": sum(bool(_POPRAWKA.search(w.get("powiedzial", ""))) for w in ludzkie) / n,
+        "uciszanie": sum(bool(_UCISZ.search(w.get("powiedzial", ""))) for w in ludzkie) / n,
+    }
+    wagi = {"niezrozumiane": 45, "poprawki": 30, "za_wolno": 15, "uciszanie": 25}
+    wynik = max(0, round(100 - sum(min(1.0, kary[k] * 2) * wagi[k] for k in wagi)))
+    najslabsze = max(kary, key=lambda k: kary[k] * wagi[k])
+    return {"wynik": wynik, "rozmow": n, "najslabsze": najslabsze if kary[najslabsze] > 0 else None,
+            **{k: round(v, 2) for k, v in kary.items()}}
+
+
+_OPIS_SLABEGO = {
+    "niezrozumiane": "domownicy mówili rzeczy, których asystent nie zrozumiał",
+    "poprawki": "domownicy poprawiali asystenta („nie ta lampa”)",
+    "za_wolno": "odpowiedzi trwały za długo",
+    "uciszanie": "domownicy uciszali asystenta (za dużo gadał albo w złym momencie)",
+}
+
+
+def ocen_wczoraj(hass) -> dict:
+    from .rece import _store  # noqa: PLC0415
+
+    wczoraj = (_dzis() - timedelta(days=1)).isoformat()
+    d = [w for w in (_store(hass).get("dziennik_polecen") or []) if str(w.get("kiedy", "")).startswith(wczoraj)]
+    o = udany_dzien(d)
+    if o.get("wynik") is not None:
+        st = _st(hass)
+        dni = st.setdefault("udane_dni", {})
+        dni[wczoraj] = o
+        for k in sorted(dni)[:-120]:
+            dni.pop(k, None)
+        _zapisz(hass)
+    return o
+
+
+def trend_udanych(hass, dni: int = 7) -> str:
+    d = _st(hass).get("udane_dni") or {}
+    ost = [d[k]["wynik"] for k in sorted(d)[-dni:] if d[k].get("wynik") is not None]
+    if not ost:
+        return ""
+    return f"Udane dni (0–100) ostatnio: {', '.join(map(str, ost))}."
