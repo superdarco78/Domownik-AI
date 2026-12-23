@@ -132,14 +132,16 @@ class Engine:
             "create",
             {"title": f"🤖 {o['name']}", "message": message, "notification_id": f"{DOMAIN}_{tag}"},
         )
-        if svc := o.get("notify_service"):
+        from . import noc  # noqa: PLC0415
+
+        quiet = noc.cicho_teraz(self.hass, in_quiet_hours(o["quiet_start"], o["quiet_end"])) and not pilne
+        if (svc := o.get("notify_service")) and not quiet:
             data: dict[str, Any] = {"tag": f"{DOMAIN}_{tag}"}
             if actions:
                 data["actions"] = actions
             await self.hass.services.async_call(
                 "notify", svc.removeprefix("notify."), {"title": o["name"], "message": message, "data": data}
             )
-        quiet = in_quiet_hours(o["quiet_start"], o["quiet_end"]) and not pilne
         if speak and not quiet and o.get("tts_entity") and o.get("media_player"):
             await self.hass.services.async_call(
                 "tts",
@@ -167,8 +169,11 @@ class Engine:
             self._poranek = today
             from .dusza import Zdarzenie  # noqa: PLC0415
             from .context import house_snapshot  # noqa: PLC0415
+            from .noc import na_powitanie  # noqa: PLC0415
 
-            events.insert(0, ("poranek", Zdarzenie(g, "poranek", {"co": "pierwsze spotkanie dnia – przywitaj się, powiedz 1 ciekawą rzecz na dziś", "dom": house_snapshot(self.hass)[:400]}), []))
+            noc_wzmianka = na_powitanie(self.hass)
+
+            events.insert(0, ("poranek", Zdarzenie(g, "poranek", {"co": "pierwsze spotkanie dnia – przywitaj się, powiedz 1 ciekawą rzecz na dziś", "dom": house_snapshot(self.hass)[:400], "noc": noc_wzmianka}), []))
         for key, zdarzenie, encje in events:
             # alarm czujnika (dym, gaz, zalanie) powtarza się co 15 min, dopóki trwa
             if not self.memory.cooldown_ok(key, 0.25 if zdarzenie.rodzaj == "alarm_czujnik" else PROACTIVE_COOLDOWN_H):
@@ -249,6 +254,15 @@ class Engine:
 
     # ---------- noc: nauka ----------
     async def _nightly(self, _now=None) -> None:
+        from .rece import _engine  # noqa: PLC0415
+
+        if _engine(self.hass) is self:
+            from . import noc  # noqa: PLC0415
+
+            try:
+                await noc.nocna_samonaprawa(self.hass)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("nocna samonaprawa", exc_info=True)
         await self.reflect()
         await self.analyze_habits(announce=True)
 
