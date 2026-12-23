@@ -1,5 +1,5 @@
 import { encjeDucha, minka, STYL } from "./duch-wspolne.js?v=1";
-import { DuchNabu, STYL_NABU } from "./duch-nabu.js?v=1";
+import { DuchNabu, STYL_NABU } from "./duch-nabu.js?v=2";
 
 class DuchPanel extends HTMLElement {
   set hass(h) { this._h = h; this._rys(); }

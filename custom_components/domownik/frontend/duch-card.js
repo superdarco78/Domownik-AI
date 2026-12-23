@@ -32,3 +32,29 @@ class DuchCard extends HTMLElement {
 customElements.define("duch-card", DuchCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "duch-card", name: "👻 Domowy Duch", description: "Buzia Ducha, nastrój i szybkie przyciski" });
+
+// 🎛️ Karta „custom:duch-nabu-card”: edycja trybów pokrętła Nabu prosto na pulpicie (dodaj/usuń urządzenia, co mówi Nabu).
+import("./duch-nabu.js?v=2").then(({ DuchNabu, STYL_NABU }) => {
+  if (customElements.get("duch-nabu-card")) return;
+  class DuchNabuCard extends HTMLElement {
+    setConfig(c) { this._c = c || {}; }
+    getCardSize() { return 12; }
+    getGridOptions() { return { columns: "full", rows: "auto" }; }
+    set hass(h) {
+      this._h = h;
+      if (!this._n) { this._n = new DuchNabu(this, () => this._rys()); this._n.wczytaj(h); }
+      this._rys();
+    }
+    _rys() {
+      const h = this._h; if (!h) return;
+      if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+      const f = this.shadowRoot.activeElement;
+      if (f && f.tagName === "INPUT") return;
+      const t = `<style>${STYL}${STYL_NABU}</style>${this._n.html(h)}`;
+      if (t === this._o) return;
+      this._o = t; this.shadowRoot.innerHTML = t; this._n.podepnij(this.shadowRoot, h);
+    }
+  }
+  customElements.define("duch-nabu-card", DuchNabuCard);
+  (window.customCards ||= []).push({ type: "duch-nabu-card", name: "🎛️ Pokrętło Nabu – edycja trybów", description: "Urządzenia trybów pokrętła i co mówi Nabu" });
+});
