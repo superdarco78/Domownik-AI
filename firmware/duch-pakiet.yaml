@@ -82,6 +82,18 @@ globals:
 
 number:
   - platform: template
+    id: uspij_minuty
+    name: "🔕 Uśpij słuchanie – na ile minut"
+    icon: mdi:microphone-off
+    entity_category: config
+    unit_of_measurement: min
+    min_value: 5
+    max_value: 240
+    step: 5
+    initial_value: 60
+    optimistic: true
+    restore_value: true
+  - platform: template
     id: lampka_jasnosc
     name: "🕯️ Lampka nocna – jasność"
     icon: mdi:brightness-6
@@ -444,7 +456,7 @@ select:
         std::string v(x.c_str());
         if (v.rfind("Mało", 0) == 0) {
           id(okay_nabu).set_probability_cutoff(217); id(hey_jarvis).set_probability_cutoff(247); id(hey_mycroft).set_probability_cutoff(253);
-          id(okej_duchu).set_probability_cutoff(253); id(okej_echo).set_probability_cutoff(247);
+          id(okej_duchu).set_probability_cutoff(254); id(okej_echo).set_probability_cutoff(251);
         } else if (v.rfind("Bardzo", 0) == 0) {
           id(okay_nabu).set_probability_cutoff(143); id(hey_jarvis).set_probability_cutoff(212); id(hey_mycroft).set_probability_cutoff(237);
           id(okej_duchu).set_probability_cutoff(240); id(okej_echo).set_probability_cutoff(217);
@@ -489,6 +501,18 @@ select:
     initial_option: "Duch (wg sytuacji)"
 
 button:
+  # Na czas filmu / wiadomości: głośnik nie słucha wcale, potem sam wraca (pomysł z forów HA).
+  - platform: template
+    name: "🔕 Uśpij słuchanie teraz (np. na film)"
+    icon: mdi:microphone-off
+    on_press:
+      - script.execute: uspij_sluchanie
+  - platform: template
+    name: "🔔 Słuchaj znowu"
+    icon: mdi:microphone
+    on_press:
+      - script.stop: uspij_sluchanie
+      - switch.turn_off: master_mute_switch
   - platform: template
     name: "🍅 Pomodoro – start"
     icon: mdi:play-circle
@@ -625,6 +649,12 @@ time:
               }
 
 script:
+  - id: uspij_sluchanie
+    mode: restart
+    then:
+      - switch.turn_on: master_mute_switch
+      - delay: !lambda "return (uint32_t) id(uspij_minuty).state * 60000;"
+      - switch.turn_off: master_mute_switch
   # Dźwięk po słowie budzenia do wyboru (reszta dźwięków bez zmian).
   - id: !remove play_sound
   - id: play_sound
