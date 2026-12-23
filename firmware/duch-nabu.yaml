@@ -102,57 +102,57 @@ sensor:
     resolution: 2
     on_clockwise:
       - lambda: id(dial_touched) = true;
-      # blokada przed dziećmi: pokrętło nic nie robi
-      - condition: {switch.is_off: disable_buttons}
+      # blokada przed dziećmi („Disable physical controls”): pokrętło nic nie robi
       - if:
           condition:
-            and:
-              - switch.is_on: duch_pokretlo
-              - binary_sensor.is_off: center_button
-              - switch.is_off: disable_buttons
+            switch.is_off: disable_buttons
           then:
-            - event.trigger: {id: duch_pokretlo_event, event_type: w_prawo}
-          else:
             - if:
                 condition:
                   and:
+                    - switch.is_on: duch_pokretlo
                     - binary_sensor.is_off: center_button
-                    - switch.is_off: disable_buttons
                 then:
-                  - script.execute: {id: control_volume, increase_volume: true}
+                  - event.trigger: {id: duch_pokretlo_event, event_type: w_prawo}
                 else:
                   - if:
                       condition:
-                        media_player.is_playing: {id: sendspin_group_media_player}
+                        binary_sensor.is_off: center_button
                       then:
-                        - script.execute: {id: control_group_volume, increase_volume: true}
+                        - script.execute: {id: control_volume, increase_volume: true}
                       else:
-                        - script.execute: {id: control_hue, increase_hue: true}
+                        - if:
+                            condition:
+                              media_player.is_playing: {id: sendspin_group_media_player}
+                            then:
+                              - script.execute: {id: control_group_volume, increase_volume: true}
+                            else:
+                              - script.execute: {id: control_hue, increase_hue: true}
     on_anticlockwise:
       - lambda: id(dial_touched) = true;
-      # blokada przed dziećmi: pokrętło nic nie robi
-      - condition: {switch.is_off: disable_buttons}
+      # blokada przed dziećmi („Disable physical controls”): pokrętło nic nie robi
       - if:
           condition:
-            and:
-              - switch.is_on: duch_pokretlo
-              - binary_sensor.is_off: center_button
-              - switch.is_off: disable_buttons
+            switch.is_off: disable_buttons
           then:
-            - event.trigger: {id: duch_pokretlo_event, event_type: w_lewo}
-          else:
             - if:
                 condition:
                   and:
+                    - switch.is_on: duch_pokretlo
                     - binary_sensor.is_off: center_button
-                    - switch.is_off: disable_buttons
                 then:
-                  - script.execute: {id: control_volume, increase_volume: false}
+                  - event.trigger: {id: duch_pokretlo_event, event_type: w_lewo}
                 else:
                   - if:
                       condition:
-                        media_player.is_playing: {id: sendspin_group_media_player}
+                        binary_sensor.is_off: center_button
                       then:
-                        - script.execute: {id: control_group_volume, increase_volume: false}
+                        - script.execute: {id: control_volume, increase_volume: false}
                       else:
-                        - script.execute: {id: control_hue, increase_hue: false}
+                        - if:
+                            condition:
+                              media_player.is_playing: {id: sendspin_group_media_player}
+                            then:
+                              - script.execute: {id: control_group_volume, increase_volume: false}
+                            else:
+                              - script.execute: {id: control_hue, increase_hue: false}
