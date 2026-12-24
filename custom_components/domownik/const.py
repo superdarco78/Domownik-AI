@@ -78,6 +78,7 @@ NOWOSCI = {
         "↩️ „Cofnij” – odwraca ostatnią zmianę Ducha (do 10 min; nigdy zamki, brama, internet, gniazdka)",
         "⏱️ Bezpiecznik czasu: gdy mózg myśli ponad 25 s, Duch mówi to wprost zamiast milczeć",
         "🛑 Bezpiecznik pętli narzędzi i błędy, które podpowiadają właściwe urządzenie",
+        "🧭 Zachowanie: czasem „może jeszcze…”, doradca jedną radą, ostrożna pamięć („chyba”), dyskrecja przy gościach, przepis krok po kroku, braki od razu na listę zakupów",
     ],
     "0.14.0": [
         "📰 „Co powinienem wiedzieć?” – w jednym zdaniu: paczki, śmieci jutro, otwarte okna, problemy, słabe baterie",
