@@ -231,6 +231,12 @@ _SZYBKIE = re.compile(
 _SCISZANIE_TV = re.compile(
     r"^\s*(?:(?P<nie>nie|przesta[nń]|wy[lł][aą]cz)\s+)?(?:w[lł][aą]cz\s+)?(?:wy)?[sś]cisza(?:j|nie)\s+"
     r"(?:tv|telewizor\w*|telewizj\w*|telewizji)\b", re.I)
+# „włącz/wyłącz telewizję” = CAŁY zestaw (prąd, TV, Formuler, dźwięk) skryptem domu, nie sam telewizor
+_ZESTAW_TV = re.compile(
+    r"^\s*(?:a\s+|to\s+|prosz[eę]\s+)?(?P<co>w[lł][aą]cz|odpal|zapal|uruchom|pu[sś][cć]|wy[lł][aą]cz|zga[sś]|zamknij)\s+"
+    r"(?:mi\s+|nam\s+)?(?:ten\s+)?(?:tv|telewizor\w*|telewizj\w*|telewizji)(?:\s+w\s+salonie)?\s*(?:,?\s*prosz[eę])?\s*[.!]?\s*$",
+    re.I)
+SKRYPT_TV_WL, SKRYPT_TV_WYL = "script.telewizja_wlacz_zestaw", "script.telewizja_wylacz_zestaw"
 _NIE_SZYBKO = re.compile(r"zamek|zamk[aiu]\b|zamkiem|drzwi|bram|alarm|gara[zż]|i powiedz|a potem|oraz|wszystk|\b(je|go|to)\b", re.I)
 
 
@@ -888,6 +894,23 @@ class DomownikAgent(conversation.ConversationEntity):
             r = intent.IntentResponse(language=user_input.language)
             r.async_set_speech("Dobra, będę ściszał telewizor, gdy słucham." if wl
                                else "Dobra, nie ściszam już telewizora, gdy słucham.")
+            return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
+        if (m := _ZESTAW_TV.match(text)) and self.hass.states.get(SKRYPT_TV_WL):
+            wyl = m["co"].lower().startswith(("wy", "zga", "zam"))
+            tv = self.hass.states.get("media_player.salon_tv")
+            dziala = bool(tv and tv.state == "on")
+            if wyl and not dziala:
+                mowa = "Telewizja już jest wyłączona."
+            elif not wyl and dziala:
+                mowa = "Telewizja już działa."
+            else:
+                skrypt = SKRYPT_TV_WYL if wyl else SKRYPT_TV_WL
+                await self.hass.services.async_call("script", "turn_on", {"entity_id": skrypt},
+                                                    blocking=False, context=user_input.context)
+                mowa = "Wyłączam cały zestaw." if wyl else "Włączam telewizję, chwilka."
+            self.hass.data[f"{DOMAIN}_droga"] = "szybka"
+            r = intent.IntentResponse(language=user_input.language)
+            r.async_set_speech(mowa)
             return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
         if not nauczka and (szybko := await self._szybka_sciezka(user_input, text)) is not None:
             self.hass.data[f"{DOMAIN}_droga"] = "szybka"
