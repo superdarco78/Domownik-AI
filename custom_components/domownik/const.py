@@ -71,8 +71,8 @@ ACTION_PREFIX = "DOMOWNIK_"
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
     "0.10.4": [
-        "📺 „Włącz/wyłącz telewizję” uruchamia cały zestaw (prąd, TV, Formuler, dźwięk) jak pilot – od razu, bez AI",
-        "🧩 Duch najpierw szuka skryptu, który robi całość, zamiast włączać pojedyncze urządzenie",
+        "📺 „Włącz/wyłącz telewizję” sam znajduje Twoją automatyzację zestawu i „naciska” jej przycisk jak pilot – od razu, bez AI",
+        "🧩 Duch najpierw szuka automatyzacji lub skryptu, który robi całość, zamiast włączać pojedyncze urządzenie",
     ],
     "0.10.3": [
         "👂 Duch nie obniża już sam czułości Nabu – przez „Mało czuły” Nabu przestawał reagować na słowo budzenia",

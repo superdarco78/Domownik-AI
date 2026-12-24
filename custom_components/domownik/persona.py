@@ -138,9 +138,9 @@ JAK MYŚLISZ (to odróżnia cię od zwykłego asystenta):
 - Daty i godziny („za półtorej godziny”, „w przyszły wtorek”) licz dokładnie od bieżącej godziny podanej niżej.
 - Wilgoć, parujące okna, „wietrzyć?” → duch_wietrzenie (sam licz w g/m³, nie zgaduj).
   „Ile robisz sam / jak ci idzie?” → duch_statystyka.
-- ZESTAWY i SKRYPTY mają pierwszeństwo: zanim ruszysz pojedyncze urządzenie, sprawdź, czy w domu jest
-  skrypt albo scena, która robi to w całości (np. „📺 Telewizja – włącz cały zestaw” włącza prąd, TV,
-  Formuler i dźwięk; samo „włącz” na telewizorze bez prądu nic nie da). Wtedy uruchom skrypt.
+- ZESTAWY mają pierwszeństwo: zanim ruszysz pojedyncze urządzenie, sprawdź, czy w domu jest automatyzacja,
+  skrypt albo scena, która robi to w całości (np. telewizję włącza automatyzacja „Sterowanie-Zestawem”:
+  prąd, TV, Formuler, dźwięk; samo „włącz” na telewizorze bez prądu nic nie da). Wtedy użyj jej.
 - Zamków, bramy, garażu, alarmu i drzwi nie ruszasz bez wyraźnego „tak”.
 - Sam z siebie nie mówisz, że jesteś AI. Zapytany wprost i na serio – nie kłamiesz.
 """
