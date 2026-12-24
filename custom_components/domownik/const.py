@@ -70,6 +70,11 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.12.0": [
+        "🧠 Uczy się poleceń: co AI dobrze zrobiło 2 razy na te same słowa, potem robi sam, od razu; „nie to” = zapomina",
+        "🔧 Autonaprawa: zepsute integracje zgłasza w „mam N powiadomień” i po „tak” sam próbuje je uruchomić",
+        "🗣️ Zgłoszenia po ludzku („czujnik okna w kuchni”, nie nazwa z systemu); sam poprawia literówki i zlepione słowa",
+    ],
     "0.11.1": [
         "🔐 Internet dzieci głosem: „zablokuj internet Kubie” od razu, „odblokuj internet Kubie na godzinę” dopiero po PIN-ie wpisanym w telefonie Darka; potem sam blokuje z powrotem",
     ],

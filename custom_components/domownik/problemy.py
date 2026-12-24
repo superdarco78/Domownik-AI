@@ -73,6 +73,15 @@ def zbierz(hass: HomeAssistant) -> list[str]:
             elif dc in ("smoke", "gas", "moisture", "carbon_monoxide"):
                 wynik.append(f"UWAGA, {nazwa} – alarm")
     try:
+        from homeassistant.config_entries import ConfigEntryState  # noqa: PLC0415
+
+        zle = (ConfigEntryState.SETUP_ERROR, ConfigEntryState.SETUP_RETRY, ConfigEntryState.FAILED_UNLOAD)
+        for e in hass.config_entries.async_entries():
+            if e.state in zle and not e.disabled_by:
+                wynik.append(f"Integracja {e.title} nie działa")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         from homeassistant.helpers import issue_registry as ir  # noqa: PLC0415
 
         for (dom, _iid), iss in ir.async_get(hass).issues.items():
@@ -107,6 +116,40 @@ def dopisz_pytanie(hass: HomeAssistant, mowa: str) -> str | None:
     return m_ + pyt
 
 
+def _zepsute(hass) -> list:
+    try:
+        from homeassistant.config_entries import ConfigEntryState  # noqa: PLC0415
+
+        zle = (ConfigEntryState.SETUP_ERROR, ConfigEntryState.SETUP_RETRY)
+        return [e for e in hass.config_entries.async_entries() if e.state in zle and not e.disabled_by]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+async def naprawa_na_tak(hass: HomeAssistant, tekst: str) -> str | None:
+    """Autonaprawa: po „tak” na „Mam spróbować uruchomić je ponownie?” przeładowuje zepsute integracje."""
+    st = _stan(hass)
+    ids = st.pop("naprawa", None)
+    if not ids or time.monotonic() - st.get("naprawa_kiedy", 0) > 180 or not _TAK.search(tekst or ""):
+        return None
+    ok, zle = [], []
+    for eid in ids:
+        e = hass.config_entries.async_get_entry(eid)
+        if not e:
+            continue
+        try:
+            await hass.config_entries.async_reload(eid)
+        except Exception:  # noqa: BLE001
+            pass
+        (ok if e.state.name == "LOADED" else zle).append(e.title)
+    czesci = []
+    if ok:
+        czesci.append(f"Działa już: {', '.join(ok)}.")
+    if zle:
+        czesci.append(f"Dalej nie wstaje: {', '.join(zle)}. Zostawiam to w panelu.")
+    return " ".join(czesci) or "Nie było czego naprawiać."
+
+
 def odpowiedz_na_tak(hass: HomeAssistant, tekst: str) -> str | None:
     st = _stan(hass)
     if not st["czeka"] or not _TAK.search(tekst or ""):
@@ -115,4 +158,8 @@ def odpowiedz_na_tak(hass: HomeAssistant, tekst: str) -> str | None:
         return None
     lista, st["czeka"] = st["czeka"], []
     st["zgloszone"].update(lista)
-    return ". ".join(lista[:8]) + ("." if len(lista) <= 8 else f". I jeszcze {len(lista) - 8} innych w panelu.")
+    mowa = ". ".join(lista[:8]) + ("." if len(lista) <= 8 else f". I jeszcze {len(lista) - 8} innych w panelu.")
+    if zep := _zepsute(hass):
+        st["naprawa"], st["naprawa_kiedy"] = [e.entry_id for e in zep], time.monotonic()
+        mowa += " Mam spróbować uruchomić " + ("ją" if len(zep) == 1 else "je") + " ponownie?"
+    return mowa

@@ -701,7 +701,8 @@ class DomownikAgent(conversation.ConversationEntity):
         try:
             from . import problemy  # noqa: PLC0415
 
-            if czytaj := problemy.odpowiedz_na_tak(self.hass, user_input.text):
+            if czytaj := (await problemy.naprawa_na_tak(self.hass, user_input.text)
+                          or problemy.odpowiedz_na_tak(self.hass, user_input.text)):
                 response = intent.IntentResponse(language=user_input.language)
                 response.async_set_speech(czytaj)
                 self._zapisz_w_dzienniku(user_input, "problemy", czytaj, t0)
@@ -863,7 +864,8 @@ class DomownikAgent(conversation.ConversationEntity):
             from . import nauka_sluchu  # noqa: PLC0415
 
             nauka_sluchu.zapisz_wynik(self.hass, user_input.satellite_id or user_input.conversation_id or "?",
-                                      user_input.text or "", droga)
+                                      user_input.text or "", droga,
+                                      list(self.hass.data.get(f"{DOMAIN}_tura_uslugi") or []))
         except Exception:  # noqa: BLE001
             pass
         if user_input.satellite_id and droga in ("telewizor", "szum", "samo_slowo", "echo"):
@@ -1130,6 +1132,17 @@ class DomownikAgent(conversation.ConversationEntity):
                 r.async_set_speech("Router nie odpowiada, internetu teraz nie zmienię.")
             self.hass.data[f"{DOMAIN}_droga"] = "szybka"
             return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
+        from . import nauka_sluchu  # noqa: PLC0415
+
+        if wyu := nauka_sluchu.wyuczone(text):
+            try:
+                r = intent.IntentResponse(language=user_input.language)
+                r.async_set_speech(await nauka_sluchu.wykonaj(self.hass, wyu, user_input.context))
+                self.hass.data[f"{DOMAIN}_droga"] = "wyuczone"
+                return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id,
+                                                       continue_conversation=True)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Duch: wyuczone polecenie", exc_info=True)
         if (m := _MINUTNIK.match(text)) and user_input.device_id:
             try:
                 wynik = await conversation.async_converse(
