@@ -1124,7 +1124,7 @@ class DomownikAgent(conversation.ConversationEntity):
         if internet.pasuje(text):
             r = intent.IntentResponse(language=user_input.language)
             try:
-                r.async_set_speech(await internet.obsluz(self.hass, text))
+                r.async_set_speech(await internet.obsluz(self.hass, text, person))
             except Exception:  # noqa: BLE001
                 _LOGGER.warning("Duch: internet dzieci", exc_info=True)
                 r.async_set_speech("Router nie odpowiada, internetu teraz nie zmienię.")

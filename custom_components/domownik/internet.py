@@ -141,7 +141,7 @@ async def _ustaw(hass, cele: list[str], opcja: str) -> None:
         await hass.services.async_call("select", "select_option", {"entity_id": eid, "option": opcja}, blocking=True)
 
 
-async def obsluz(hass: HomeAssistant, text: str) -> str:
+async def obsluz(hass: HomeAssistant, text: str, kto_mowi: str | None = None) -> str:
     """Zwraca zdanie dla Ducha."""
     m_ = _WZOR.search(text) or _WZOR2.search(text)
     co = m_["co"].lower() if m_ else (_czasownik(text) or "odblokuj")
@@ -185,7 +185,9 @@ async def obsluz(hass: HomeAssistant, text: str) -> str:
         "data": {"tag": f"duch_pin_{nr}", "actions": [
             {"action": f"{_AKCJA}{nr}", "title": "Wpisz PIN", "behavior": "textInput"}]},
     }, blocking=False)
-    return "Wysłałem prośbę o PIN na telefon. Wpisz go w powiadomieniu, a odblokuję."
+    if (kto_mowi or "").lower().startswith("dar"):
+        return "Wysłałem Ci prośbę o PIN na telefon. Wpisz go w powiadomieniu, a odblokuję."
+    return "Wysłałem prośbę o PIN na telefon Darka. Odblokuję, jak go wpisze."
 
 
 async def _powrot(hass, eid: str) -> None:
