@@ -41,8 +41,35 @@ _CZAS = re.compile(r"\bna\s+(?:(?P<n>\d+)\s*(?P<j>min\w*|godz\w*|h\b)|(?P<pol>p�
                    r"|(?P<dwie>dwie godziny|2 godziny))", re.I)
 
 
+def _czasownik(t: str) -> str | None:
+    """„odblokuj” / „zablokuj” także z literówkami („oblikuj”, „ocblikuj”, „zablokój”)."""
+    import difflib  # noqa: PLC0415
+
+    for w in re.findall(r"[a-ząćęłńóśźż]+", (t or "").lower()):
+        if re.fullmatch(_ODBLOKUJ, w):
+            return "odblokuj"
+        if re.fullmatch(_ZABLOKUJ, w):
+            return "zablokuj"
+        if len(w) >= 5:
+            o = difflib.SequenceMatcher(None, w, "odblokuj").ratio()
+            z = difflib.SequenceMatcher(None, w, "zablokuj").ratio()
+            if max(o, z) >= 0.62:
+                return "odblokuj" if o >= z else "zablokuj"
+    return None
+
+
+_PIN = re.compile(r"\bpin\w*", re.I)
+
+
 def pasuje(text: str) -> bool:
     t = text or ""
+    if _PIN.search(t) and not re.search(r"\b(alarm\w*|zam\w*|drzwi|bram\w*)\b", t, re.I):
+        return True
+    cz = _czasownik(t)
+    if cz and re.search(rf"\b{_NET}", t, re.I) and not re.search(r"\b(radi\w*|muzyk\w*|telewiz\w*|tv)\b", t, re.I):
+        return True
+    if cz in ("odblokuj", "zablokuj") and _IMIE.search(t) and not re.search(r"\b(drzwi|zam\w*|bram\w*|ekran)\b", t, re.I):
+        return True
     # bez imienia = wszystkie urządzenia dzieci (internet to nigdy prąd w gniazdku)
     if re.search(r"\b(radi\w*|muzyk\w*|telewiz\w*|tv)\b", t, re.I):
         return False
@@ -116,7 +143,14 @@ async def _ustaw(hass, cele: list[str], opcja: str) -> None:
 
 async def obsluz(hass: HomeAssistant, text: str) -> str:
     """Zwraca zdanie dla Ducha."""
-    co = ((_WZOR.search(text) or _WZOR2.search(text))["co"]).lower()
+    m_ = _WZOR.search(text) or _WZOR2.search(text)
+    co = m_["co"].lower() if m_ else (_czasownik(text) or "odblokuj")
+    if co == "odblokuj":
+        co = "odblokuj"
+    st0 = _stan(hass)
+    if not m_ and _PIN.search(text) and not _czasownik(text):
+        # „nie widzę pinu”, „wyślij PIN” – ponów ostatnią prośbę albo odblokuj dzieci
+        co = "odblokuj"
     cele = _cele(hass, text)
     kto = _kto(text)
     if not cele:
