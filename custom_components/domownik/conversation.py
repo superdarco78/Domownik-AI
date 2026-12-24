@@ -296,10 +296,26 @@ def niepewny_przedmiot(hass, text: str) -> str | None:
 _ZLE_WYLACZ = re.compile(r"^\s*(?:wyj[aą][lłć]c?|wyj[eę]ł[aą]?|wy[lł][aą]cz?y?|wy[lł]ancz|wyłonc[zh]?|wyłąć)\s+", re.I)
 
 
+_CZASOWNIKI_WZOR = ("zapal", "zgaś", "włącz", "wyłącz", "ustaw", "podgłośnij", "ścisz", "otwórz", "zamknij")
+_PRZEDMIOT = re.compile(r"[sś]wiat|lamp|led|telewiz|radio|rolet|grzan|ogrzew", re.I)
+
+
 def popraw_sluch(t: str | None) -> str:
+    """Przekręcony czasownik na początku („Zapach świat o salonie” = „Zapal światło w salonie”)."""
+    import difflib  # noqa: PLC0415
+
     if not t:
         return t or ""
-    return _ZLE_WYLACZ.sub("Wyłącz ", t, count=1)
+    t = _ZLE_WYLACZ.sub("Wyłącz ", t, count=1)
+    if (m := re.match(r"^\W*(\w+)(\s+.*)$", t)) and _PRZEDMIOT.search(m[2]):
+        w = m[1].lower()
+        if w not in _CZASOWNIKI_WZOR and (bl := difflib.get_close_matches(w, _CZASOWNIKI_WZOR, n=1, cutoff=0.6)):
+            t = bl[0].capitalize() + m[2]
+    return t
+
+
+# „za jasno / za ciemno” – Duch sam przyciemnia/rozjaśnia ostatnio ruszane światło (bez dopytywania „ile procent?”)
+_ZA_JASNO = re.compile(r"\bza\s+(?P<k>jasn\w*|ciemn\w*|mocno|s[lł]abo)\b|\b(?P<k2>ja[sś]niej|ciemniej|przyciemnij|rozja[sś]nij)\b", re.I)
 
 
 # „ustaw budzik/minutnik za minutę” = minutnik w Nabu od razu (wbudowane HA), bez AI
@@ -554,7 +570,10 @@ class DomownikAgent(conversation.ConversationEntity):
         """Osłona: cokolwiek się stanie, człowiek słyszy ludzkie zdanie, nigdy „Ups, wystąpił błąd”."""
         t0 = time.monotonic()
         try:
-            if (nowy := popraw_sluch(user_input.text)) != user_input.text:
+            from . import nauka_sluchu  # noqa: PLC0415
+
+            await nauka_sluchu.wczytaj(self.hass)
+            if (nowy := nauka_sluchu.popraw(popraw_sluch(user_input.text))) != user_input.text:
                 import dataclasses  # noqa: PLC0415
 
                 user_input = dataclasses.replace(user_input, text=nowy)
@@ -769,6 +788,13 @@ class DomownikAgent(conversation.ConversationEntity):
 
     def _zapisz_w_dzienniku(self, user_input, droga: str, mowa: str, t0: float) -> None:
         czas_s = round(time.monotonic() - t0, 2)
+        try:
+            from . import nauka_sluchu  # noqa: PLC0415
+
+            nauka_sluchu.zapisz_wynik(self.hass, user_input.satellite_id or user_input.conversation_id or "?",
+                                      user_input.text or "", droga)
+        except Exception:  # noqa: BLE001
+            pass
         if user_input.satellite_id and droga in ("telewizor", "szum", "samo_slowo", "echo"):
             try:
                 from . import czujnosc  # noqa: PLC0415
@@ -1005,6 +1031,21 @@ class DomownikAgent(conversation.ConversationEntity):
                                                        continue_conversation=True)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Duch: dopytanie", exc_info=True)
+        if (mj := _ZA_JASNO.search(text)) and len(text.split()) <= 8:
+            k = (mj["k"] or mj["k2"] or "").lower()
+            krok = -20 if k.startswith(("jasn", "mocno", "ciemniej", "przyciem")) else 20
+            ostatnie = sorted((x for x in self.hass.states.async_all("light") if x.state == "on"
+                               and x.attributes.get("brightness") is not None),
+                              key=lambda x: x.last_changed, reverse=True)
+            if ostatnie and (dt_util.utcnow() - ostatnie[0].last_changed).total_seconds() < 600:
+                cel_ = ostatnie[0]
+                await self.hass.services.async_call("light", "turn_on", {"entity_id": cel_.entity_id,
+                                                    "brightness_step_pct": krok}, blocking=True, context=user_input.context)
+                r = intent.IntentResponse(language=user_input.language)
+                r.async_set_speech("Przyciemniam." if krok < 0 else "Rozjaśniam.")
+                self.hass.data[f"{DOMAIN}_droga"] = "szybka"
+                return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id,
+                                                       continue_conversation=True)
         if (m := _MINUTNIK.match(text)) and user_input.device_id:
             try:
                 wynik = await conversation.async_converse(
