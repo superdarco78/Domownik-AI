@@ -240,6 +240,58 @@ _ZESTAW_TV = re.compile(
 _TV_BEZ_CZASOWNIKA = re.compile(r"^\W*(?:\w+\s+){0,3}?(?P<nazwa>telewizj[aęi]|telewizor[a]?|tv)\W*$", re.I)
 _INNE_O_TV = re.compile(r"wy[lł]|zga|ci[sc]z|g[lł]o[sś]n|kana[lł]|prze[lł][aą]cz|co\b|jaki|czy\b|gdzie|ile|stop|pauz|wycisz", re.I)
 
+# 24.12: polecenie z czasownikiem, ale przedmiot nie pasuje do niczego w domu („Zapalam w kierunku.”) –
+# zamiast zgadywać na ślepo (zapalił kuchnię zamiast ledów) Duch dopytuje.
+_CZASOWNIK = re.compile(r"^\W*(?P<co>w[lł][aą]cz\w*|zapal\w*|zga[sś]\w*|wy[lł][aą]cz\w*|odpal\w*|otw[oó]rz|zamknij|podnie[sś]|opu[sś][cć])\s+(?P<reszta>.+)$", re.I)
+_OGOLNE = {"światło", "światła", "swiatlo", "swiatla", "wszystko", "wszystkie", "lampa", "lampy", "lampę", "lampke", "lampkę",
+           "ledy", "led", "rolety", "roletę", "telewizor", "telewizję", "tv", "radio", "muzykę", "grzanie", "ogrzewanie",
+           "tu", "tutaj", "wszędzie", "dom", "domu", "mi", "nam", "proszę", "w", "na", "z", "ten", "to", "tę", "te"}
+
+
+def _slowa_domu(hass) -> set[str]:
+    from homeassistant.helpers import area_registry as ar, entity_registry as er  # noqa: PLC0415
+
+    k = hass.data.get(f"{DOMAIN}_slowa_domu")
+    if k and time.monotonic() - k[0] < 300:
+        return k[1]
+    reg, slowa = er.async_get(hass), set()
+    for st in hass.states.async_all(("light", "switch", "media_player", "cover", "climate", "fan", "script", "scene",
+                                        "button", "input_boolean", "timer", "lock", "alarm_control_panel",
+                                        "vacuum", "humidifier", "water_heater", "select", "automation")):
+        nazwy = [st.name or ""]
+        if (w := reg.async_get(st.entity_id)) is not None:
+            nazwy += [str(a) for a in (w.aliases or set()) if a]
+        for n in nazwy:
+            slowa |= {x for x in re.findall(r"\w{3,}", n.lower())}
+    for a in ar.async_get(hass).async_list_areas():
+        slowa |= {x for x in re.findall(r"\w{3,}", a.name.lower())}
+    hass.data[f"{DOMAIN}_slowa_domu"] = (time.monotonic(), slowa)
+    return slowa
+
+
+def niepewny_przedmiot(hass, text: str) -> str | None:
+    """Zwraca czasownik, gdy polecenie nie wskazuje niczego znanego w domu (wtedy trzeba dopytać)."""
+    import difflib  # noqa: PLC0415
+
+    m = _CZASOWNIK.match(text or "")
+    if not m:
+        return None
+    if re.search(r"muz|radi|kol[eę]d|piosen|film|serial|bajk|kana[lł]|youtube|netflix|playlist|podcast|minutnik|budzik|stoper|timer",
+                 m["reszta"], re.I):
+        return None
+    slowa = [w for w in re.findall(r"\w+", m["reszta"].lower()) if w not in _OGOLNE]
+    if not slowa:
+        return None
+    znane = _slowa_domu(hass)
+    for w in slowa:
+        if len(w) < 3:
+            continue
+        if w in znane or difflib.get_close_matches(w, znane, n=1, cutoff=0.75) \
+                or any(z.startswith(w[:5]) for z in znane if len(w) >= 5):
+            return None
+    return m["co"]
+
+
 # Słuch Nabu Casa często przekręca „wyłącz” (24.12: „Wyjąć budzik”, „Wyjął światło led”) – popraw na początku zdania.
 _ZLE_WYLACZ = re.compile(r"^\s*(?:wyj[aą][lłć]c?|wyj[eę]ł[aą]?|wy[lł][aą]cz?y?|wy[lł]ancz|wyłonc[zh]?|wyłąć)\s+", re.I)
 
@@ -942,6 +994,15 @@ class DomownikAgent(conversation.ConversationEntity):
             r.async_set_speech("Dobra, będę ściszał telewizor, gdy słucham." if wl
                                else "Dobra, nie ściszam już telewizora, gdy słucham.")
             return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
+        try:
+            if co_ := niepewny_przedmiot(self.hass, text):
+                r = intent.IntentResponse(language=user_input.language)
+                r.async_set_speech("Nie dosłyszałem, co mam zrobić. Powtórz, proszę.")
+                self.hass.data[f"{DOMAIN}_droga"] = "dopytaj"
+                return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id,
+                                                       continue_conversation=True)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Duch: dopytanie", exc_info=True)
         if (m := _MINUTNIK.match(text)) and user_input.device_id:
             try:
                 wynik = await conversation.async_converse(
