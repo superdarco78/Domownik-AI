@@ -29,6 +29,8 @@ _K = "domownik_internet"
 
 _DZIECI = {"kub": ("kub",), "tom": ("tom",)}
 _IMIE = re.compile(r"\b(kub\w*|tom\w*|tomk\w*)", re.I)
+_WSZYSCY = re.compile(r"\b(wszyst\w*|ws\w{0,3}kie\w*|wszędzie|dzieci\w*|chłopak\w*|obu|obydw\w*)", re.I)
+_DZIS = re.compile(r"\b(dzi[śs]\w*|do wieczora|do końca dnia|na dziś)", re.I)
 _ODBLOKUJ = r"odblokuj|odblokować|włącz|włączyć|daj|dać|przywróć|dodaj|puść"
 _ZABLOKUJ = r"zablokuj|zablokować|zablokuj|blokuj|wyłącz|wyłączyć|zabierz|odetnij|odciąć"
 _WZOR = re.compile(rf"\b(?P<co>{_ODBLOKUJ}|{_ZABLOKUJ})\b.*\binternet\w*", re.I)
@@ -39,7 +41,7 @@ _CZAS = re.compile(r"\bna\s+(?:(?P<n>\d+)\s*(?P<j>min\w*|godz\w*|h\b)|(?P<pol>p�
 
 def pasuje(text: str) -> bool:
     t = text or ""
-    return bool((_WZOR.search(t) or _WZOR2.search(t)) and _IMIE.search(t))
+    return bool((_WZOR.search(t) or _WZOR2.search(t)) and (_IMIE.search(t) or _WSZYSCY.search(t)))
 
 
 def _minuty(text: str) -> int:
@@ -59,11 +61,12 @@ def _minuty(text: str) -> int:
 def _cele(hass: HomeAssistant, text: str) -> list[str]:
     t = (text or "").lower()
     imie = _IMIE.search(t)
+    dzieci = [s for s in hass.states.async_all("select") if s.entity_id.endswith("_parental_control")]
     if not imie:
-        return []
+        # „wszystkim / dzieciom” – wszystkie urządzenia z kontrolą rodzicielską (nigdy cały router)
+        return [s.entity_id for s in dzieci] if _WSZYSCY.search(t) else []
     rdzen = "tom" if imie[1].startswith("tom") else "kub"
-    wszystkie = [s for s in hass.states.async_all("select") if s.entity_id.endswith("_parental_control")
-                 and rdzen in (s.entity_id + " " + (s.name or "")).lower()]
+    wszystkie = [s for s in dzieci if rdzen in (s.entity_id + " " + (s.name or "")).lower()]
     if "komputer" in t or "laptop" in t or "pc" in t.split():
         wybrane = [s for s in wszystkie if "komputer" in s.entity_id]
         if "wifi" in t or "wi-fi" in t:
@@ -76,6 +79,8 @@ def _cele(hass: HomeAssistant, text: str) -> list[str]:
 
 def _kto(text: str) -> str:
     imie = _IMIE.search((text or "").lower())
+    if not imie:
+        return "Dzieci"
     return "Tomkowi" if imie and imie[1].startswith("tom") else "Kubie"
 
 
@@ -101,14 +106,22 @@ async def obsluz(hass: HomeAssistant, text: str) -> str:
     cele = _cele(hass, text)
     kto = _kto(text)
     if not cele:
-        return f"Nie widzę u {kto[:-2] if kto.endswith('ie') else kto} żadnego urządzenia z kontrolą internetu."
+        return "Nie widzę tu urządzenia z kontrolą internetu."
     if re.match(_ZABLOKUJ, co):
-        await _ustaw(hass, cele, "block")
         st = _stan(hass)
+        dzis = bool(_DZIS.search(text))
+        koniec = dt_util.as_utc(dt_util.now().replace(hour=23, minute=59, second=0, microsecond=0))
         for eid in cele:
             st["powroty"].pop(eid, None)
+            s_ = hass.states.get(eid)
+            if dzis and s_ and s_.state in ("schedule", "off"):
+                # „dzisiaj” = do końca dnia, potem wraca poprzednie ustawienie (np. harmonogram)
+                st["powroty"][eid] = {"opcja": s_.state, "kiedy": koniec.isoformat()}
+                _zaplanuj(hass, eid, koniec)
         await _zapisz(hass)
-        return f"Zablokowane. {kto} nie ma internetu."
+        await _ustaw(hass, cele, "block")
+        kiedy = " do końca dnia" if dzis else ""
+        return f"Zablokowane{kiedy}. {kto} nie {'mają' if kto == 'Dzieci' else 'ma'} internetu."
     pin = hass.states.get(PIN_ENCJA)
     if pin is None or not (pin.state or "").strip() or pin.state in ("unknown", "unavailable"):
         return "Najpierw ustaw PIN w pomocniku PIN internetu dzieci, wtedy odblokuję."
