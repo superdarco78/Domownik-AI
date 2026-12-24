@@ -35,6 +35,8 @@ async def falszywe_budzenie(hass) -> None:
     st["kiedy"] = teraz
     if sum(1 for t in st["zdarzenia"] if teraz - t < OKNO_S) < ILE:
         return
+    # Dariusz 24.12: NIE zmieniamy sami czułości – „Mało czuły” sprawiał, że Nabu w ogóle się nie budził.
+    return
     sel = _select(hass)
     if sel is None or sel.state == MALO:
         return
