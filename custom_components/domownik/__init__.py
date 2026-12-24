@@ -10,6 +10,8 @@ Warstwy (jak u robotów-towarzyszy):
 
 from __future__ import annotations
 
+from functools import partial
+
 from datetime import timedelta
 import logging
 import re
@@ -137,7 +139,7 @@ class Engine:
         from . import czujnosc  # noqa: PLC0415
 
         self._unsubs.append(
-            async_track_time_interval(self.hass, czujnosc.sprawdz_spokoj, timedelta(hours=1))
+            async_track_time_interval(self.hass, partial(czujnosc.sprawdz_spokoj, self.hass), timedelta(hours=1))
         )
         import time  # noqa: PLC0415
 
