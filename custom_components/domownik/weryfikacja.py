@@ -98,6 +98,14 @@ def async_start(hass: HomeAssistant) -> None:
             return
         d = event.data
         sd = d.get("service_data") or {}
+        # 24.12: AI włącza telewizor bez prądu (niedostępny) – to nic nie da; Duch sam „naciska” zestaw
+        if d.get("domain") == "media_player" and d.get("service") == "turn_on":
+            from . import zestaw  # noqa: PLC0415
+
+            for e in ([sd.get("entity_id")] if isinstance(sd.get("entity_id"), str) else sd.get("entity_id") or []):
+                st_ = hass.states.get(e)
+                if st_ and st_.state == "unavailable" and (znal := zestaw.znajdz_przycisk(hass, e)):
+                    hass.async_create_task(zestaw.nacisnij(hass, znal[0], event.context))
         lista = do_sprawdzenia(d.get("domain", ""), d.get("service", ""), sd.get("entity_id"))
         if lista:
             hass.async_create_task(_sprawdz(d["domain"], d["service"], lista))
