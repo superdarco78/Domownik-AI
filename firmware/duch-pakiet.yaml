@@ -633,10 +633,10 @@ select:
           id(okej_duchu).set_probability_cutoff(250); id(okej_duszku).set_probability_cutoff(186); id(sluchaj_duszku).set_probability_cutoff(237); id(okej_domku).set_probability_cutoff(148);
         } else if (v.rfind("Bardzo", 0) == 0) {
           id(okay_nabu).set_probability_cutoff(143); id(hey_jarvis).set_probability_cutoff(212); id(hey_mycroft).set_probability_cutoff(237);
-          id(okej_duchu).set_probability_cutoff(242); id(okej_duszku).set_probability_cutoff(107); id(sluchaj_duszku).set_probability_cutoff(179); id(okej_domku).set_probability_cutoff(120);
+          id(okej_duchu).set_probability_cutoff(204); id(okej_duszku).set_probability_cutoff(107); id(sluchaj_duszku).set_probability_cutoff(179); id(okej_domku).set_probability_cutoff(120);
         } else {
           id(okay_nabu).set_probability_cutoff(176); id(hey_jarvis).set_probability_cutoff(235); id(hey_mycroft).set_probability_cutoff(242);
-          id(okej_duchu).set_probability_cutoff(247); id(okej_duszku).set_probability_cutoff(120); id(sluchaj_duszku).set_probability_cutoff(214); id(okej_domku).set_probability_cutoff(138);
+          id(okej_duchu).set_probability_cutoff(230); id(okej_duszku).set_probability_cutoff(120); id(sluchaj_duszku).set_probability_cutoff(214); id(okej_domku).set_probability_cutoff(138);
         }
   - platform: template
     id: budzik_dni
