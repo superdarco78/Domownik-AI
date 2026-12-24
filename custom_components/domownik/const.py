@@ -71,6 +71,7 @@ ACTION_PREFIX = "DOMOWNIK_"
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
     "0.10.2": [
+        "💬 Rozmowa trwa po każdej odpowiedzi (też godzina, pogoda, polecenia) – bez ponownego słowa budzenia; koniec na „dzięki” albo ciszę",
         "🔢 Głos czyta liczby słowami z dobrą odmianą: „trzy stopnie”, „cztery i pół stopnia”, „dwadzieścia jeden stopni”",
     ],
     "0.10.1": [

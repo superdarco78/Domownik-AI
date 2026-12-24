@@ -653,9 +653,9 @@ class DomownikAgent(conversation.ConversationEntity):
             n, kiedy = self.hass.data.get(klucz, (0, 0.0))
             n = n + 1 if time.monotonic() - kiedy < 90 else 1
             self.hass.data[klucz] = (n, time.monotonic())
-            # Po wykonanym poleceniu nie słucha dalej (stąd brały się akcje z tła). Po rozmowie: dalej,
-            # gdy padło pytanie albo to dopiero 1.–2. tura.
-            dalej = result.continue_conversation or mowa.rstrip().endswith("?") or (not akcja and n <= 2)
+            # Dariusz 24.12: rozmowa trwa po KAŻDEJ odpowiedzi (godzina, pogoda, polecenia) – bez ponownego
+            # „Okej Duchu”. Koniec: „dzięki / to wszystko / stop” albo cisza (Nabu sam przestaje słuchać).
+            dalej = True
             return dataclasses.replace(result, continue_conversation=dalej)
         except Exception:  # noqa: BLE001
             return result
