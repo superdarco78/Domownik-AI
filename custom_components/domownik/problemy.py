@@ -64,7 +64,10 @@ def dopisz_pytanie(hass: HomeAssistant, mowa: str) -> str | None:
     n = len(lista)
     ile = "jedno nowe powiadomienie" if n == 1 else f"{n} nowe powiadomienia" if n < 5 else f"{n} nowych powiadomień"
     pyt = f" {'Pilne! ' if pilne else ''}Mam {ile} o problemach w domu. Przeczytać?"
-    return (mowa or "").rstrip() + pyt
+    m_ = (mowa or "").rstrip()
+    if m_ and m_[-1] not in ".!?…":
+        m_ += "."
+    return m_ + pyt
 
 
 def odpowiedz_na_tak(hass: HomeAssistant, tekst: str) -> str | None:
