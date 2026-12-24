@@ -70,6 +70,9 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.10.5": [
+        "⚡ Głos rusza szybciej: pierwszy krótki kawałek (do przecinka) mówi od razu, reszta liczy się równolegle w tle",
+    ],
     "0.10.4": [
         "📺 „Włącz/wyłącz telewizję” sam znajduje Twoją automatyzację zestawu i „naciska” jej przycisk jak pilot – od razu, bez AI",
         "🧩 Duch najpierw szuka automatyzacji lub skryptu, który robi całość, zamiast włączać pojedyncze urządzenie",

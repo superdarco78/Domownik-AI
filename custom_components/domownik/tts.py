@@ -242,37 +242,70 @@ class GlosDucha(TextToSpeechEntity):
         """
         from .nabu import bez_paska  # noqa: PLC0415
 
-        tekst = "".join([c async for c in request.message_gen])
-        tekst = bez_paska(tekst) or tekst
+        from .liczby import dla_glosu  # noqa: PLC0415
         from .polszczyzna import oczysc_dla  # noqa: PLC0415
 
-        tekst = oczysc_dla(self.hass, tekst)
-        from .liczby import dla_glosu  # noqa: PLC0415
+        def przygotuj(k: str) -> str:
+            k = bez_paska(k) or k
+            return dla_glosu(oczysc_dla(self.hass, k)).strip()
 
-        tekst = dla_glosu(tekst)
-        kawalki = podziel_na_zdania(tekst)
         t0 = time.monotonic()
-        sem = asyncio.Semaphore(2)
+        sem = asyncio.Semaphore(3)
+        kolejka: asyncio.Queue = asyncio.Queue()
 
         async def jeden(k: str) -> tuple[str, bytes]:
             async with sem:
                 return await self._kawalek(k, request.language, request.options)
 
-        zadania = [asyncio.create_task(jeden(k)) for k in kawalki]
+        def wyslij(k: str) -> None:
+            k = przygotuj(k)
+            if k:
+                kolejka.put_nowait(asyncio.create_task(jeden(k)))
+
+        async def czytaj() -> None:
+            # W LOCIE (24.12): głos rusza, gdy tylko gotowe jest pierwsze zdanie – nie czeka na całą odpowiedź.
+            # Pierwszy kawałek krótki (do przecinka), żeby pierwszy dźwięk był jak najszybciej.
+            bufor, pierwszy = "", True
+            try:
+                async for c in request.message_gen:
+                    bufor += c
+                    while True:
+                        m = _KONIEC_ZDANIA.search(bufor)
+                        if pierwszy and not m and len(bufor) > 60 and (p := bufor.find(", ", 20)) > 0:
+                            wyslij(bufor[:p + 1]); bufor = bufor[p + 2:]; pierwszy = False
+                            continue
+                        if not m:
+                            break
+                        zd, bufor = bufor[:m.start()], bufor[m.end():]
+                        if pierwszy and len(zd) > 60 and (p := zd.find(", ", 20)) > 0:
+                            wyslij(zd[:p + 1]); zd = zd[p + 2:]
+                        wyslij(zd); pierwszy = False
+                if bufor.strip():
+                    wyslij(bufor)
+            finally:
+                kolejka.put_nowait(None)
+
+        czytnik = asyncio.create_task(czytaj())
 
         async def dane() -> AsyncGenerator[bytes]:
+            zadania = []
             try:
-                for i, z in enumerate(zadania):
+                i = 0
+                while (z := await kolejka.get()) is not None:
+                    zadania.append(z)
                     ext, d = await z
                     if i == 0:
                         _stan(self.hass)["pierwszy_dzwiek_s"] = round(time.monotonic() - t0, 2)
                         _glos_rusza(self.hass)
-                    if ext != "mp3" and len(zadania) > 1:
-                        _LOGGER.debug("Kawałek %s nie w mp3 (%s) – pomijam sklejanie", i, ext)
+                    i += 1
                     yield d
             finally:
+                czytnik.cancel()
                 for z in zadania:
                     z.cancel()
+                while not kolejka.empty():
+                    if (z := kolejka.get_nowait()) is not None:
+                        z.cancel()
 
         return TTSAudioResponse("mp3", dane())
 
