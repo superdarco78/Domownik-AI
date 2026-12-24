@@ -70,6 +70,9 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.10.2": [
+        "🔢 Głos czyta liczby słowami z dobrą odmianą: „trzy stopnie”, „cztery i pół stopnia”, „dwadzieścia jeden stopni”",
+    ],
     "0.10.1": [
         "📱 Telefon: tekst i głos dostają to samo gotowe zdanie naraz (bez surowego tekstu na żywo i znaczników)",
         "🗣️ Telefon słucha dalej po odpowiedzi; powtórzone „Okej Nabu” w trakcie rozmowy = „Słucham.”",

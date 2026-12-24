@@ -229,7 +229,9 @@ class GlosDucha(TextToSpeechEntity):
 
         from .polszczyzna import oczysc_dla  # noqa: PLC0415
 
-        wynik = await self._kawalek(oczysc_dla(self.hass, bez_paska(message) or message), language, options)
+        from .liczby import dla_glosu  # noqa: PLC0415
+
+        wynik = await self._kawalek(dla_glosu(oczysc_dla(self.hass, bez_paska(message) or message)), language, options)
         _glos_rusza(self.hass)
         return wynik
 
@@ -245,6 +247,9 @@ class GlosDucha(TextToSpeechEntity):
         from .polszczyzna import oczysc_dla  # noqa: PLC0415
 
         tekst = oczysc_dla(self.hass, tekst)
+        from .liczby import dla_glosu  # noqa: PLC0415
+
+        tekst = dla_glosu(tekst)
         kawalki = podziel_na_zdania(tekst)
         t0 = time.monotonic()
         sem = asyncio.Semaphore(2)
