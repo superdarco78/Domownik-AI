@@ -118,7 +118,7 @@ def house_snapshot(hass: HomeAssistant) -> str:
         out.append("UWAGA, alarm czujnika: " + ", ".join(alarms) + ".")
 
     # 24.12: diody routera, zegarek AWTRIX, pierścień Nabu to nie lampy – Dariusz nie chce ich słyszeć w „co świeci”
-    _nie_lampy = ("gt_ax", "router", "awtrix", "matrix", "zegar", "pierscien", "nabu", "_led_", "status")
+    _nie_lampy = ("gt_ax", "router", "awtrix", "matrix", "zegar", "pierscien", "nabu", "_led_", "status", "aura", "rolety_", "sterowanie")
     lights = [s for s in hass.states.async_all("light") if s.state == STATE_ON
               and not any(x in s.entity_id or x in (s.name or "").lower() for x in _nie_lampy)]
     if lights:
