@@ -236,6 +236,10 @@ _ZESTAW_TV = re.compile(
     r"^\s*(?:a\s+|to\s+|prosz[eę]\s+)?(?P<co>w[lł][aą]cz|odpal|zapal|uruchom|pu[sś][cć]|wy[lł][aą]cz|zga[sś]|zamknij)\s+"
     r"(?:mi\s+|nam\s+)?(?:ten\s+|t[eę]\s+)?(?P<nazwa>[\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ ]{2,40}?)\s*(?:,?\s*prosz[eę])?\s*[.!]?\s*$",
     re.I)
+# „ustaw budzik/minutnik za minutę” = minutnik w Nabu od razu (wbudowane HA), bez AI
+_MINUTNIK = re.compile(
+    r"^\W*(?:ustaw|nastaw|w[lł][aą]cz|zr[oó]b|daj|odpal)\s+(?:mi\s+)?(?:budzik|minutnik|timer|alarm|stoper)\s+"
+    r"(?:za|na)\s+(?P<ile>[\wąćęłńóśźż ]{2,30}?)\s*[.!]?\s*$", re.I)
 _NIE_SZYBKO = re.compile(r"zamek|zamk[aiu]\b|zamkiem|drzwi|bram|alarm|gara[zż]|i powiedz|a potem|oraz|wszystk|\b(je|go|to)\b", re.I)
 
 
@@ -281,9 +285,8 @@ def _styl_tury(hass) -> str:
     linia = "STYL TEJ ODPOWIEDZI: 1–2 krótkie zdania, potocznie, jak kumpel."
     if poczatki:
         linia += " Nie zaczynaj tak jak ostatnio (" + "; ".join(f"„{p}…”" for p in poczatki) + ")."
-    linia += " Przy wykonanym poleceniu możesz (nie zawsze) wtrącić coś w stylu: " + ", ".join(
-        f"„{p}”" for p in random.sample(_POWIEDZONKA, 3)
-    ) + " – albo własne, byle nie to samo co zwykle."
+    # Dariusz 24.12: doklejki typu „załatwione” brzmią sztucznie – po poleceniu mów naturalnie, co zrobione.
+    linia += " Po wykonanym poleceniu powiedz naturalnie, co zrobiłeś, bez doklejek typu „załatwione”, „się robi”."
     return linia
 
 
@@ -656,6 +659,10 @@ class DomownikAgent(conversation.ConversationEntity):
             t = (user_input.text or "").strip()
             if len(t.split()) > 2 or _SZYBKIE.search(t) or _TAK_NIE.search(t) or _KONIEC.search(t):
                 return False
+            # 24.12: „Wyjąć budzik” (= wyłącz budzik) wpadło w szum – polecenia z urządzeniem nie są szumem
+            if re.search(r"budzik|minutnik|timer|alarm|stop|zatrzym|cisz|wy[lł]|w[lł][aą]c|wyj|zga[sś]|telew|tv|radi|[sś]wiat|lamp|g[lł]o[sś]",
+                         t, re.I):
+                return False
             return True
         except Exception:  # noqa: BLE001
             return False
@@ -914,6 +921,19 @@ class DomownikAgent(conversation.ConversationEntity):
             r.async_set_speech("Dobra, będę ściszał telewizor, gdy słucham." if wl
                                else "Dobra, nie ściszam już telewizora, gdy słucham.")
             return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
+        if (m := _MINUTNIK.match(text)) and user_input.device_id:
+            try:
+                wynik = await conversation.async_converse(
+                    self.hass, text=f"ustaw minutnik na {m['ile']}", conversation_id=None, context=user_input.context,
+                    language=user_input.language, agent_id="conversation.home_assistant",
+                    device_id=user_input.device_id, satellite_id=user_input.satellite_id)
+                if wynik.response.response_type == intent.IntentResponseType.ACTION_DONE:
+                    self.hass.data[f"{DOMAIN}_droga"] = "szybka"
+                    wynik.response.async_set_speech(f"Dobra, zadzwonię za {m['ile']}.")
+                    return conversation.ConversationResult(response=wynik.response,
+                                                           conversation_id=user_input.conversation_id)
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Duch: szybki minutnik", exc_info=True)
         if m := _ZESTAW_TV.match(text):
             from . import zestaw  # noqa: PLC0415
 

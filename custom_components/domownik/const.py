@@ -70,6 +70,12 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.10.8": [
+        "⏱️ „Ustaw budzik za minutę” od razu, bez myślenia: „Dobra, zadzwonię za minutę.”",
+        "🗣️ Bez doklejek typu „załatwione” po poleceniach",
+        "🔕 „Wyłącz budzik” w dalszej rozmowie nie jest już brany za szum",
+        "💡 Pierścień zawsze gaśnie po pokazaniu koloru",
+    ],
     "0.10.7": [
         "🗣️ Nazwy urządzeń mówi po ludzku – bez kodów modeli, [LG], „v2”, emotek i literówek z nazw encji",
     ],
