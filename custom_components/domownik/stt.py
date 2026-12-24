@@ -44,9 +44,14 @@ class UchoDucha(stt.SpeechToTextEntity):
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
 
+    def _chmura(self) -> bool:
+        # Dariusz 24.12: słuch tylko przez chmurę Nabu Casa (Gemini nie jest potrzebne do słuchania).
+        # Ucho zostaje pośrednikiem, żeby działał odcisk głosu i pomiar głośności.
+        return bool(self._opcja("ucho_chmura", True))
+
     def _zrodlo(self):
         try:
-            return stt.async_get_speech_to_text_entity(self.hass, ZRODLO)
+            return stt.async_get_speech_to_text_entity(self.hass, SZYBKIE_UCHO if self._chmura() else ZRODLO)
         except Exception:  # noqa: BLE001
             return None
 
@@ -143,7 +148,7 @@ class UchoDucha(stt.SpeechToTextEntity):
 
     async def _wyscig(self, metadata, zrodlo_strumien, metoda):
         """Ten sam dźwięk idzie naraz do dwóch uszu. Proste polecenie bierzemy z szybszego."""
-        szybkie = self._szybkie()
+        szybkie = None if self._chmura() else self._szybkie()
         if szybkie is None:
             return await metoda(metadata, zrodlo_strumien)
         from .conversation import _NIE_SZYBKO, _SZYBKIE  # noqa: PLC0415
@@ -207,4 +212,4 @@ class UchoDucha(stt.SpeechToTextEntity):
     @property
     def extra_state_attributes(self):
         o = self.hass.data.get(sytuacja.KLUCZ, {}).get("ostatni")
-        return {"zrodlo": ZRODLO, "ostatnio": o[0] if o else None, "ostatnio_db": round(o[1], 1) if o else None}
+        return {"zrodlo": SZYBKIE_UCHO if self._chmura() else ZRODLO, "ostatnio": o[0] if o else None, "ostatnio_db": round(o[1], 1) if o else None}

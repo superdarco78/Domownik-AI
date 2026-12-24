@@ -34,6 +34,20 @@ _FACT = re.compile(r"\b(lubi[eę]|nie lubi[eę]|wol[eę]|uwielbiam|nie znosz[eę
 _THANKS = re.compile(r"\b(dzi[eę]ki|dzi[eę]kuj[eę]|super|sztos|fajnie|dobra robota)\b", re.I)
 _SHUSH = re.compile(r"\b(nie zawracaj|daj spok[oó]j|nie m[oó]w mi o tym|przesta[nń] gada[cć]|cicho b[aą]d[zź])\b", re.I)
 _SAD = re.compile(r"\b(smutn|zm[eę]czon|padni[eę]t|chor[ya]|boli mnie|kiepsk|wkurzon)\w*", re.I)
+_AWARIA = re.compile(
+    r"(brakuje środków|środków na koncie|insufficient|quota|billing|credit balance|rate.?limit|overloaded"
+    r"|unexpected error|an error occurred|error talking|Sorry, I had a problem)", re.I)
+
+
+def _awaria_mozgu(result) -> bool:
+    """Mózg czasem zamiast błędu zwraca zwykłe zdanie z komunikatem dostawcy (np. brak środków)."""
+    try:
+        mowa = result.response.speech.get("plain", {}).get("speech", "") or ""
+    except Exception:  # noqa: BLE001
+        return False
+    return bool(_AWARIA.search(mowa)) and len(mowa) < 400
+
+
 _ERR = "Przepraszam, coś mi się zacięło w głowie. Spróbuj za chwilę jeszcze raz."
 
 
@@ -1286,9 +1300,14 @@ class DomownikAgent(conversation.ConversationEntity):
                     extra_system_prompt=prompt,
                 )
             except Exception:  # noqa: BLE001
+                _LOGGER.warning("Duch: mózg %s nie odpowiedział, próbuję zapasowego", brain, exc_info=True)
                 result = None
-            if result and result.response.response_type != intent.IntentResponseType.ERROR:
+            if result and result.response.response_type != intent.IntentResponseType.ERROR and not _awaria_mozgu(result):
                 break
+            if result is not None:
+                _LOGGER.warning("Duch: mózg %s zwrócił błąd, próbuję zapasowego", brain)
+            result = None
+            cid = None  # zapasowy mózg zaczyna własną rozmowę, nie dostaje numeru z innego
         if result is None or result.response.response_type == intent.IntentResponseType.ERROR:
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech(_ERR)

@@ -70,6 +70,11 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.11.0": [
+        "🧠 Gdy mózg nie odpowiada (np. brak środków u dostawcy), Duch sam przechodzi na zapasowy, bez dziwnych komunikatów",
+        "👂 Słuch przez chmurę Nabu Casa, a Duch dalej rozpoznaje głosy domowników",
+        "🌙 Nocna nauka rusza tylko, gdy serwer ma luz",
+    ],
     "0.10.9": [
         "👂 Domyśla się przekręconych słów (\u201eZapach świat\u201d = \u201ezapal światło\u201d), a gdy nie wie – dopytuje zamiast zgadywać",
         "🧠 Uczy się od razu: gdy nie dosłyszał, a Ty powtórzysz, zapamiętuje to na następny raz",

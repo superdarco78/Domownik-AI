@@ -366,6 +366,12 @@ class Engine:
     # ---------- noc: nauka ----------
     async def _nightly(self, _now=None) -> None:
         from .rece import _engine  # noqa: PLC0415
+        from .kronika import poczekaj_na_spokoj  # noqa: PLC0415
+
+        # nocna nauka tylko gdy serwer ma luz (NUC nie może wyć w nocy)
+        if not await poczekaj_na_spokoj(self.hass, 40):
+            _LOGGER.info("Duch: nocna nauka przełożona – serwer zajęty")
+            return
 
         if _engine(self.hass) is self and self.options.get("samonaprawa", True):
             from . import noc  # noqa: PLC0415
