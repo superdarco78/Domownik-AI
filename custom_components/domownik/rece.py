@@ -230,10 +230,35 @@ class Szukaj(llm.Tool):
                     warianty |= {pelne, pelne[:-1]}
             slowa.append(warianty)
         trafienia = []
+        try:
+            from homeassistant.components.automation import entities_in_automation  # noqa: PLC0415
+            from homeassistant.components.script import entities_in_script  # noqa: PLC0415
+            from homeassistant.helpers import entity_registry as _er  # noqa: PLC0415
+
+            _reg = _er.async_get(hass)
+        except Exception:  # noqa: BLE001
+            entities_in_automation = entities_in_script = None
+
+        def _co_rusza(st) -> str:
+            """Automatyzacja/skrypt: nazwy i aliasy urządzeń, które rusza – żeby „telewizor” znalazł Sterowanie-Zestawem."""
+            if st.domain not in ("automation", "script") or not entities_in_automation:
+                return ""
+            try:
+                ids = (entities_in_automation if st.domain == "automation" else entities_in_script)(hass, st.entity_id)
+            except Exception:  # noqa: BLE001
+                return ""
+            out_ = []
+            for e in ids[:40]:
+                if x := hass.states.get(e):
+                    out_.append(x.name or "")
+                if (w := _reg.async_get(e)) is not None:
+                    out_ += [str(a) for a in (w.aliases or set()) if a]
+            return " ".join(out_)
+
         for st in hass.states.async_all(dom or None):
             name = st.name or st.entity_id
             area = _area_name(hass, st.entity_id)
-            tekst = _norm(f"{name} {st.entity_id} {area}")
+            tekst = _norm(f"{name} {st.entity_id} {area} {_co_rusza(st)}")
             ile = sum(1 for war in slowa if any(v in tekst for v in war))
             if slowa and ile == 0:
                 continue
