@@ -48,6 +48,9 @@ def pasuje(text: str) -> bool:
         return False
     if _WZOR.search(t) or _WZOR2.search(t):
         return True
+    # samo „odblokuj” / „zablokuj” (ew. „wszystko”, „to”) = internet dzieci
+    if re.fullmatch(r"\W*(odblokuj|zablokuj|blokuj|odblokować|zablokować)(\s+(wszystko|wszystkich|to|go|ich))?\W*", t, re.I):
+        return True
     # „odblokuj u Kuby” / „zablokuj Tomkowi” – bez słowa internet, ale z imieniem dziecka
     return bool(re.search(r"\b(odblokuj\w*|zablokuj\w*|blokuj\w*|odetnij)\b", t, re.I) and _IMIE.search(t)
                 and not re.search(r"\b(drzwi|zam\w*|bram\w*|telefon zgubi|ekran)\b", t, re.I))
@@ -92,7 +95,7 @@ def _kto(text: str) -> str:
     imie = _IMIE.search((text or "").lower())
     if not imie:
         return "Dzieci"
-    return "Tomkowi" if imie and imie[1].startswith("tom") else "Kubie"
+    return "Tomek" if imie[1].startswith("tom") else "Kuba"
 
 
 def _stan(hass) -> dict:
@@ -148,7 +151,7 @@ async def obsluz(hass: HomeAssistant, text: str) -> str:
         "data": {"tag": f"duch_pin_{nr}", "actions": [
             {"action": f"{_AKCJA}{nr}", "title": "Wpisz PIN", "behavior": "textInput"}]},
     }, blocking=False)
-    return "Wysłałem prośbę o PIN na telefon Darka. Odblokuję, jak go wpisze."
+    return "Wysłałem prośbę o PIN na telefon. Wpisz go w powiadomieniu, a odblokuję."
 
 
 async def _powrot(hass, eid: str) -> None:

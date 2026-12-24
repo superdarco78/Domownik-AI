@@ -18,11 +18,48 @@ def _stan(hass) -> dict:
     return hass.data.setdefault(_KLUCZ, {"zgloszone": set(), "czeka": [], "pytal": 0.0})
 
 
+_RODZAJ = {"window": "czujnik okna", "door": "czujnik drzwi", "opening": "czujnik otwarcia", "motion": "czujnik ruchu",
+           "occupancy": "czujnik obecności", "moisture": "czujnik zalania", "smoke": "czujnik dymu",
+           "temperature": "termometr", "humidity": "czujnik wilgotności", "gas": "czujnik gazu"}
+
+
+def _ludzka_nazwa(hass, st) -> str:
+    """„Kontaktron Rezerwa Nowy Okno” → „czujnik okna w kuchni” (rodzaj z urządzenia + pokój)."""
+    try:
+        from homeassistant.helpers import area_registry as ar, entity_registry as er  # noqa: PLC0415
+
+        reg = er.async_get(hass)
+        ent = reg.async_get(st.entity_id)
+        if ent and ent.device_id:
+            from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
+
+            dev = dr.async_get(hass).async_get(ent.device_id)
+            rodzaj = None
+            for e in er.async_entries_for_device(reg, ent.device_id):
+                s2 = hass.states.get(e.entity_id)
+                dc = s2.attributes.get("device_class") if s2 else None
+                if dc in _RODZAJ and dc != "battery":
+                    rodzaj = _RODZAJ[dc]
+                    if e.domain == "binary_sensor":
+                        break
+            area_id = ent.area_id or (dev.area_id if dev else None)
+            pokoj = ar.async_get(hass).async_get_area(area_id).name if area_id else None
+            if rodzaj:
+                return f"{rodzaj} ({pokoj})" if pokoj else rodzaj
+    except Exception:  # noqa: BLE001
+        pass
+    from .tts import po_ludzku  # noqa: PLC0415
+
+    return po_ludzku(st.name or st.entity_id)
+
+
 def zbierz(hass: HomeAssistant) -> list[str]:
     wynik: list[str] = []
     for st in hass.states.async_all(("sensor", "binary_sensor")):
         dc = st.attributes.get("device_class")
-        nazwa = st.name or st.entity_id
+        if not ((st.domain == "sensor" and dc == "battery") or (st.domain == "binary_sensor" and st.state == "on")):
+            continue
+        nazwa = _ludzka_nazwa(hass, st)
         if st.domain == "sensor" and dc == "battery":
             try:
                 v = float(st.state)

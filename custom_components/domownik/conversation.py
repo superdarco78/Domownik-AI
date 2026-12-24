@@ -343,7 +343,7 @@ def popraw_pisownie(t: str, dodatkowe: set[str] | None = None) -> str:
                 reszta = lw[len(c):]
                 bl = difflib.get_close_matches(reszta, lista, n=1, cutoff=0.75)
                 return (c.capitalize() if w[0].isupper() else c) + " " + (bl[0] if bl else reszta)
-        if bl := difflib.get_close_matches(lw, lista, n=1, cutoff=0.8):
+        if (bl := difflib.get_close_matches(lw, lista, n=1, cutoff=0.8)) and abs(len(bl[0]) - len(lw)) <= 2:
             z = bl[0]
             # odmiana tego samego słowa („lampkę” ~ „lampka”, „internetowe” ~ „internet”) – zostaw
             if lw.startswith(z) or z.startswith(lw) or any(lw[:-k] == z[:-j] for k in (1, 2) for j in (1, 2)):
@@ -528,7 +528,7 @@ def co_zrobione(hass, wpisy: list[dict]) -> str:
         niedostepne = []
         for eid in re.findall(r"[a-z_]+\.[a-z0-9_]+", str(w.get("encja", ""))):
             st = hass.states.get(eid)
-            if st is None or st.state in ("unavailable", "unknown"):
+            if st is None or getattr(st, "state", None) in ("unavailable", "unknown"):
                 # urządzenie nie odpowiada – nie udajemy, że coś zrobiliśmy
                 niedostepne.append(st.name if st else eid)
                 continue
