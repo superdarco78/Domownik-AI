@@ -548,6 +548,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_reload))
     _register_services(hass)
+    from . import internet  # noqa: PLC0415
+
+    await internet.async_setup(hass)
     from .rece import async_register  # noqa: PLC0415
 
     async_register(hass)

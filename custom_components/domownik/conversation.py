@@ -1073,6 +1073,17 @@ class DomownikAgent(conversation.ConversationEntity):
                 self.hass.data[f"{DOMAIN}_droga"] = "szybka"
                 return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id,
                                                        continue_conversation=True)
+        from . import internet  # noqa: PLC0415
+
+        if internet.pasuje(text):
+            r = intent.IntentResponse(language=user_input.language)
+            try:
+                r.async_set_speech(await internet.obsluz(self.hass, text))
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning("Duch: internet dzieci", exc_info=True)
+                r.async_set_speech("Router nie odpowiada, internetu teraz nie zmienię.")
+            self.hass.data[f"{DOMAIN}_droga"] = "szybka"
+            return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
         if (m := _MINUTNIK.match(text)) and user_input.device_id:
             try:
                 wynik = await conversation.async_converse(

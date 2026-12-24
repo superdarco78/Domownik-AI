@@ -70,6 +70,9 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.11.1": [
+        "🔐 Internet dzieci głosem: „zablokuj internet Kubie” od razu, „odblokuj internet Kubie na godzinę” dopiero po PIN-ie wpisanym w telefonie Darka; potem sam blokuje z powrotem",
+    ],
     "0.11.0": [
         "🧠 Gdy mózg nie odpowiada (np. brak środków u dostawcy), Duch sam przechodzi na zapasowy, bez dziwnych komunikatów",
         "👂 Słuch przez chmurę Nabu Casa, a Duch dalej rozpoznaje głosy domowników",
