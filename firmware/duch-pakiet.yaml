@@ -33,6 +33,11 @@ micro_wake_word:
       id: okej_domku
       internal: true
       probability_cutoff: 0.58
+    # 3.5 (24.12): Okej Echo wraca na prośbę Dariusza – ostry próg 0.99 (wcześniej przy 0.5 budził się sam).
+    - model: ${duch_url}/wakeword/model/okej_echo.json
+      id: okej_echo
+      internal: true
+      probability_cutoff: 0.99
 
 globals:
   - id: pomodoro_faza
@@ -296,6 +301,29 @@ switch:
       - micro_wake_word.enable_model: okej_domku
     turn_off_action:
       - micro_wake_word.disable_model: okej_domku
+  - platform: template
+    id: slowo_okej_echo
+    name: "👂 Słowo: Okej Echo"
+    icon: mdi:ear-hearing
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - micro_wake_word.enable_model: okej_echo
+    turn_off_action:
+      - micro_wake_word.disable_model: okej_echo
+  # Fabryczne „Okay Nabu” zawsze razem ze słowami Ducha (HA może je wyłączyć slotem – interwał włącza z powrotem).
+  - platform: template
+    id: slowo_okay_nabu
+    name: "👂 Słowo: Okay Nabu"
+    icon: mdi:ear-hearing
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - micro_wake_word.enable_model: okay_nabu
+    turn_off_action:
+      - micro_wake_word.disable_model: okay_nabu
   - platform: template
     id: budzik_wlaczony
     name: "⏰ Budzik włączony"
@@ -1069,6 +1097,16 @@ script:
             - switch.turn_off: szum_wlaczony
 
 interval:
+  - interval: 20s
+    then:
+      - if:
+          condition:
+            and:
+              - switch.is_on: slowo_okay_nabu
+              - not:
+                  micro_wake_word.model_is_enabled: okay_nabu
+          then:
+            - micro_wake_word.enable_model: okay_nabu
   # Koniec dzwonienia budzika: klik / „stop” = drzemka, przytrzymanie lub przycisk = wyłącz.
   - interval: 500ms
     then:
