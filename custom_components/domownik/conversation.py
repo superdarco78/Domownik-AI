@@ -769,8 +769,13 @@ class DomownikAgent(conversation.ConversationEntity):
                 tv = bool(user_input.satellite_id) and self._tv_gra()
                 g = glos.przy_rozmowie(self.hass, person, tv)
                 po_glosie, glos_dziecka, zapytaj_kto = g["kto"], g["dziecko"], g["zapytaj"]
-                if g.get("obcy") and opts.get("filtr_glosu_tv", True) and not _SZYBKIE.search(text) \
+                krotkie_z_tv = (tv and not person and not g.get("kto") and len(text.split()) <= 3
+                                and time.monotonic() - self.hass.data.get(
+                                    f"{DOMAIN}_ciagla_{user_input.satellite_id}", (0, -999.0))[1] > 30)
+                if (g.get("obcy") or krotkie_z_tv) and opts.get("filtr_glosu_tv", True) and not _SZYBKIE.search(text) \
                         and not re.search(r"\b(duch\w*|echo|domk\w*|duszk\w*)\b", text, re.I):
+                    # Też: TV gra, nieznany głos i 1–3 słowa, które nie są jasnym poleceniem („Babcia wyciszyła”,
+                    # „Odłącz power”, „kultur”) – to telewizor, nie domownik. Nic nie rób.
                     # TV gra, a głos nie pasuje do nikogo z domu – to pewnie telewizor: cisza
                     response = intent.IntentResponse(language=user_input.language)
                     response.async_set_speech("")
