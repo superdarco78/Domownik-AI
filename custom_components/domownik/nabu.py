@@ -151,7 +151,10 @@ async def _blysk(hass, g: dict, kolor, poziom=100, na_s: float = 2.0) -> None:
         return
     if stare:
         await _usluga(hass, "light", "turn_on", {"entity_id": p, **stare, "effect": "None"} if g.get("poziom") else {"entity_id": p, **stare})
-    if not przed or przed.state != "on":
+    # Dariusz 24.12: w spoczynku pierścień ZGASZONY. Nakładające się błyski widziały „on” od poprzedniego
+    # i zostawiały pierścień świecący (żółty po światłach) – gaś zawsze, chyba że świeciła lampka nocna.
+    lampka = next((s for s in hass.states.async_all("switch") if "lampka_nocna_pierscien" in s.entity_id), None)
+    if not (lampka and lampka.state == "on"):
         await _usluga(hass, "light", "turn_off", {"entity_id": p})
 
 
