@@ -77,12 +77,117 @@ async def wykonaj(hass, uslugi: list[dict], context) -> str:
     return f"{slowo} {', '.join(po_ludzku(n).lower() for n in nazwy[:4])}."
 
 
+_UDANE = ("ai", "szybka", "wyuczone", "ai_zgadl")
+_NIEUDANE = ("ai", "ai_zgadl", "dopytaj")
+
+
+def _podobne(a: str, b: str) -> bool:
+    """Przekręcone i poprawne zdanie brzmią podobnie albo mają ten sam czasownik („zapal w kierunku” ~ „zapal w kuchni”)."""
+    import difflib  # noqa: PLC0415
+
+    if not a or not b or a == b:
+        return False
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.5 or a.split()[0] == b.split()[0]
+
+
+def _zwyczaj(teraz_h: int, uslugi: list[dict]) -> None:
+    """Co domownicy zwykle robią o tej godzinie (do domysłów przy niepełnym poleceniu)."""
+    zw = _dane.setdefault("zwyczaje", {})
+    for w in uslugi:
+        for e in w["encje"]:
+            k = f"{teraz_h}|{w['usluga']}|{e}"
+            zw[k] = zw.get(k, 0) + 1
+    if len(zw) > 600:
+        for k in sorted(zw, key=zw.get)[:100]:
+            zw.pop(k, None)
+
+
+def zwyczaje_teraz(hass, godzina: int) -> str:
+    """Linijka do mózgu: „o tej porze zwykle: wyłącz lampka nocna (5×) …” – godzina ±1."""
+    zw = _dane.get("zwyczaje", {})
+    licz: dict = {}
+    for k, n in zw.items():
+        h, u, e = k.split("|", 2)
+        if abs(int(h) - godzina) <= 1 or abs(int(h) - godzina) == 23:
+            licz[(u, e)] = licz.get((u, e), 0) + n
+    top = [x for x in sorted(licz.items(), key=lambda x: -x[1]) if x[1] >= 2][:4]
+    if not top:
+        return ""
+    czesci = []
+    for (u, e), n in top:
+        st = hass.states.get(e)
+        czesci.append(f"{_CZAS.get(u.partition('.')[2], u)} {st.name if st else e} ({n}×)")
+    return ("ZWYCZAJE O TEJ PORZE (gdy polecenie jest niepełne, np. samo „zgaś”/„włącz”, wybierz stąd): "
+            + "; ".join(czesci) + ".")
+
+
+def lekcje(t: str) -> str:
+    """Linijka do mózgu: co domownik cofnął po takich słowach – tego nie powtarzać."""
+    lk = _dane.get("cofniete", {}).get(_norm(t))
+    if not lk:
+        return ""
+    return ("LEKCJA Z COFNIĘCIA: po tych słowach ostatnio zrobiłeś " + ", ".join(lk[:3])
+            + " i domownik to zaraz cofnął – zrób coś innego (najbliższe pasujące), nie to samo.")
+
+
+_wykonane: dict = {}  # encja → (tekst, usługa, kiedy)
+_PRZECIWNE = {"turn_on": "off", "turn_off": "on", "open_cover": "closed", "close_cover": "open"}
+
+
+def sledz_cofniecia(hass) -> None:
+    """Nauka z „nie”: Duch coś włączył, a domownik w ciągu 2 min to wyłączył – zapamiętaj jako złe."""
+    from homeassistant.const import EVENT_STATE_CHANGED  # noqa: PLC0415
+
+    def _na_zmiane(ev) -> None:
+        e = ev.data.get("entity_id")
+        w = _wykonane.get(e)
+        if not w:
+            return
+        tekst, usl, kiedy = w
+        dt = time.monotonic() - kiedy
+        if dt > 120:
+            _wykonane.pop(e, None)
+            return
+        nowy = ev.data.get("new_state")
+        if dt < 4 or not nowy or nowy.state != _PRZECIWNE.get(usl.partition(".")[2]):
+            return
+        _wykonane.pop(e, None)
+        k = _norm(tekst)
+        _dane.setdefault("polecenia", {}).pop(k, None)
+        cf = _dane.setdefault("cofniete", {})
+        cf[k] = ([f"{usl} {nowy.name}"] + [x for x in cf.get(k, []) if nowy.name not in x])[:3]
+        if len(cf) > 200:
+            cf.pop(next(iter(cf)))
+        if _store:
+            _store.async_delay_save(lambda: _dane, 5)
+
+    hass.bus.async_listen(EVENT_STATE_CHANGED, _na_zmiane)
+
+
 def zapisz_wynik(hass, kto: str, tekst: str, droga: str, uslugi: list[dict] | None = None) -> None:
     """Wołane po każdej odpowiedzi. Uczy się z pary: nie dosłyszał → powtórzone w ciągu 60 s i udane.
     Do tego: polecenie, które AI wykonało, zapamiętuje; po 2 takich samych razach robi je samo."""
     teraz = time.monotonic()
     prev = _ostatnie.get(kto)
-    _ostatnie[kto] = (tekst, droga, teraz)
+    _ostatnie[kto] = (tekst, droga, teraz, bool(uslugi))
+    try:
+        if droga in ("ai", "wyuczone", "ai_zgadl") and (zrob := _do_nauki(uslugi)):
+            from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+            _zwyczaj(dt_util.now().hour, zrob)
+            for w in zrob:
+                for e in w["encje"]:
+                    _wykonane[e] = (tekst, w["usluga"], teraz)
+        # Przepisywanie pomyłek (jak w dużych asystentach): nic nie zrobił, a zaraz potem podobne zdanie
+        # się udało – od teraz przekręcone = to udane, dla wszystkich domowników.
+        if (prev and teraz - prev[2] < 90 and prev[1] in _NIEUDANE and not (prev[3] if len(prev) > 3 else False)
+                and droga in _UDANE and (uslugi or droga == "szybka")
+                and _podobne(_norm(prev[0]), _norm(tekst)) and 2 <= len(_norm(prev[0]).split()) <= 8):
+            _dane["slownik"][_norm(prev[0])] = tekst
+            if len(_dane["slownik"]) > 300:
+                _dane["slownik"].pop(next(iter(_dane["slownik"])))
+    except Exception:  # noqa: BLE001
+        pass
     pol = _dane.setdefault("polecenia", {})
     zmiana = False
     if prev and teraz - prev[2] < 60 and prev[1] in ("ai", "wyuczone") and _ZLE.search(tekst or ""):
@@ -95,7 +200,7 @@ def zapisz_wynik(hass, kto: str, tekst: str, droga: str, uslugi: list[dict] | No
         if len(pol) > 300:
             pol.pop(next(iter(pol)))
         zmiana = True
-    if zmiana and _store:
+    if _store:
         _store.async_delay_save(lambda: _dane, 5)
     if not prev or teraz - prev[2] > 60 or prev[1] not in ("dopytaj",):
         return

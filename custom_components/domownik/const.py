@@ -70,6 +70,12 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.13.0": [
+        "📝 Sam przepisuje pomyłki: gdy coś nie wyszło, a zaraz potem podobne zdanie zadziałało, zapamiętuje to na stałe",
+        "↩️ Uczy się z cofnięć: gdy po jego akcji ktoś od razu to odwróci, następnym razem zrobi coś innego",
+        "🕘 Zna zwyczaje o tej porze: samo „zgaś” wieczorem = to, co zwykle gasicie; na „czemu?” odpowiada jednym zdaniem",
+        "🚶 Obchód domu: padnięte integracje sam uruchamia ponownie, a o głośniku bez sieci daje znać",
+    ],
     "0.12.1": [
         "🎯 Przekręcona nazwa („Zapal w kierunku”) – zgaduje najbliższe urządzenie i robi, zamiast dopytywać",
         "🤫 Strzępki z telewizora i rozmów („No, fajnie, że”, „Czekaj, chwilę”) – nie odpowiada na nie",

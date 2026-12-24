@@ -1192,6 +1192,10 @@ class DomownikAgent(conversation.ConversationEntity):
                 r = intent.IntentResponse(language=user_input.language)
                 r.async_set_speech(await nauka_sluchu.wykonaj(self.hass, wyu, user_input.context))
                 self.hass.data[f"{DOMAIN}_droga"] = "wyuczone"
+                self.hass.data[f"{DOMAIN}_tura_uslugi"] = [
+                    {"usluga": w["usluga"], "encja": ", ".join(w["encje"]), "dane": {}} for w in wyu]
+                self.hass.data[f"{DOMAIN}_dlaczego"] = (f"na słowa „{text}” już kilka razy to samo zrobiłem "
+                                                       "i było dobrze, więc zapamiętałem")
                 return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id,
                                                        continue_conversation=True)
             except Exception:  # noqa: BLE001
@@ -1404,6 +1408,20 @@ class DomownikAgent(conversation.ConversationEntity):
             _LOGGER.debug("Nastrój: pominięty", exc_info=True)
         if note:
             dyn.append(note.strip())
+        try:
+            from . import nauka_sluchu as _ns  # noqa: PLC0415
+
+            if lk := _ns.lekcje(text):
+                dyn.append(lk)
+            if przekrecone or len(text.split()) <= 3:
+                if zw := _ns.zwyczaje_teraz(self.hass, teraz.hour):
+                    dyn.append(zw)
+            if re.search(r"\b(czemu|dlaczego|po co|z jakiego powodu)\b", text, re.I):
+                powod = self.hass.data.get(f"{DOMAIN}_dlaczego", "")
+                dyn.append("PYTANIE „CZEMU?”: odpowiedz JEDNYM zdaniem, podając prawdziwy powód ostatniego działania "
+                           "(z TWOICH OSTATNICH DZIAŁAŃ, zwyczajów albo lekcji). " + (f"Ostatni powód: {powod}." if powod else ""))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Duch: lekcje/zwyczaje", exc_info=True)
         if przekrecone:
             dyn.append("SŁUCH PRZEKRĘCIŁ NAZWĘ: w poleceniu jest czynność, ale nazwa nie pasuje do żadnego urządzenia. "
                        "Dopasuj do urządzenia o najbardziej podobnym brzmieniu (np. „w kierunku” = „w kuchni”, "

@@ -136,6 +136,14 @@ class Engine:
         self._unsubs.append(
             async_track_time_interval(self.hass, self._straznik, timedelta(minutes=30))
         )
+        try:
+            from . import nauka_sluchu  # noqa: PLC0415
+
+            if not self.hass.data.get(f"{DOMAIN}_cofniecia"):
+                self.hass.data[f"{DOMAIN}_cofniecia"] = True
+                nauka_sluchu.sledz_cofniecia(self.hass)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Duch: śledzenie cofnięć", exc_info=True)
         from . import czujnosc  # noqa: PLC0415
 
         self._unsubs.append(
@@ -340,13 +348,35 @@ class Engine:
             if znane.get(klucz) != dzis:
                 znane[klucz] = dzis
                 nowe.append(f"powtarzający się błąd w {b['integracja']} ({b['ile_razy']}×): {b['tresc'][:120]}")
+        naprawione = []
         for z in zdrowie_domu(self.hass)["integracje_z_problemem"]:
             if z["stan"] == "loaded":
                 continue
             klucz = f"int:{z['entry_id']}"
             if znane.get(klucz) != dzis:
                 znane[klucz] = dzis
-                nowe.append(f"integracja {z['integracja']} nie działa ({z['stan']})")
+                # Obchód z autonaprawą: raz dziennie sam próbuje podnieść integrację (gdy serwer ma luz)
+                if await self._sprobuj_podniesc(z["entry_id"]):
+                    naprawione.append(z["integracja"])
+                    continue
+                nowe.append(f"integracja {z['integracja']} nie działa ({z['stan']}), ponowne uruchomienie nie pomogło")
+        for sat in self.hass.states.async_all("assist_satellite"):
+            if sat.state == "unavailable" and (dt_util.utcnow() - sat.last_changed).total_seconds() > 900:
+                klucz = f"sat:{sat.entity_id}"
+                if znane.get(klucz) != dzis:
+                    znane[klucz] = dzis
+                    nowe.append(f"głośnik {sat.name} nie odpowiada w sieci od {dt_util.as_local(sat.last_changed):%H:%M} "
+                                "(pewnie prąd albo Wi-Fi – trzeba go odłączyć i podłączyć)")
+        if naprawione:
+            kron = self.memory.data.setdefault("obchod", [])
+            kron.append({"kiedy": dt_util.now().strftime("%d.%m %H:%M"), "naprawione": naprawione})
+            del kron[:-20]
+            self.memory.save()
+            from homeassistant.components import persistent_notification  # noqa: PLC0415
+
+            persistent_notification.async_create(
+                self.hass, "Sam uruchomiłem ponownie: " + ", ".join(naprawione) + ". Działa.",
+                title="👻 Duch – obchód domu", notification_id="duch_obchod")
         if not nowe:
             return
         self.memory.save()
@@ -357,6 +387,19 @@ class Engine:
             "Znalazłem problem w Home Assistant: " + nowe[0] + ". Powiedz „napraw”, a zajrzę.",
         )
         await self.deliver(msg, tag="straznik", speak=False)
+
+    async def _sprobuj_podniesc(self, entry_id: str) -> bool:
+        """Przeładuj wpis integracji raz; True = wstał. Nie rusza Ducha, HA-MCP ani gdy serwer jest zajęty."""
+        try:
+            from .kronika import serwer_spokojny  # noqa: PLC0415
+
+            e = self.hass.config_entries.async_get_entry(entry_id)
+            if not e or e.domain in (DOMAIN, "ha_mcp_tools", "mcp_server") or not serwer_spokojny(self.hass):
+                return False
+            await self.hass.config_entries.async_reload(entry_id)
+            return e.state.name == "LOADED"
+        except Exception:  # noqa: BLE001
+            return False
 
     def _log(self, key: str, zam) -> None:
         log = self.memory.data.setdefault("mysli", [])
