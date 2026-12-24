@@ -643,6 +643,19 @@ def _oslon(cls: type[llm.Tool]) -> None:
     surowe = cls.async_call
 
     async def async_call(self, hass, tool_input, llm_context):
+        # AC: bezpiecznik pętli – to samo narzędzie z tymi samymi danymi trzeci raz w jednej turze nie rusza
+        tura0 = hass.data.get(f"{DOMAIN}_tura") or []
+        args0 = dict(tool_input.tool_args)
+        if sum(1 for t in tura0 if t.get("narzedzie") == cls.name and t.get("args") == args0) >= 2 or len(tura0) >= 12:
+            wynik = {"blad": "Masz już tę informację z wcześniejszych kroków. Nie sprawdzaj dalej – odpowiedz teraz "
+                             "człowiekowi krótko tym, co wiesz."}
+            tool_result = getattr(llm, "ToolResult", None)
+            if tool_result is not None:
+                try:
+                    return tool_result(data=wynik, error=True)
+                except TypeError:
+                    return tool_result(data=wynik)
+            return wynik
         try:
             wynik = await surowe(self, hass, tool_input, llm_context)
             blad = False
@@ -655,6 +668,16 @@ def _oslon(cls: type[llm.Tool]) -> None:
             wynik = {"blad": f"{type(err).__name__}: {err}",
                      "wskazowka": "powiedz po ludzku, że tej jednej rzeczy teraz nie sprawdzisz; nie podawaj treści błędu"}
             blad = True
+            # AK: błąd, który podpowiada – gdy nazwa nie pasuje, pokaż najbliżej brzmiące urządzenia z domu
+            try:
+                from . import silnik  # noqa: PLC0415
+
+                slowa = " ".join(str(v) for v in dict(tool_input.tool_args).values() if isinstance(v, str))[:120]
+                if slowa and (p := silnik.podobne_urzadzenia(hass, slowa)):
+                    wynik["moze_chodzilo_o"] = [f"{n} = {e}" for n, e, _ in p]
+                    wynik["wskazowka"] = "spróbuj jeszcze raz z jednym z tych urządzeń, jeśli pasuje"
+            except Exception:  # noqa: BLE001
+                pass
         tool_result = getattr(llm, "ToolResult", None)
         if tool_result is not None and isinstance(wynik, dict):
             try:

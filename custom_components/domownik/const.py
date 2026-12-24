@@ -70,6 +70,15 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.15.0": [
+        "🧩 Silnik uporządkowany: rozumienie mowy w osobnym pliku (łatwiej poprawiać)",
+        "👂 Indeks domu po brzmieniu – przekręcona nazwa („lampkę nastą”) trafia do najbliżej brzmiącego urządzenia",
+        "🔁 Podpowiedź z historii: podobne polecenie, które już się udawało",
+        "✂️ Dwa polecenia w jednym zdaniu („zgaś w kuchni i zapal w salonie”) bez czekania na AI",
+        "↩️ „Cofnij” – odwraca ostatnią zmianę Ducha (do 10 min; nigdy zamki, brama, internet, gniazdka)",
+        "⏱️ Bezpiecznik czasu: gdy mózg myśli ponad 25 s, Duch mówi to wprost zamiast milczeć",
+        "🛑 Bezpiecznik pętli narzędzi i błędy, które podpowiadają właściwe urządzenie",
+    ],
     "0.14.0": [
         "📰 „Co powinienem wiedzieć?” – w jednym zdaniu: paczki, śmieci jutro, otwarte okna, problemy, słabe baterie",
         "📦🗑️ Paczka czeka – powie raz, gdy ktoś wróci; wieczorem przypomni o jutrzejszym wywozie śmieci",

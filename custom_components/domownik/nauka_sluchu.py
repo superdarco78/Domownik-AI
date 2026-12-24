@@ -63,6 +63,21 @@ def wyuczone(t: str) -> list[dict] | None:
     return p["uslugi"] if p and p.get("razy", 0) >= 2 else None
 
 
+def najblizsze_polecenie(t: str) -> str:
+    """J: przewidywanie zdania z historii – najbardziej podobne polecenie, które już się udawało."""
+    import difflib  # noqa: PLC0415
+
+    k = _norm(t)
+    if len(k) < 6:
+        return ""
+    znane = [x for x, v in (_dane.get("polecenia") or {}).items() if v.get("razy", 0) >= 1]
+    znane += list(dict.fromkeys(str(v) for v in (_dane.get("slownik") or {}).values()))
+    m = difflib.get_close_matches(k, [_norm(x) for x in znane], n=1, cutoff=0.62)
+    if not m or m[0] == k:
+        return ""
+    return f"PODOBNE UDANE POLECENIE Z PRZESZŁOŚCI: „{m[0]}” – słuch mógł przekręcić właśnie to."
+
+
 async def wykonaj(hass, uslugi: list[dict], context) -> str:
     nazwy, slowo = [], None
     for w in uslugi:
