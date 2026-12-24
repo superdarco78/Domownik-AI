@@ -33,15 +33,20 @@ _WSZYSCY = re.compile(r"\b(wszyst\w*|ws\w{0,3}kie\w*|wszędzie|dzieci\w*|chłopa
 _DZIS = re.compile(r"\b(dzi[śs]\w*|do wieczora|do końca dnia|na dziś)", re.I)
 _ODBLOKUJ = r"odblokuj|odblokować|włącz|włączyć|daj|dać|przywróć|dodaj|puść"
 _ZABLOKUJ = r"zablokuj|zablokować|zablokuj|blokuj|wyłącz|wyłączyć|zabierz|odetnij|odciąć"
-_WZOR = re.compile(rf"\b(?P<co>{_ODBLOKUJ}|{_ZABLOKUJ})\b.*\binternet\w*", re.I)
-_WZOR2 = re.compile(rf"\binternet\w*.*\b(?P<co>{_ODBLOKUJ}|{_ZABLOKUJ})\b", re.I)
+# „internet” z literówkami („intetnet”, „intrenet”, „internetu”) i „neta/wifi”
+_NET = r"(?:i[nm]\w{1,4}n[ea]t\w*|neta?\b|necie\b|wi-?fi\w*)"
+_WZOR = re.compile(rf"\b(?P<co>{_ODBLOKUJ}|{_ZABLOKUJ})\b.*\b{_NET}", re.I)
+_WZOR2 = re.compile(rf"\b{_NET}.*\b(?P<co>{_ODBLOKUJ}|{_ZABLOKUJ})\b", re.I)
 _CZAS = re.compile(r"\bna\s+(?:(?P<n>\d+)\s*(?P<j>min\w*|godz\w*|h\b)|(?P<pol>pół godziny)|(?P<g>godzinę|godzinkę)"
                    r"|(?P<dwie>dwie godziny|2 godziny))", re.I)
 
 
 def pasuje(text: str) -> bool:
     t = text or ""
-    return bool((_WZOR.search(t) or _WZOR2.search(t)) and (_IMIE.search(t) or _WSZYSCY.search(t)))
+    # bez imienia = wszystkie urządzenia dzieci (internet to nigdy prąd w gniazdku)
+    if re.search(r"\b(radi\w*|muzyk\w*|telewiz\w*|tv)\b", t, re.I):
+        return False
+    return bool(_WZOR.search(t) or _WZOR2.search(t))
 
 
 def _minuty(text: str) -> int:
@@ -64,7 +69,7 @@ def _cele(hass: HomeAssistant, text: str) -> list[str]:
     dzieci = [s for s in hass.states.async_all("select") if s.entity_id.endswith("_parental_control")]
     if not imie:
         # „wszystkim / dzieciom” – wszystkie urządzenia z kontrolą rodzicielską (nigdy cały router)
-        return [s.entity_id for s in dzieci] if _WSZYSCY.search(t) else []
+        return [s.entity_id for s in dzieci]
     rdzen = "tom" if imie[1].startswith("tom") else "kub"
     wszystkie = [s for s in dzieci if rdzen in (s.entity_id + " " + (s.name or "")).lower()]
     if "komputer" in t or "laptop" in t or "pc" in t.split():
