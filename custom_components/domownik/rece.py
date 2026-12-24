@@ -676,7 +676,7 @@ def async_register(hass: HomeAssistant) -> None:
     if hass.data.get(f"{DOMAIN}_rece"):
         return
 
-    from . import dom, kronika, muzyka, nabu, nauka, polszczyzna, rzeczy, straz, uczenie, zagadaj  # noqa: PLC0415
+    from . import dom, dom_wie, kronika, muzyka, nabu, nauka, polszczyzna, rzeczy, straz, uczenie, zagadaj  # noqa: PLC0415
 
     for _n in (*nauka.NARZEDZIA, *rzeczy.NARZEDZIA, *muzyka.NARZEDZIA, *straz.NARZEDZIA, *nabu.NARZEDZIA, *kronika.NARZEDZIA,
                *polszczyzna.NARZEDZIA, *dom.NARZEDZIA, *uczenie.NARZEDZIA, *zagadaj.NARZEDZIA, CoZrobilem, Internet):
@@ -699,7 +699,7 @@ def async_register(hass: HomeAssistant) -> None:
                        CoWiedziec(), EkranTv(), CoZrobilem(), *(n() for n in nauka.NARZEDZIA),
                        *(n() for n in rzeczy.NARZEDZIA), *(n() for n in muzyka.NARZEDZIA),
                        *(n() for n in straz.NARZEDZIA), *(n() for n in nabu.NARZEDZIA),
-                       *(n() for n in kronika.NARZEDZIA), *(n() for n in polszczyzna.NARZEDZIA), *(n() for n in dom.NARZEDZIA), *(n() for n in uczenie.NARZEDZIA), *(n() for n in zagadaj.NARZEDZIA)],
+                       *(n() for n in kronika.NARZEDZIA), *(n() for n in polszczyzna.NARZEDZIA), *(n() for n in dom.NARZEDZIA), *(n() for n in uczenie.NARZEDZIA), *(n() for n in zagadaj.NARZEDZIA), *(n() for n in dom_wie.NARZEDZIA)],
             )
 
     _sluchaj_wlasnych_dzialan(hass)

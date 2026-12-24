@@ -80,6 +80,10 @@ def poziom_mowy(hass) -> str | None:
 def ktos_spi(hass) -> bool:
     """Ciemno na dworze, w domu najwyżej jedno światło i nic nie gra = pewnie ktoś śpi."""
     try:
+        from .dom_wie import spi_dom  # noqa: PLC0415
+
+        if spi_dom(hass):
+            return True
         slonce = hass.states.get("sun.sun")
         if slonce is None or slonce.state != "below_horizon":
             return False

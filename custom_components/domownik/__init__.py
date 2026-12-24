@@ -137,6 +137,14 @@ class Engine:
             async_track_time_interval(self.hass, self._straznik, timedelta(minutes=30))
         )
         try:
+            from . import dom_wie  # noqa: PLC0415
+
+            if not self.hass.data.get(f"{DOMAIN}_dom_wie_start"):
+                self.hass.data[f"{DOMAIN}_dom_wie_start"] = True
+                self._unsubs.extend(dom_wie.async_start(self.hass))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Duch: dom_wie", exc_info=True)
+        try:
             from . import nauka_sluchu  # noqa: PLC0415
 
             if not self.hass.data.get(f"{DOMAIN}_cofniecia"):

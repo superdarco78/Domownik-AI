@@ -70,6 +70,15 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.14.0": [
+        "📰 „Co powinienem wiedzieć?” – w jednym zdaniu: paczki, śmieci jutro, otwarte okna, problemy, słabe baterie",
+        "📦🗑️ Paczka czeka – powie raz, gdy ktoś wróci; wieczorem przypomni o jutrzejszym wywozie śmieci",
+        "😴 Lepiej wie, że dom śpi (telefon na ładowarce, brak ruchu, zgaszone lampy) – wtedy szepcze i nie ogłasza",
+        "📢 „Powiedz Kubie…” – gdy Kuby nie ma w domu albo dom śpi, tylko na telefon",
+        "🔁 Rutyny na słowo („rób tak codziennie o 22”) trzymane w Duchu, „przestań” odwołuje",
+        "🏷️ Nowe urządzenie w HA – zaproponuje polską nazwę i pokój, nada po „tak”",
+        "🧑‍🏫 Korepetytor dla dzieci, ton zależny od pory, rachunki po ludzku, „u mnie” = pokój z ostatnim ruchem",
+    ],
     "0.13.0": [
         "📝 Sam przepisuje pomyłki: gdy coś nie wyszło, a zaraz potem podobne zdanie zadziałało, zapamiętuje to na stałe",
         "↩️ Uczy się z cofnięć: gdy po jego akcji ktoś od razu to odwróci, następnym razem zrobi coś innego",

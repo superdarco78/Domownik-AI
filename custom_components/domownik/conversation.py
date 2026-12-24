@@ -1071,6 +1071,18 @@ class DomownikAgent(conversation.ConversationEntity):
             )
 
         # Godzina liczona w kodzie – model językowy potrafi pomylić „wpół do” z minutami.
+        try:
+            from . import dom_wie  # noqa: PLC0415
+
+            if dom_wie.PYTANIE.search(text) and len(text.split()) <= 10 and not nauczka:
+                response = intent.IntentResponse(language=user_input.language)
+                self.hass.data[f"{DOMAIN}_droga"] = "szybka"
+                response.async_set_speech(dom_wie.wazne_teraz(self.hass))
+                return conversation.ConversationResult(
+                    response=response, conversation_id=user_input.conversation_id
+                )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Duch: co powinienem wiedzieć", exc_info=True)
         dwa = _DWA_PYTANIA.search(text)
         if dwa and _CZAS.search(text) and len(text) < 90 and not nauczka:
             # „Która godzina i jaka temperatura w salonie?” – obie odpowiedzi w kodzie, bez AI
@@ -1413,6 +1425,18 @@ class DomownikAgent(conversation.ConversationEntity):
 
             if lk := _ns.lekcje(text):
                 dyn.append(lk)
+            from . import dom_wie as _dw  # noqa: PLC0415
+
+            if re.search(r"co si[eę] zmieni[lł]o|co nowego|co si[eę] popsu", text, re.I):
+                if zm := _dw._st(self.hass).get("puls_zmiany"):
+                    dyn.append("PULS DOMU (ostatnie zmiany dostępności urządzeń): " + " | ".join(zm[-4:]))
+            if re.search(r"\bu mnie\b|\btutaj\b|\btu\b|w tym pokoju", text, re.I) and not user_input.satellite_id:
+                if gdzie := _dw.gdzie_jestem(self.hass):
+                    dyn.append(f"GDZIE PEWNIE JEST ROZMÓWCA (ostatni ruch): {gdzie}. „u mnie/tutaj” = ten pokój.")
+            if (nowe := _dw.nowe_do_nazwania(self.hass)) and random.random() < 0.3:
+                dyn.append("NOWE URZĄDZENIA W HA bez dobrej nazwy: " + ", ".join(nowe[:3]) + ". Jeśli pasuje do rozmowy, "
+                           "na końcu raz krótko zaproponuj polską nazwę i pokój (np. „Widzę nową lampkę w salonie – "
+                           "nazwać ją lampka przy kanapie?”). Nazwę zmienisz dopiero po „tak” (duch_nazwij albo poproś).")
             if przekrecone or len(text.split()) <= 3:
                 if zw := _ns.zwyczaje_teraz(self.hass, teraz.hour):
                     dyn.append(zw)

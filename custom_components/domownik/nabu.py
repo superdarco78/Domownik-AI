@@ -1211,7 +1211,22 @@ class Powiedz(llm.Tool):
         if kto and not area:
             area = _pokoj_z_nazwy(hass, kto)  # „pokój Kuby”
         gdzie = []
-        if await ogloszenie(hass, tekst, area, noca=True):
+        # 13/20: komunikat idzie za osobą – poza domem tylko telefon; gdy dom śpi, nie mówi głośno
+        poza = False
+        if kto:
+            from .rzeczy import osoba_encja  # noqa: PLC0415
+
+            if (oe := osoba_encja(hass, kto, None)) and (os_ := hass.states.get(oe)) and os_.state != "home":
+                poza = True
+        try:
+            from .dom_wie import spi_dom  # noqa: PLC0415
+
+            spi = spi_dom(hass)
+        except Exception:  # noqa: BLE001
+            spi = False
+        if poza or (spi and kto):
+            pass
+        elif await ogloszenie(hass, tekst, area, noca=True):
             gdzie.append("głośnik")
         elif area:
             for m in _w_pokoju(hass, "media_player", area):
