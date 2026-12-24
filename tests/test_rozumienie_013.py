@@ -30,6 +30,7 @@ def test_przepisywanie_pomylki():
     ns.zapisz_wynik(None, "t", "zgaś", "ai", [])
     ns.zapisz_wynik(None, "t", "zgaś lampkę", "szybka", [])
     assert "zgaś" not in ns._dane["slownik"]
+    ns.zapisz_wynik(None, "t", "Zapal światło w kuchni", "ai", ok)  # drugi raz = zwyczaj
     h = MagicMock()
     h.states.get.return_value = None
     from homeassistant.util import dt as dt_util
