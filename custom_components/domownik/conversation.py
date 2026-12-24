@@ -257,7 +257,7 @@ def _slowa_domu(hass) -> set[str]:
     reg, slowa = er.async_get(hass), set()
     for st in hass.states.async_all(("light", "switch", "media_player", "cover", "climate", "fan", "script", "scene",
                                         "button", "input_boolean", "timer", "lock", "alarm_control_panel",
-                                        "vacuum", "humidifier", "water_heater", "select", "automation")):
+                                        "vacuum", "humidifier", "water_heater")):
         nazwy = [st.name or ""]
         if (w := reg.async_get(st.entity_id)) is not None:
             nazwy += [str(a) for a in (w.aliases or set()) if a]
