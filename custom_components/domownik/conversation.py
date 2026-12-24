@@ -951,7 +951,8 @@ class DomownikAgent(conversation.ConversationEntity):
                                                            conversation_id=user_input.conversation_id)
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("Duch: szybki minutnik", exc_info=True)
-        if m := _ZESTAW_TV.match(text):
+        # 24.12: słuch dokleja śmieci („Wyłącz telewizję. Wyłącznie wizje.”) – spróbuj też pierwszego zdania
+        if m := (_ZESTAW_TV.match(text) or _ZESTAW_TV.match(re.split(r"(?<=[.!?])\s+", text.strip())[0])):
             from . import zestaw  # noqa: PLC0415
 
             wyl = m["co"].lower().startswith(("wy", "zga", "zam"))

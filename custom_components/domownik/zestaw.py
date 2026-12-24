@@ -92,12 +92,19 @@ async def _zapamietaj(hass: HomeAssistant, nazwa: str, sposob: dict) -> None:
 def _cel_po_nazwie(hass: HomeAssistant, nazwa: str) -> str | None:
     from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
 
+    import difflib  # noqa: PLC0415
+
     n, reg = _norm(nazwa), er.async_get(hass)
+    wszystkie: dict[str, str] = {}
     for st in hass.states.async_all("media_player"):
         wpis = reg.async_get(st.entity_id)
         nazwy = {(st.name or "").lower()} | {str(a).lower() for a in ((wpis.aliases if wpis else None) or set()) if a}
         if n in nazwy:
             return st.entity_id
+        wszystkie.update({x: st.entity_id for x in nazwy if x})
+    # 24.12: słuch przekręca nazwy – domyśl się po podobieństwie (np. „telewize”, „telewizornie”)
+    if (blisko := difflib.get_close_matches(n, list(wszystkie), n=1, cutoff=0.78)):
+        return wszystkie[blisko[0]]
     return None
 
 
