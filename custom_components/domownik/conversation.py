@@ -234,8 +234,12 @@ _SCISZANIE_TV = re.compile(
 # „włącz/wyłącz telewizję” (i każdy odtwarzacz z automatyzacją-zestawem) = przycisk tej automatyzacji (zestaw.py)
 _ZESTAW_TV = re.compile(
     r"^\s*(?:a\s+|to\s+|prosz[eę]\s+)?(?P<co>w[lł][aą]cz|odpal|zapal|uruchom|pu[sś][cć]|wy[lł][aą]cz|zga[sś]|zamknij)\s+"
-    r"(?:mi\s+|nam\s+)?(?:ten\s+|t[eę]\s+)?(?P<nazwa>[\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ ]{2,40}?)\s*(?:,?\s*prosz[eę])?\s*[.!]?\s*$",
+    r"(?:mi\s+|nam\s+)?(?:z\s+powrotem\s+)?(?:ten\s+|t[eę]\s+)?(?P<nazwa>[\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ ]{2,40}?)\s*(?:,?\s*prosz[eę])?\s*[.!]?\s*$",
     re.I)
+# 24.12: słuch zjada czasownik („Głos telewizja.”, „Bądź z powrotem telewizor.”) – samo TV bez innego czasownika
+_TV_BEZ_CZASOWNIKA = re.compile(r"^\W*(?:\w+\s+){0,3}?(?P<nazwa>telewizj[aęi]|telewizor[a]?|tv)\W*$", re.I)
+_INNE_O_TV = re.compile(r"wy[lł]|zga|ci[sc]z|g[lł]o[sś]n|kana[lł]|prze[lł][aą]cz|co\b|jaki|czy\b|gdzie|ile|stop|pauz|wycisz", re.I)
+
 # Słuch Nabu Casa często przekręca „wyłącz” (24.12: „Wyjąć budzik”, „Wyjął światło led”) – popraw na początku zdania.
 _ZLE_WYLACZ = re.compile(r"^\s*(?:wyj[aą][lłć]c?|wyj[eę]ł[aą]?|wy[lł][aą]cz?y?|wy[lł]ancz|wyłonc[zh]?|wyłąć)\s+", re.I)
 
@@ -952,7 +956,16 @@ class DomownikAgent(conversation.ConversationEntity):
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("Duch: szybki minutnik", exc_info=True)
         # 24.12: słuch dokleja śmieci („Wyłącz telewizję. Wyłącznie wizje.”) – spróbuj też pierwszego zdania
-        if m := (_ZESTAW_TV.match(text) or _ZESTAW_TV.match(re.split(r"(?<=[.!?])\s+", text.strip())[0])):
+        m = _ZESTAW_TV.match(text) or _ZESTAW_TV.match(re.split(r"(?<=[.!?])\s+", text.strip())[0])
+        if not m and (m2 := _TV_BEZ_CZASOWNIKA.match(text)) and not _INNE_O_TV.search(text):
+            # bez czasownika: TV wyłączony → domyśl się „włącz” (włączony – zostaw AI)
+            from . import zestaw  # noqa: PLC0415
+
+            cel = zestaw._cel_po_nazwie(self.hass, m2["nazwa"])
+            st_ = self.hass.states.get(cel) if cel else None
+            if st_ and st_.state in ("off", "unavailable", "unknown", "standby"):
+                m = {"co": "włącz", "nazwa": m2["nazwa"]}
+        if m:
             from . import zestaw  # noqa: PLC0415
 
             wyl = m["co"].lower().startswith(("wy", "zga", "zam"))
