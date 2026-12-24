@@ -248,6 +248,21 @@ class Szukaj(llm.Tool):
             trafienia.append(((-ile, niedost, waga), item))
         trafienia.sort(key=lambda x: x[0])
         out = [i for _, i in trafienia[:40]]
+        # 24.12: Duch sam widzi, CO steruje urządzeniem (automatyzacje i skrypty z tym urządzeniem)
+        try:
+            from homeassistant.components.automation import automations_with_entity  # noqa: PLC0415
+            from homeassistant.components.script import scripts_with_entity  # noqa: PLC0415
+
+            for i in out[:6]:
+                if i["entity_id"].split(".")[0] in ("automation", "script", "scene", "sensor", "binary_sensor"):
+                    continue
+                st_ = [a for a in automations_with_entity(hass, i["entity_id"])
+                       if (x := hass.states.get(a)) and x.state == "on"]
+                sk = scripts_with_entity(hass, i["entity_id"])
+                if st_ or sk:
+                    i["steruja"] = [hass.states.get(e).name if hass.states.get(e) else e for e in (st_ + sk)[:6]]
+        except Exception:  # noqa: BLE001
+            pass
         if any(i["stan"] in ("unavailable", "unknown") for i in out) and any(
             i["stan"] not in ("unavailable", "unknown") for i in out
         ):
