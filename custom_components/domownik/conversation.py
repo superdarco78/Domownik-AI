@@ -314,6 +314,46 @@ _CZASOWNIKI_WZOR = ("zapal", "zgaś", "włącz", "wyłącz", "ustaw", "podgłoś
 _PRZEDMIOT = re.compile(r"[sś]wiat|lamp|led|telewiz|radio|rolet|grzan|ogrzew", re.I)
 
 
+# Ogólna autokorekta pisowni (Dariusz 24.12: „ma sam poprawiać pisownię”), zanim Duch rozpozna polecenie.
+_SLOWA_KLUCZ = (
+    "zapal", "zgaś", "włącz", "wyłącz", "ustaw", "podgłośnij", "ścisz", "otwórz", "zamknij", "odblokuj", "zablokuj",
+    "blokuj", "przyciemnij", "rozjaśnij", "internet", "internetu", "kuby", "kubie", "tomka", "tomkowi",
+    "komputer", "komputerze", "komputera", "telefon", "telefonie", "telewizję", "telewizor", "światło", "światła",
+    "wszystkim", "wszystkie", "dzieciom", "dzisiaj", "godzinę", "minut", "salonie", "kuchni", "łazience", "rolety",
+)
+_CZASOWNIKI_SKLEJ = tuple(sorted((w for w in _SLOWA_KLUCZ[:13]), key=len, reverse=True))
+
+
+def popraw_pisownie(t: str, dodatkowe: set[str] | None = None) -> str:
+    """Rozkleja „zablokujkubie” i poprawia literówki („oblokuj”, „intetnet”) do znanych słów domu."""
+    import difflib  # noqa: PLC0415
+
+    if not t:
+        return t or ""
+    znane = set(_SLOWA_KLUCZ) | {w for w in (dodatkowe or ()) if len(w) >= 4}
+    lista = list(znane)
+
+    def _slowo(m: re.Match) -> str:
+        w = m.group(0)
+        lw = w.lower()
+        if lw in znane or len(lw) < 5:
+            return w
+        for c in _CZASOWNIKI_SKLEJ:  # sklejone: czasownik + reszta
+            if lw.startswith(c) and len(lw) - len(c) >= 3:
+                reszta = lw[len(c):]
+                bl = difflib.get_close_matches(reszta, lista, n=1, cutoff=0.75)
+                return (c.capitalize() if w[0].isupper() else c) + " " + (bl[0] if bl else reszta)
+        if bl := difflib.get_close_matches(lw, lista, n=1, cutoff=0.8):
+            z = bl[0]
+            # odmiana tego samego słowa („lampkę” ~ „lampka”, „internetowe” ~ „internet”) – zostaw
+            if lw.startswith(z) or z.startswith(lw) or any(lw[:-k] == z[:-j] for k in (1, 2) for j in (1, 2)):
+                return w
+            return z.capitalize() if w[0].isupper() else z
+        return w
+
+    return re.sub(r"[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]+", _slowo, t)
+
+
 def popraw_sluch(t: str | None) -> str:
     """Przekręcony czasownik na początku („Zapach świat o salonie” = „Zapal światło w salonie”)."""
     import difflib  # noqa: PLC0415
@@ -598,7 +638,13 @@ class DomownikAgent(conversation.ConversationEntity):
             from . import nauka_sluchu  # noqa: PLC0415
 
             await nauka_sluchu.wczytaj(self.hass)
-            if (nowy := nauka_sluchu.popraw(popraw_sluch(user_input.text))) != user_input.text:
+            try:
+                from .dopasuj import slownik as _slownik  # noqa: PLC0415
+
+                _sl = _slownik(self.hass)
+            except Exception:  # noqa: BLE001
+                _sl = set()
+            if (nowy := nauka_sluchu.popraw(popraw_sluch(popraw_pisownie(user_input.text, _sl)))) != user_input.text:
                 import dataclasses  # noqa: PLC0415
 
                 user_input = dataclasses.replace(user_input, text=nowy)

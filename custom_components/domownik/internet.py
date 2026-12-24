@@ -46,7 +46,11 @@ def pasuje(text: str) -> bool:
     # bez imienia = wszystkie urządzenia dzieci (internet to nigdy prąd w gniazdku)
     if re.search(r"\b(radi\w*|muzyk\w*|telewiz\w*|tv)\b", t, re.I):
         return False
-    return bool(_WZOR.search(t) or _WZOR2.search(t))
+    if _WZOR.search(t) or _WZOR2.search(t):
+        return True
+    # „odblokuj u Kuby” / „zablokuj Tomkowi” – bez słowa internet, ale z imieniem dziecka
+    return bool(re.search(r"\b(odblokuj\w*|zablokuj\w*|blokuj\w*|odetnij)\b", t, re.I) and _IMIE.search(t)
+                and not re.search(r"\b(drzwi|zam\w*|bram\w*|telefon zgubi|ekran)\b", t, re.I))
 
 
 def _minuty(text: str) -> int:
@@ -77,6 +81,8 @@ def _cele(hass: HomeAssistant, text: str) -> list[str]:
         if "wifi" in t or "wi-fi" in t:
             wybrane = [s for s in wybrane if "wifi" in s.entity_id] or wybrane
         wszystkie = wybrane or wszystkie
+    elif ("wifi" in t or "wi-fi" in t) and [s for s in wszystkie if "wifi" in s.entity_id]:
+        wszystkie = [s for s in wszystkie if "wifi" in s.entity_id]
     elif "telefon" in t or "komórk" in t or "smartfon" in t:
         wszystkie = [s for s in wszystkie if "komputer" not in s.entity_id] or wszystkie
     return [s.entity_id for s in wszystkie]
