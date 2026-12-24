@@ -26,7 +26,8 @@ def slownik(hass) -> set[str]:
     slowa: set[str] = set()
     for a in ar.async_get(hass).async_list_areas():
         for n in (a.name, *(a.aliases or ())):
-            slowa.update(w.lower() for w in _SLOWO.findall(n))
+            if isinstance(n, str):
+                slowa.update(w.lower() for w in _SLOWO.findall(n))
     reg = er.async_get(hass)
     for ent in reg.entities.values():
         if ent.disabled_by or ent.hidden_by:
@@ -35,7 +36,7 @@ def slownik(hass) -> set[str]:
         if not opt.get("should_expose"):
             continue
         for n in (ent.name, ent.original_name, *(ent.aliases or ())):
-            if n:
+            if isinstance(n, str) and n:  # HA 2026.12: alias bywa obiektem (nazwa encji), nie tekstem
                 slowa.update(w.lower() for w in _SLOWO.findall(n))
     # proste odmiany: kuchnia → kuchni, salon → salonie
     for w in list(slowa):

@@ -242,7 +242,7 @@ _INNE_O_TV = re.compile(r"wy[lł]|zga|ci[sc]z|g[lł]o[sś]n|kana[lł]|prze[lł][
 
 # 24.12: polecenie z czasownikiem, ale przedmiot nie pasuje do niczego w domu („Zapalam w kierunku.”) –
 # zamiast zgadywać na ślepo (zapalił kuchnię zamiast ledów) Duch dopytuje.
-_CZASOWNIK = re.compile(r"^\W*(?P<co>w[lł][aą]cz\w*|zapal\w*|zga[sś]\w*|wy[lł][aą]cz\w*|odpal\w*|otw[oó]rz|zamknij|podnie[sś]|opu[sś][cć])\s+(?P<reszta>.+)$", re.I)
+_POLECENIE_Z_CZASOWNIKIEM = re.compile(r"^\W*(?P<co>w[lł][aą]cz\w*|zapal\w*|zga[sś]\w*|wy[lł][aą]cz\w*|odpal\w*|otw[oó]rz|zamknij|podnie[sś]|opu[sś][cć])\s+(?P<reszta>.+)$", re.I)
 _OGOLNE = {"światło", "światła", "swiatlo", "swiatla", "wszystko", "wszystkie", "lampa", "lampy", "lampę", "lampke", "lampkę",
            "ledy", "led", "rolety", "roletę", "telewizor", "telewizję", "tv", "radio", "muzykę", "grzanie", "ogrzewanie",
            "tu", "tutaj", "wszędzie", "dom", "domu", "mi", "nam", "proszę", "w", "na", "z", "ten", "to", "tę", "te"}
@@ -273,7 +273,7 @@ def niepewny_przedmiot(hass, text: str) -> str | None:
     """Zwraca czasownik, gdy polecenie nie wskazuje niczego znanego w domu (wtedy trzeba dopytać)."""
     import difflib  # noqa: PLC0415
 
-    m = _CZASOWNIK.match(text or "")
+    m = _POLECENIE_Z_CZASOWNIKIEM.match(text or "")
     if not m:
         return None
     if re.search(r"muz|radi|kol[eę]d|piosen|film|serial|bajk|kana[lł]|youtube|netflix|playlist|podcast|minutnik|budzik|stoper|timer",
