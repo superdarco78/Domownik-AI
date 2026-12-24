@@ -1034,8 +1034,10 @@ class DomownikAgent(conversation.ConversationEntity):
         if (mj := _ZA_JASNO.search(text)) and len(text.split()) <= 8:
             k = (mj["k"] or mj["k2"] or "").lower()
             krok = -20 if k.startswith(("jasn", "mocno", "ciemniej", "przyciem")) else 20
+            _nie = ("gt_ax", "router", "awtrix", "matrix", "zegar", "pierscien", "nabu", "aura", "rolety_", "sterowanie")
             ostatnie = sorted((x for x in self.hass.states.async_all("light") if x.state == "on"
-                               and x.attributes.get("brightness") is not None),
+                               and x.attributes.get("brightness") is not None
+                               and not any(n in x.entity_id for n in _nie)),
                               key=lambda x: x.last_changed, reverse=True)
             if ostatnie and (dt_util.utcnow() - ostatnie[0].last_changed).total_seconds() < 600:
                 cel_ = ostatnie[0]
