@@ -86,6 +86,15 @@ async def wyrownaj(hass: HomeAssistant, dane: bytes, glosnosc: str | None = None
 
 
 SZYBKI_GLOS = "marek"
+# Nazwy z systemu na głos po ludzku: bez [LG], kodów modeli (OLED55GX3LA), wersji (v2)
+_TECHNICZNE = (re.compile(r"\[[^\]]{1,20}\]\s*"), re.compile(r"\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,}\b"),
+               re.compile(r"\s+v\d+\b"), re.compile(r"\bwebOS\s+", re.I))
+
+
+def po_ludzku(tekst: str) -> str:
+    for r in _TECHNICZNE:
+        tekst = r.sub(" ", tekst)
+    return re.sub(r"\s{2,}", " ", tekst).strip()
 _KONIEC_ZDANIA = re.compile(r"(?<=[.!?…])\s+")
 MIN_KAWALEK = 40  # krótsze zdania łączymy z następnym – mniej osobnych wywołań głosu
 
@@ -240,7 +249,7 @@ class GlosDucha(TextToSpeechEntity):
 
         from .liczby import dla_glosu  # noqa: PLC0415
 
-        wynik = await self._kawalek(dla_glosu(oczysc_dla(self.hass, bez_paska(message) or message)), language, options)
+        wynik = await self._kawalek(dla_glosu(oczysc_dla(self.hass, po_ludzku(bez_paska(message) or message))), language, options)
         _glos_rusza(self.hass)
         return wynik
 
@@ -256,7 +265,7 @@ class GlosDucha(TextToSpeechEntity):
 
         def przygotuj(k: str) -> str:
             k = bez_paska(k) or k
-            return dla_glosu(oczysc_dla(self.hass, k)).strip()
+            return dla_glosu(oczysc_dla(self.hass, po_ludzku(k))).strip()
 
         t0 = time.monotonic()
         sem = asyncio.Semaphore(3)

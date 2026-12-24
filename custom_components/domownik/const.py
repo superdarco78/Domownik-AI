@@ -70,6 +70,9 @@ ACTION_PREFIX = "DOMOWNIK_"
 
 # „Nowości w tej wersji” – po aktualizacji Duch sam pokazuje je raz w panelu powiadomień HA.
 NOWOSCI = {
+    "0.10.7": [
+        "🗣️ Nazwy urządzeń mówi po ludzku – bez kodów modeli, [LG], „v2”, emotek i literówek z nazw encji",
+    ],
     "0.10.6": [
         "🧠 Sam się uczy: gdy urządzenie nie wstaje, szuka dłużej (automatyzacja-zestaw, gniazdko zasilania) i zapamiętuje, co zadziałało",
         "🔔 Przy rozmowie mówi „mam nowe powiadomienia, przeczytać?” – słabe baterie, naprawy HA, alarmy dymu/wody; na „tak” czyta",
