@@ -236,6 +236,16 @@ _ZESTAW_TV = re.compile(
     r"^\s*(?:a\s+|to\s+|prosz[eę]\s+)?(?P<co>w[lł][aą]cz|odpal|zapal|uruchom|pu[sś][cć]|wy[lł][aą]cz|zga[sś]|zamknij)\s+"
     r"(?:mi\s+|nam\s+)?(?:ten\s+|t[eę]\s+)?(?P<nazwa>[\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ ]{2,40}?)\s*(?:,?\s*prosz[eę])?\s*[.!]?\s*$",
     re.I)
+# Słuch Nabu Casa często przekręca „wyłącz” (24.12: „Wyjąć budzik”, „Wyjął światło led”) – popraw na początku zdania.
+_ZLE_WYLACZ = re.compile(r"^\s*(?:wyj[aą][lłć]c?|wyj[eę]ł[aą]?|wy[lł][aą]cz?y?|wy[lł]ancz|wyłonc[zh]?|wyłąć)\s+", re.I)
+
+
+def popraw_sluch(t: str | None) -> str:
+    if not t:
+        return t or ""
+    return _ZLE_WYLACZ.sub("Wyłącz ", t, count=1)
+
+
 # „ustaw budzik/minutnik za minutę” = minutnik w Nabu od razu (wbudowane HA), bez AI
 _MINUTNIK = re.compile(
     r"^\W*(?:ustaw|nastaw|w[lł][aą]cz|zr[oó]b|daj|odpal)\s+(?:mi\s+)?(?:budzik|minutnik|timer|alarm|stoper)\s+"
@@ -487,6 +497,13 @@ class DomownikAgent(conversation.ConversationEntity):
     ) -> conversation.ConversationResult:
         """Osłona: cokolwiek się stanie, człowiek słyszy ludzkie zdanie, nigdy „Ups, wystąpił błąd”."""
         t0 = time.monotonic()
+        try:
+            if (nowy := popraw_sluch(user_input.text)) != user_input.text:
+                import dataclasses  # noqa: PLC0415
+
+                user_input = dataclasses.replace(user_input, text=nowy)
+        except Exception:  # noqa: BLE001
+            pass
         if _echo(self.hass, user_input.text):
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech("")
