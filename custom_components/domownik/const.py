@@ -73,6 +73,7 @@ NOWOSCI = {
     "0.10.6": [
         "🧠 Sam się uczy: gdy urządzenie nie wstaje, szuka dłużej (automatyzacja-zestaw, gniazdko zasilania) i zapamiętuje, co zadziałało",
         "🔔 Przy rozmowie mówi „mam nowe powiadomienia, przeczytać?” – słabe baterie, naprawy HA, alarmy dymu/wody; na „tak” czyta",
+        "🗣️ Głos „Marek – szybki” w Głosie Ducha: mówi od razu, ale z czystą polszczyzną Ducha (liczby słowami, bez emotek i krzaczków)",
     ],
     "0.10.5": [
         "⚡ Głos rusza szybciej: pierwszy krótki kawałek (do przecinka) mówi od razu, reszta liczy się równolegle w tle",

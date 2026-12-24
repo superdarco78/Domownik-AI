@@ -85,6 +85,7 @@ async def wyrownaj(hass: HomeAssistant, dane: bytes, glosnosc: str | None = None
     return wyjscie
 
 
+SZYBKI_GLOS = "marek"
 _KONIEC_ZDANIA = re.compile(r"(?<=[.!?…])\s+")
 MIN_KAWALEK = 40  # krótsze zdania łączymy z następnym – mniej osobnych wywołań głosu
 
@@ -108,6 +109,11 @@ async def async_mow(
     """Zwraca (rozszerzenie, dźwięk, źródło): fish → gemini → marek. Podany głos = od razu Gemini."""
     st = _stan(hass)
     powod = ""
+    if glos == SZYBKI_GLOS:  # „Marek (szybki)”: od razu, bez czekania na Fish/Gemini – ale z czyszczeniem tekstu Ducha
+        mid = tts.generate_media_source_id(hass, tekst, ZAPAS, "pl-PL", {"voice": ZAPAS_GLOS}, cache=True)
+        ext, dane = await tts.async_get_media_source_audio(hass, mid)
+        st["ostatnio"] = "marek"
+        return ext, dane, "marek"
     if not glos and hass.states.get(FISH) and time.monotonic() >= st.get("fish_przerwa_do", 0.0):
         t0 = time.monotonic()
         try:
@@ -196,12 +202,13 @@ class GlosDucha(TextToSpeechEntity):
             glowny = self.hass.data[tts.DATA_COMPONENT].get_entity(GLOWNY)
         except Exception:  # noqa: BLE001
             pass
+        szybki = Voice(SZYBKI_GLOS, "Marek – szybki (od razu)")
         if glowny is None:
-            return [Voice(DOMYSLNY_GLOS, "Podcaster 1 (male)")]
+            return [Voice(DOMYSLNY_GLOS, "Podcaster 1 (male)"), szybki]
         glosy = glowny.async_get_supported_voices("pl-PL") or []
         polskie = [v for v in glosy if v.voice_id.startswith("pl-pl-") and "(male)" in v.name]
         reszta = [v for v in glosy if v not in polskie]
-        return polskie + reszta
+        return polskie + [szybki] + reszta
 
     async def _kawalek(self, tekst: str, language: str, options: dict[str, Any]) -> tuple[str, bytes]:
         try:
@@ -216,6 +223,8 @@ class GlosDucha(TextToSpeechEntity):
         if glos == DOMYSLNY_GLOS:
             glos = None
         ext, dane, _ = await async_mow(self.hass, tekst, language, glos, options.get("style"), u.get("znacznik"))
+        if glos == SZYBKI_GLOS and not u.get("glosnosc") and not u.get("tempo"):
+            return ext, dane  # szybki: bez przeliczania ffmpeg
         try:
             nowe = await wyrownaj(self.hass, dane, u.get("glosnosc"), u.get("tempo"))
             if nowe:
