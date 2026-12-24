@@ -22,6 +22,7 @@ def test_dwa_pytania_i_sluch():
 def test_przepisywanie_pomylki():
     ns._dane.update({"slownik": {}, "polecenia": {}})
     ns._ostatnie.clear()
+    ns._store = None
     ok = [{"usluga": "light.turn_on", "encja": "light.kuchnia", "dane": {}}]
     ns.zapisz_wynik(None, "t", "Zapal w kierunku", "ai", [])
     ns.zapisz_wynik(None, "t", "Zapal światło w kuchni", "ai", ok)
