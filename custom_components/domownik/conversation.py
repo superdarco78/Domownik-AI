@@ -530,6 +530,17 @@ class DomownikAgent(conversation.ConversationEntity):
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=False
             )
+        try:
+            from . import problemy  # noqa: PLC0415
+
+            if czytaj := problemy.odpowiedz_na_tak(self.hass, user_input.text):
+                response = intent.IntentResponse(language=user_input.language)
+                response.async_set_speech(czytaj)
+                self._zapisz_w_dzienniku(user_input, "problemy", czytaj, t0)
+                return conversation.ConversationResult(
+                    response=response, conversation_id=user_input.conversation_id, continue_conversation=True)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Problemy: czytanie", exc_info=True)
         self.hass.data[f"{DOMAIN}_droga"] = "ai"
         przed_uslug = len(self.hass.data.get(f"{DOMAIN}_tura_uslugi") or [])
         try:
@@ -549,6 +560,15 @@ class DomownikAgent(conversation.ConversationEntity):
         droga = self.hass.data.get(f"{DOMAIN}_droga", "ai")
         if result.response.response_type == intent.IntentResponseType.ERROR or mowa == _ERR:
             droga = "blad"
+        else:
+            try:
+                from . import problemy  # noqa: PLC0415
+
+                if z_pytaniem := problemy.dopisz_pytanie(self.hass, mowa):
+                    result.response.async_set_speech(z_pytaniem)
+                    mowa = z_pytaniem
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Problemy: pytanie", exc_info=True)
         self._zapisz_w_dzienniku(user_input, droga, mowa, t0)
         result = await self._pasek_w_telefonie(user_input, result, mowa, przed_uslug)
         # lista usług tury zeruje się na starcie drogi AI, więc niepusta = Duch coś zrobił w tej turze
@@ -897,21 +917,11 @@ class DomownikAgent(conversation.ConversationEntity):
         if m := _ZESTAW_TV.match(text):
             from . import zestaw  # noqa: PLC0415
 
-            if (tv_id := zestaw.urzadzenie(self.hass, m["nazwa"])) and (
-                    znal := zestaw.znajdz_przycisk(self.hass, tv_id)):
-                wyl = m["co"].lower().startswith(("wy", "zga", "zam"))
-                tv = self.hass.states.get(tv_id)
-                dziala = bool(tv and tv.state == "on")
-                if wyl and not dziala:
-                    mowa = "Już jest wyłączone."
-                elif not wyl and dziala:
-                    mowa = "Już działa."
-                else:
-                    await zestaw.nacisnij(self.hass, znal[0], user_input.context)
-                    mowa = "Wyłączam cały zestaw." if wyl else "Włączam cały zestaw, chwilka."
+            wyl = m["co"].lower().startswith(("wy", "zga", "zam"))
+            if mowa_z := await zestaw.wykonaj(self.hass, m["nazwa"], wyl, user_input.context):
                 self.hass.data[f"{DOMAIN}_droga"] = "szybka"
                 r = intent.IntentResponse(language=user_input.language)
-                r.async_set_speech(mowa)
+                r.async_set_speech(mowa_z)
                 return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
         if not nauczka and (szybko := await self._szybka_sciezka(user_input, text)) is not None:
             self.hass.data[f"{DOMAIN}_droga"] = "szybka"
