@@ -485,15 +485,26 @@ def co_zrobione(hass, wpisy: list[dict]) -> str:
         if domena in ("persistent_notification", "notify", "logbook", "system_log", "tts", "conversation"):
             continue
         nazwy = []
+        niedostepne = []
         for eid in re.findall(r"[a-z_]+\.[a-z0-9_]+", str(w.get("encja", ""))):
             st = hass.states.get(eid)
-            nazwy.append(st.name if st else eid)
+            if st is None or st.state in ("unavailable", "unknown"):
+                # urządzenie nie odpowiada – nie udajemy, że coś zrobiliśmy
+                niedostepne.append(st.name if st else eid)
+                continue
+            nazwy.append(st.name)
+        if niedostepne:
+            grupy.setdefault("✗ nie odpowiada", [])
+            grupy["✗ nie odpowiada"].extend(n for n in niedostepne if n not in grupy["✗ nie odpowiada"])
+        if not nazwy and niedostepne:
+            continue
         kl = _CZASOWNIK.get(usl, usl.replace("_", " "))
         grupy.setdefault(kl, [])
         for n in nazwy or [domena]:
             if n not in grupy[kl]:
                 grupy[kl].append(n)
-    return " · ".join(f"✓ {k}: {', '.join(v[:4])}" for k, v in grupy.items())[:300]
+    return " · ".join((f"{k}: " if k.startswith("✗") else f"✓ {k}: ") + ", ".join(v[:4])
+                      for k, v in grupy.items() if v)[:300]
 
 
 def dziennik_polecen(hass, wpis: dict) -> None:
