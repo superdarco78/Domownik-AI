@@ -311,7 +311,7 @@ _ZLE_WYLACZ = re.compile(r"^\s*(?:wyj[aą][lłć]c?|wyj[eę]ł[aą]?|wy[lł][aą
 
 
 _CZASOWNIKI_WZOR = ("zapal", "zgaś", "włącz", "wyłącz", "ustaw", "podgłośnij", "ścisz", "otwórz", "zamknij")
-_PRZEDMIOT = re.compile(r"[sś]wiat|lamp|led|telewiz|radio|rolet|grzan|ogrzew", re.I)
+_PRZEDMIOT = re.compile(r"[sś]wiat|lamp|led|telewiz|radio|rolet|grzan|ogrzew|kuchn|salon|[lł]azien|przedpok|g[oó]rne", re.I)
 
 
 # Ogólna autokorekta pisowni (Dariusz 24.12: „ma sam poprawiać pisownię”), zanim Duch rozpozna polecenie.
@@ -365,6 +365,9 @@ def popraw_sluch(t: str | None) -> str:
         w = m[1].lower()
         if w not in _CZASOWNIKI_WZOR and (bl := difflib.get_close_matches(w, _CZASOWNIKI_WZOR, n=1, cutoff=0.6)):
             t = bl[0].capitalize() + m[2]
+    # „Ospal telewizję” → „Zapal telewizję” → dla TV/radia to „włącz”, „zgaś” → „wyłącz”
+    if (m := re.match(r"^\W*(zapal|zgaś)(\s+.*)$", t, re.I)) and re.search(r"telewiz|tv\b|radi|muzyk", m[2], re.I):
+        t = ("Włącz" if m[1].lower() == "zapal" else "Wyłącz") + m[2]
     return t
 
 
@@ -434,6 +437,30 @@ _PELNE_KROTKIE = re.compile(
     r"^(tak|nie|ok|okej|dobra|dzięki|dziękuję|stop|cisza|anuluj|cofnij|dobranoc|hej|cześć|siema|no|mhm|jasne|super|wystarczy)\b",
     re.I,
 )
+
+
+# Dziennik 23–24.12: wieczorem Duch odpowiadał na strzępki z TV i rozmów („No, fajnie, że”, „Czekaj, chwilę.”,
+# „No, nic.”, „Ma, wiecie do tego?”). Takie zdanie z samych wypełniaczy, bez czynności i urządzenia, to tło.
+_WYPELNIACZE = frozenset(
+    "no tak to a ale czekaj chwilę chwila chwileczkę moment fajnie że nic jest ja ty wy my on ona wiesz wiecie dobra "
+    "okej ok właśnie nie sobie tam tu tego ten ta też już jeszcze coś aha hmm mhm właściwie przecież znaczy "
+    "ma mam do i się bo trochę może super spoko ej o oj ojej kurczę dokładnie prawda serio no wiem było będzie "
+    "teraz potem zaraz taki takie tak jak no i pewnie chyba raczej tylko czy co".split())
+_TAK_NIE_SAMO = frozenset("tak nie no jasne pewnie dobra okej ok mhm zgoda".split())
+
+
+def _fragment_z_tla(tekst: str) -> bool:
+    """2–6 słów, same wypełniacze (nie czyste „tak/nie”) = strzępek rozmowy albo TV, nie polecenie."""
+    slowa = re.findall(r"[a-ząćęłńóśźż]+", (tekst or "").lower())
+    if not 2 <= len(slowa) <= 6:
+        return False
+    if all(w in _TAK_NIE_SAMO for w in slowa):
+        return False
+    return all(w in _WYPELNIACZE for w in slowa)
+
+
+# „Która godzina i jaka temperatura?” – dwa pytania naraz: szybka ścieżka odpowiadała tylko na pierwsze.
+_DWA_PYTANIA = re.compile(r"\b(i|oraz|a)\s+(jak[aiey]?|ile|kt[oó]r[aey]|co|czy|gdzie|kiedy)\b", re.I)
 
 
 def _urwane(tekst: str) -> bool:
@@ -691,7 +718,7 @@ class DomownikAgent(conversation.ConversationEntity):
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=False
             )
-        if self._szum_w_dogrywce(user_input):
+        if self._szum_w_dogrywce(user_input) or self._fragment_tla(user_input):
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech("")
             self._zapisz_w_dzienniku(user_input, "szum", "", t0)
@@ -830,6 +857,16 @@ class DomownikAgent(conversation.ConversationEntity):
                          t, re.I):
                 return False
             return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _fragment_tla(self, user_input) -> bool:
+        """Głośnik: strzępek z samych wypełniaczy przy grającym TV albo w dogrywce = tło, cisza."""
+        try:
+            if not user_input.satellite_id or not _fragment_z_tla(user_input.text):
+                return False
+            _n, kiedy = self.hass.data.get(f"{DOMAIN}_ciagla_{user_input.satellite_id}", (0, -999.0))
+            return self._tv_gra() or time.monotonic() - kiedy < 25
         except Exception:  # noqa: BLE001
             return False
 
@@ -1007,6 +1044,7 @@ class DomownikAgent(conversation.ConversationEntity):
         except Exception:  # noqa: BLE001
             pass
         note = ""
+        przekrecone = False
         teraz = dt_util.now()
 
         # Najpierw wysłuchać: prośby o styl („głośniej”, „krócej”) i ton działają od razu, także w szybkich odpowiedziach.
@@ -1033,7 +1071,24 @@ class DomownikAgent(conversation.ConversationEntity):
             )
 
         # Godzina liczona w kodzie – model językowy potrafi pomylić „wpół do” z minutami.
-        if _CZAS.search(text) and len(text) < 60 and not nauczka:
+        dwa = _DWA_PYTANIA.search(text)
+        if dwa and _CZAS.search(text) and len(text) < 90 and not nauczka:
+            # „Która godzina i jaka temperatura w salonie?” – obie odpowiedzi w kodzie, bez AI
+            try:
+                from . import temperatura  # noqa: PLC0415
+
+                czesci = (text[:dwa.start()], text[dwa.start():])
+                druga = next((c for c in czesci if not _CZAS.search(c)), "")
+                if druga and (zd2 := temperatura.odpowiedz(self.hass, druga)):
+                    response = intent.IntentResponse(language=user_input.language)
+                    self.hass.data[f"{DOMAIN}_droga"] = "godzina"
+                    response.async_set_speech(f"{zdanie(teraz)} {zd2}")
+                    return conversation.ConversationResult(
+                        response=response, conversation_id=user_input.conversation_id
+                    )
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Duch: dwa pytania", exc_info=True)
+        if _CZAS.search(text) and len(text) < 60 and not nauczka and not dwa:
             response = intent.IntentResponse(language=user_input.language)
             self.hass.data[f"{DOMAIN}_droga"] = "godzina"
             response.async_set_speech(zdanie(teraz))
@@ -1071,7 +1126,7 @@ class DomownikAgent(conversation.ConversationEntity):
             try:
                 from . import temperatura  # noqa: PLC0415
 
-                if zd := temperatura.odpowiedz(self.hass, text):
+                if not dwa and (zd := temperatura.odpowiedz(self.hass, text)):
                     self.hass.data[f"{DOMAIN}_droga"] = "temperatura"
                     response = intent.IntentResponse(language=user_input.language)
                     response.async_set_speech(zd)
@@ -1096,12 +1151,10 @@ class DomownikAgent(conversation.ConversationEntity):
                                else "Dobra, nie ściszam już telewizora, gdy słucham.")
             return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id)
         try:
-            if co_ := niepewny_przedmiot(self.hass, text):
-                r = intent.IntentResponse(language=user_input.language)
-                r.async_set_speech("Nie dosłyszałem, co mam zrobić. Powtórz, proszę.")
-                self.hass.data[f"{DOMAIN}_droga"] = "dopytaj"
-                return conversation.ConversationResult(response=r, conversation_id=user_input.conversation_id,
-                                                       continue_conversation=True)
+            if niepewny_przedmiot(self.hass, text):
+                # Dariusz: nie dopytuj, zgaduj. Słuch przekręcił nazwę („Zapal w kierunku” = kuchnia) –
+                # AI dostaje wskazówkę, żeby dopasować najbliżej brzmiące urządzenie i od razu wykonać.
+                przekrecone = True
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Duch: dopytanie", exc_info=True)
         if (mj := _ZA_JASNO.search(text)) and len(text.split()) <= 8:
@@ -1351,6 +1404,11 @@ class DomownikAgent(conversation.ConversationEntity):
             _LOGGER.debug("Nastrój: pominięty", exc_info=True)
         if note:
             dyn.append(note.strip())
+        if przekrecone:
+            dyn.append("SŁUCH PRZEKRĘCIŁ NAZWĘ: w poleceniu jest czynność, ale nazwa nie pasuje do żadnego urządzenia. "
+                       "Dopasuj do urządzenia o najbardziej podobnym brzmieniu (np. „w kierunku” = „w kuchni”, "
+                       "„lampkę nastą” = „lampkę nocną”) z uwzględnieniem tego, co ostatnio ruszano, WYKONAJ i powiedz "
+                       "krótko, co zrobiłeś. Nie dopytuj.")
         dyn.append("[KONIEC KONTEKSTU]\nDomownik słyszy: " + text)
         full_text = "\n".join(dyn)
 
