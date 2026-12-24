@@ -567,7 +567,9 @@ class DomownikAgent(conversation.ConversationEntity):
             return conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id, continue_conversation=False
             )
-        if _STOP_DUCHA.search(user_input.text or ""):
+        # 24.12: „Dzięki.” + doklejona mowa z TV („Dzięki. Nijakie jest wasze ulubione mleko.”) – liczy się 1. zdanie
+        _pierwsze = re.split(r"(?<=[.!?])\s+", (user_input.text or "").strip())[0]
+        if _STOP_DUCHA.search(user_input.text or "") or _STOP_DUCHA.search(_pierwsze):
             if user_input.satellite_id:
                 self.hass.data.pop(f"{DOMAIN}_ciagla_{user_input.satellite_id}", None)
             response = intent.IntentResponse(language=user_input.language)
